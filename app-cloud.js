@@ -1720,7 +1720,7 @@
       const cardPro1M = document.getElementById('cardPlanPro1M');
       const cardPro1Y = document.getElementById('cardPlanPro1Y');
 
-      this._tierBillingCycles = { pro: 'monthly', premium: 'monthly' };
+      this._tierBillingCycles = { pro: 'monthly' };
       this._selectedPricingTier = 'pro';
       this._selectedBillingCycle = 'monthly';
       this._lastAppliedBillingCycle = 'monthly';
@@ -1728,10 +1728,10 @@
         this.syncProPricingModalUI();
       }
 
-      const selectCardAndCycle = (tier, cycle = '') => {
-        const targetTier = (tier === 'premium') ? 'premium' : 'pro';
+      const selectCardAndCycle = (_tier, cycle = '') => {
+        const targetTier = 'pro';
         if (!this._tierBillingCycles) {
-          this._tierBillingCycles = { pro: 'monthly', premium: 'monthly' };
+          this._tierBillingCycles = { pro: 'monthly' };
         }
         if (cycle === 'monthly' || cycle === 'yearly') {
           this._tierBillingCycles[targetTier] = cycle;
@@ -1798,9 +1798,8 @@
       }
       if (btnCloudQuotaUpgrade) {
         btnCloudQuotaUpgrade.onclick = () => {
-          const curTier = this.getUserSubscriptionTier();
           this.closeCloudHubModal({ restoreShareModalIfFromExport: false });
-          this.openProPricingModal(curTier === 'pro' ? 'premium' : 'pro');
+          this.openProPricingModal('pro');
         };
       }
       if (btnOpenProSettings) {
@@ -6072,14 +6071,10 @@
       const proExp = meta ? (Number(meta.proExpiresAt) || 0) : 0;
       const totExp = meta ? (Number(meta.expiresAt) || 0) : 0;
 
-      const activeExpiresAt = tier === 'premium'
-        ? (premExp > nowMs ? premExp : (totExp > nowMs ? totExp : 0))
-        : (proExp > nowMs ? proExp : (totExp > nowMs ? totExp : 0));
-
-      const totalExpiresAt = Math.max(activeExpiresAt, proExp, totExp);
-      const deferredProDays = (tier === 'premium' && activeExpiresAt > nowMs && proExp > activeExpiresAt + 60000)
-        ? Math.max(1, Math.ceil((proExp - activeExpiresAt) / DAY_MS))
-        : 0;
+      const bestExp = Math.max(premExp, proExp, totExp);
+      const activeExpiresAt = bestExp > nowMs ? bestExp : 0;
+      const totalExpiresAt = activeExpiresAt;
+      const deferredProDays = 0;
 
       const formatDateDot = (ts) => {
         if (!ts || !(ts > 0)) return '';
@@ -6113,8 +6108,12 @@
       const lblProAcct = document.getElementById('lblProModalAccountStatus');
       const lblProAcctBadge = document.getElementById('lblProModalAccountBadge');
       const lblSettingsAcct = document.getElementById('lblSettingsAccountStatus');
+      const btnProFromSettings = document.getElementById('btnOpenProPricingFromSettings');
 
       if (!this.cloudUser) {
+        if (btnProFromSettings) {
+          btnProFromSettings.textContent = '이용권 안내';
+        }
         if (lblStatus) {
           lblStatus.style.display = 'none';
           lblStatus.textContent = '';
@@ -6142,17 +6141,18 @@
       const subInfo = this.getSubscriptionRemainingInfo();
       const tier = subInfo.tier;
       const hasExpiry = subInfo.isPaid && subInfo.remainingDays > 0;
+      if (btnProFromSettings) {
+        btnProFromSettings.textContent = (tier === 'pro' || tier === 'premium') ? '이용권 관리' : '이용권 안내';
+      }
 
       if (lblStatus) {
         lblStatus.style.display = 'inline-flex';
         lblStatus.style.alignItems = 'center';
         lblStatus.style.flexWrap = 'wrap';
         const escHtml = (s) => this._escapeHtmlStr(s);
-        const tierPillHtml = tier === 'premium'
-          ? '<span class="acct-tier-inline-pill is-premium"><svg width="10.5" height="10.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12l4 6-10 13L2 9z"/><path d="M11 3L8 9l4 13 4-13-3-6"/><path d="M2 9h20"/></svg><span>Premium</span></span>'
-          : (tier === 'pro'
-            ? '<span class="acct-tier-inline-pill is-pro"><svg width="10.5" height="10.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg><span>Pro</span></span>'
-            : '');
+        const tierPillHtml = (tier === 'pro' || tier === 'premium')
+          ? '<span class="acct-tier-inline-pill is-pro"><svg width="10.5" height="10.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg><span>Pro</span></span>'
+          : '';
         const remainSuffix = hasExpiry ? ` (${subInfo.remainingDays}일 남음)` : '';
         const namePart = escHtml(this.cloudUser.displayName || '회원');
         const mailPart = emailStr ? ` (${escHtml(emailStr)})` : '';
@@ -6178,12 +6178,11 @@
         }
 
         if (hasExpiry) {
-          const cleanTierName = tier === 'premium' ? 'Premium' : 'Pro';
+          const cleanTierName = 'Pro';
           const datePart = subInfo.formattedDate ? ` · ${subInfo.formattedDate}까지` : '';
-          const deferPart = subInfo.deferredProDays > 0 ? `, 이후 Pro ${subInfo.deferredProDays}일 연장` : '';
           const spanSub = document.createElement('span');
           spanSub.className = 'acct-sub-pill';
-          spanSub.textContent = ` · ${cleanTierName} ${subInfo.remainingDays}일 남음${datePart}${deferPart}`;
+          spanSub.textContent = ` · ${cleanTierName} ${subInfo.remainingDays}일 남음${datePart}`;
           lblProAcct.appendChild(spanSub);
         }
       }
@@ -6196,8 +6195,9 @@
         lblSettingsAcct.innerHTML = '';
 
         const acctText = emailStr || this.cloudUser.displayName || '';
-        const planLabel = tier === 'premium' ? 'Premium' : (tier === 'pro' ? 'Pro' : '무료');
-        const planClass = tier === 'premium' ? 'is-pro is-premium' : (tier === 'pro' ? 'is-pro' : 'is-free');
+        const isPaidPlan = (tier === 'pro' || tier === 'premium');
+        const planLabel = isPaidPlan ? 'Pro' : '무료';
+        const planClass = isPaidPlan ? 'is-pro' : 'is-free';
 
         const spanEmail = document.createElement('span');
         spanEmail.className = 'settings-account-id-text';
@@ -6232,7 +6232,7 @@
           expLeft.className = 'settings-account-sub-expiry-left';
 
           const spanDays = document.createElement('span');
-          spanDays.className = `settings-account-remain-days ${tier === 'premium' ? 'is-premium' : 'is-pro'}`;
+          spanDays.className = 'settings-account-remain-days is-pro';
           spanDays.textContent = `${subInfo.remainingDays}일 남음`;
 
           const spanDate = document.createElement('span');
@@ -7338,9 +7338,7 @@
     }
 
     // ============================================================================
-    // 👑 [3단계 요금제(Free · Pro · Premium) 정책 · 가격 · 쿼터 컨트롤 타워]
-    // - 추후 가격이나 무료/Pro/Premium 용량·개수·녹화시간·링크기한을 조정할 때
-    //   아래 SUBSCRIPTION_QUOTA_CONFIG 객체의 숫자만 바꾸면 전체 UI와 한도 가드가 자동 반영됩니다!
+    // 👑 [2단계 요금제(Free · Pro) 정책 · 가격 · 쿼터 컨트롤 타워]
     // ============================================================================
     getSubscriptionQuotaConfig() {
       if (!this.SUBSCRIPTION_QUOTA_CONFIG) {
@@ -7353,14 +7351,14 @@
           freeMaxSlides: 100,
           proMaxSlides: 100,
           premiumMaxSlides: 100,
-          maxSingleSharePayloadBytes: 150 * MB, // 단일 수업 노트/공유 패키지 최대 용량 가드 (150 MB — 아이패드 100장 필기+장시간 녹음 여유 수용)
+          maxSingleSharePayloadBytes: 150 * MB, // 단일 수업 노트/공유 패키지 최대 용량 가드 (150 MB)
           shareBurstLimitPerMin: 15,           // 매크로 폭주 방지 분당 신규 공유 링크 상한
 
           // [1] Free (무료 회원 · 비로그인 공통 기준 / 클라우드·프리셋은 로그인 전용)
           freeMaxCloudBytes: 100 * MB,         // 클라우드 보관함 용량 100 MB (로그인 시)
           freeMaxCustomGraphs: 3,              // ⭐ 내 그래프 프리셋 최대 3개 (로그인 시)
           freeMaxCustomClips: 3,               // 📎 내 클립 최대 3개 (로그인 시)
-          freeMaxRecordMs: 60 * 60 * 1000,     // 1회 수업 녹화 최대 60분 (3,600,000ms · 전 등급 통일)
+          freeMaxRecordMs: 60 * 60 * 1000,     // 1회 녹화 최대 60분 (3,600,000ms · 전 등급 통일)
           freeShareDailyLimit: 5,              // 공유 링크 1일 5개 제한
           freeShareExpiryDays: 3,              // 공유 링크 3일 후 만료
           freeShareDailyViewLimit: 30,         // 공유 링크당 일일 최대 열람 인원(기기) 30명
@@ -7368,34 +7366,65 @@
           freeLiveDurationMin: 10,             // 실시간 화면 공유 1회 최대 10분
           freeLiveMaxViewers: 1,               // 실시간 화면 공유 동시 시청 1명
 
-          // [2] Pro (프로)
+          // [2] Pro (프로 — 단일 유료 플랜: 월 4,900원 / 연 49,000원)
           proMaxCloudBytes: 5 * GB,            // 클라우드 보관함 용량 5 GB
           proMaxCustomGraphs: 30,              // ⭐ 내 그래프 프리셋 최대 30개
           proMaxCustomClips: 30,               // 📎 내 클립 최대 30개
-          proMaxRecordMs: 60 * 60 * 1000,      // 1회 수업 녹화 최대 60분 (3,600,000ms)
-          proShareExpiryDays: 7,               // 공유 링크 무제한 · 7일 후 만료
+          proMaxRecordMs: 60 * 60 * 1000,      // 1회 녹화 최대 60분 (3,600,000ms)
+          proShareExpiryOptions: [1, 7, 30],   // 공유 링크 만료 기한 선택 (1일 / 7일 / 30일)
+          proShareExpiryDays: 7,               // 공유 링크 기본 만료 기한 7일
           proShareDailyViewLimit: 100,         // 공유 링크당 일일 최대 열람 인원(기기) 100명
           proLiveMaxViewers: 3,                // 실시간 화면 공유 무제한 · 동시 시청 최대 3명
+          proPromoBannerEnabled: true,         // 디지털 명함 카드 (최대 5개) 제공
           proMonthlyPrice: 4900,               // 월간(30일) 정가 (VAT 포함)
           proYearlyPrice: 49000,               // 연간(365일) 정가 (VAT 포함 · 2개월 무료)
-
-          // [3] Premium (프리미엄)
-          premiumMaxCloudBytes: 20 * GB,       // 클라우드 보관함 용량 20 GB
-          premiumMaxCustomGraphs: 100,         // ⭐ 내 그래프 프리셋 최대 100개
-          premiumMaxCustomClips: 100,          // 📎 내 클립 최대 100개
-          premiumMaxRecordMs: 60 * 60 * 1000,  // 1회 수업 녹화 최대 60분 (3,600,000ms)
-          premiumSharePermanent: true,         // 공유 링크 무제한 · 영구 유지
-          premiumShareDailyViewLimit: 300,     // 공유 링크당 일일 최대 열람 인원(기기) 300명
-          premiumLiveMaxViewers: 5,            // 실시간 화면 공유 무제한 · 동시 시청 최대 5명
-          premiumShareFolderName: '🔗 공유 링크', // 링크 원본 자동 귀속 전용 폴더
-          premiumShareGraceDays: 7,            // 만료 시 7일 유예 후 공유 링크 일시잠금 (문서 삭제 금지 · 재구독 시 즉시 복구)
           overQuotaRetentionDays: 60,          // 이용권 만료 후 클라우드 한도 초과분 60일 보관 뒤 오래된 순 자동 삭제
-          premiumPromoBannerEnabled: true,     // 뷰어 상단 홍보배너 제공
-          premiumMonthlyPrice: 9900,           // 월간(30일) 정가 (VAT 포함)
-          premiumYearlyPrice: 99000            // 연간(365일) 정가 (VAT 포함 · 2개월 무료)
+
+          // 하위 호환 폴백 상수 (기존 DB premium 문서도 Pro 규격으로 통합 매핑)
+          premiumMaxCloudBytes: 5 * GB,
+          premiumMaxCustomGraphs: 30,
+          premiumMaxCustomClips: 30,
+          premiumMaxRecordMs: 60 * 60 * 1000,
+          premiumSharePermanent: false,
+          premiumShareDailyViewLimit: 100,
+          premiumLiveMaxViewers: 3,
+          premiumShareGraceDays: 7,
+          premiumPromoBannerEnabled: true,
+          premiumMonthlyPrice: 4900,
+          premiumYearlyPrice: 49000
         };
       }
       return this.SUBSCRIPTION_QUOTA_CONFIG;
+    }
+
+    getProSelectedShareExpiryDays() {
+      let saved = 7;
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const raw = parseInt(localStorage.getItem('penchat_pro_share_expiry_days_v1') || '7', 10);
+          if (raw === 1 || raw === 7 || raw === 30) {
+            saved = raw;
+          }
+        }
+      } catch (_) { }
+      return saved;
+    }
+
+    setProSelectedShareExpiryDays(days) {
+      const num = parseInt(days, 10);
+      const valid = (num === 1 || num === 7 || num === 30) ? num : 7;
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('penchat_pro_share_expiry_days_v1', String(valid));
+        }
+      } catch (_) { }
+      if (typeof this.syncPenchatMorePopoverUI === 'function') {
+        this.syncPenchatMorePopoverUI();
+      }
+      if (typeof this._syncCloudShareOptionPopoverUI === 'function') {
+        this._syncCloudShareOptionPopoverUI();
+      }
+      return valid;
     }
 
     formatBytesHuman(bytes) {
@@ -7499,21 +7528,19 @@
         const premExp = Number(meta.premiumExpiresAt) || 0;
         const proExp = Number(meta.proExpiresAt) || 0;
         const totalExp = Number(meta.expiresAt) || 0;
-        if (premExp > nowMs) return 'premium';
-        if (proExp > nowMs) return 'pro';
-        if (totalExp > nowMs) {
-          return meta.tier === 'premium' ? 'premium' : 'pro';
+        if (premExp > nowMs || proExp > nowMs || totalExp > nowMs) {
+          return 'pro';
         }
         if (premExp > 0 || proExp > 0 || totalExp > 0) {
           return 'free';
         }
-        return meta.isPro === true ? (meta.tier === 'premium' ? 'premium' : 'pro') : 'free';
+        return meta.isPro === true ? 'pro' : 'free';
       }
       return 'free';
     }
 
     isPremiumSubscriber() {
-      return this.getUserSubscriptionTier() === 'premium';
+      return this.isProSubscriber();
     }
 
     isProSubscriber() {
@@ -7524,28 +7551,11 @@
     getCurrentTierQuota() {
       const cfg = this.getSubscriptionQuotaConfig();
       const tier = this.getUserSubscriptionTier();
-      if (tier === 'premium') {
-        const maxBytes = Number(cfg.premiumMaxCloudBytes) || (20 * 1024 * 1024 * 1024);
-        const isPerm = Boolean(cfg.premiumSharePermanent);
-        return {
-          tier: 'premium',
-          label: 'Premium',
-          tierLabel: 'Premium',
-          maxCloudBytes: maxBytes,
-          maxCloudLabel: this.formatBytesHuman(maxBytes),
-          maxCustomGraphs: Number(cfg.premiumMaxCustomGraphs) || 100,
-          maxRecordMs: Number(cfg.premiumMaxRecordMs) || (60 * 60 * 1000),
-          sharePermanent: isPerm,
-          isPermanentShare: isPerm,
-          shareDailyLimit: 0,
-          shareDailyViewLimit: Number(cfg.premiumShareDailyViewLimit) || 300,
-          shareExpiryDays: 0,
-          shareFolderName: cfg.premiumShareFolderName || '🔗 공유 링크',
-          shareGraceDays: Number(cfg.premiumShareGraceDays) || 7
-        };
-      }
-      if (tier === 'pro') {
+      if (tier === 'pro' || tier === 'premium') {
         const maxBytes = Number(cfg.proMaxCloudBytes) || (5 * 1024 * 1024 * 1024);
+        const selectedExpDays = typeof this.getProSelectedShareExpiryDays === 'function'
+          ? this.getProSelectedShareExpiryDays()
+          : (Number(cfg.proShareExpiryDays) || 7);
         return {
           tier: 'pro',
           label: 'Pro',
@@ -7558,7 +7568,8 @@
           isPermanentShare: false,
           shareDailyLimit: 0,
           shareDailyViewLimit: Number(cfg.proShareDailyViewLimit) || 100,
-          shareExpiryDays: Number(cfg.proShareExpiryDays) || 7,
+          shareExpiryDays: selectedExpDays,
+          promoBannerEnabled: true,
           shareFolderName: '',
           shareGraceDays: 0
         };
@@ -7592,21 +7603,20 @@
       const expiresAt = Number(docObj.expiresAt) || 0;
       const premiumExpiresAt = Number(docObj.premiumExpiresAt) || ((docObj.tier === 'premium' && expiresAt > 0) ? expiresAt : 0);
       const proExpiresAt = Number(docObj.proExpiresAt) || (expiresAt > 0 ? expiresAt : 0);
+      const bestExpiresAt = Math.max(expiresAt, premiumExpiresAt, proExpiresAt);
       let tier = 'free';
       if (docObj.isPro === true) {
-        if (premiumExpiresAt > nowMs) {
-          tier = 'premium';
-        } else if (proExpiresAt > nowMs || (!expiresAt && !proExpiresAt)) {
-          tier = docObj.tier === 'premium' && !premiumExpiresAt && !expiresAt ? 'premium' : 'pro';
+        if (bestExpiresAt > nowMs || (!expiresAt && !proExpiresAt && !premiumExpiresAt)) {
+          tier = 'pro';
         }
       }
       return {
         uid,
         tier,
-        isPro: tier === 'pro' || tier === 'premium',
-        isPremium: tier === 'premium',
-        expiresAt,
-        proExpiresAt,
+        isPro: tier === 'pro',
+        isPremium: false,
+        expiresAt: bestExpiresAt,
+        proExpiresAt: Math.max(proExpiresAt, bestExpiresAt),
         premiumExpiresAt,
         updatedAt: nowMs
       };
@@ -9852,18 +9862,13 @@
         return null;
       }
 
-      // 👑 등급별(Free: 3개 / Pro: 30개 / Premium: 100개) 개수 제한 체크
+      // 👑 등급별(Free: 3개 / Pro: 30개) 개수 제한 체크
       const quota = this.getCustomGraphQuotaStatus();
       if (quota.isReached) {
-        if (quota.tier === 'premium') {
-          this.showToast(`⚠️ 내 그래프는 최대 ${quota.maxLimit}개까지 저장할 수 있습니다. 기존 항목을 정리한 뒤 등록해 주세요.`);
-        } else if (quota.tier === 'pro') {
-          this.showToast(`💎 Pro 플랜은 내 그래프를 최대 ${quota.maxLimit}개까지 등록할 수 있습니다. (Premium 최대 ${quota.premiumLimit}개)`, { important: true });
-          if (typeof this.openProPricingModal === 'function') {
-            this.openProPricingModal('premium');
-          }
+        if (quota.tier === 'pro' || quota.tier === 'premium') {
+          this.showToast(`⚠️ 내 프리셋은 최대 ${quota.maxLimit}개까지 저장할 수 있습니다. 기존 항목을 정리한 뒤 등록해 주세요.`);
         } else {
-          this.showToast(`👑 무료 플랜은 내 그래프를 최대 ${quota.maxLimit}개까지 등록할 수 있습니다. (Pro ${quota.proLimit}개 · Premium ${quota.premiumLimit}개)`, { important: true });
+          this.showToast(`👑 무료 플랜은 내 프리셋을 최대 ${quota.maxLimit}개까지 등록할 수 있습니다. (Pro 최대 ${quota.proLimit}개)`, { important: true });
           if (typeof this.openProPricingModal === 'function') {
             this.openProPricingModal('pro');
           }
@@ -9960,13 +9965,10 @@
       const cfg = this.getSubscriptionQuotaConfig();
       const quota = this.getCustomGraphQuotaStatus();
       if (cfg.enforceCustomGraphLimit && idx >= quota.maxLimit) {
-        if (quota.tier === 'pro') {
-          this.showToast(`🔒 Pro 플랜은 기본 ${quota.maxLimit}개까지 사용할 수 있습니다. Premium 업그레이드 시 보관된 프리셋이 해제됩니다.`);
-          if (typeof this.openProPricingModal === 'function') {
-            this.openProPricingModal('premium');
-          }
+        if (quota.tier === 'pro' || quota.tier === 'premium') {
+          this.showToast(`⚠️ 최대 ${quota.maxLimit}개까지만 사용할 수 있습니다. 불필요한 항목을 정리해 주세요.`);
         } else {
-          this.showToast(`🔒 무료 플랜은 기본 ${quota.maxLimit}개까지 사용할 수 있습니다. 이용권 업그레이드 시 보관된 프리셋이 해제됩니다.`);
+          this.showToast(`🔒 무료 플랜은 기본 ${quota.maxLimit}개까지 사용할 수 있습니다. Pro 업그레이드 시 보관된 프리셋이 해제됩니다.`);
           if (typeof this.openProPricingModal === 'function') {
             this.openProPricingModal('pro');
           }
@@ -10203,7 +10205,7 @@
         const cleanedBadgeRaw = String(item.badge || '커스텀 그래프').replace(/(?:🔁|✂️)\s*/g, '');
         const safeBadge = escapeHtml(cleanedBadgeRaw);
         const safeSvgThumb = this._sanitizeCustomGraphSvgThumb(item.svgThumb);
-        const lockTitle = quota.tier === 'pro' ? 'Premium 전용 보관 프리셋' : '상위 플랜 전용 보관 프리셋';
+        const lockTitle = 'Pro 전용 보관 프리셋';
         const lockBadgeHtml = isLockedForTier ? `<span class="custom-graph-lock-tag" title="${lockTitle}">${lockSvg12}</span>` : '';
 
         card.innerHTML = `
@@ -11524,44 +11526,32 @@
 
     syncProPricingModalUI() {
       const cfg = this.getSubscriptionQuotaConfig();
-      const tier = (this._selectedPricingTier === 'premium') ? 'premium' : 'pro';
+      const tier = 'pro';
       if (!this._tierBillingCycles) {
-        this._tierBillingCycles = { pro: 'monthly', premium: 'monthly' };
+        this._tierBillingCycles = { pro: 'monthly' };
       }
       if (
         (this._selectedBillingCycle === 'yearly' || this._selectedBillingCycle === 'monthly') &&
         this._selectedBillingCycle !== this._lastAppliedBillingCycle
       ) {
-        this._tierBillingCycles[tier] = this._selectedBillingCycle;
+        this._tierBillingCycles.pro = this._selectedBillingCycle;
       }
 
-      const proCycle = (this._tierBillingCycles.pro === 'yearly') ? 'yearly' : 'monthly';
-      const premCycle = (this._tierBillingCycles.premium === 'yearly') ? 'yearly' : 'monthly';
-      const cycle = (tier === 'premium') ? premCycle : proCycle;
-
+      const cycle = (this._tierBillingCycles.pro === 'yearly') ? 'yearly' : 'monthly';
       this._selectedPricingTier = tier;
       this._selectedBillingCycle = cycle;
       this._lastAppliedBillingCycle = cycle;
 
-      const isProYearly = (proCycle === 'yearly');
-      const isPremYearly = (premCycle === 'yearly');
-      const isSelectedYearly = (cycle === 'yearly');
-
+      const isProYearly = (cycle === 'yearly');
       const proPrice = isProYearly ? (Number(cfg.proYearlyPrice) || 49000) : (Number(cfg.proMonthlyPrice) || 4900);
-      const premPrice = isPremYearly ? (Number(cfg.premiumYearlyPrice) || 99000) : (Number(cfg.premiumMonthlyPrice) || 9900);
-
       const proUnitText = isProYearly ? '/ 365일' : '/ 30일';
-      const premUnitText = isPremYearly ? '/ 365일' : '/ 30일';
       const proPeriodNote = isProYearly ? '제공기간: 결제일로부터 365일 (단건)' : '제공기간: 결제일로부터 30일 (단건)';
-      const premPeriodNote = isPremYearly ? '제공기간: 결제일로부터 365일 (단건)' : '제공기간: 결제일로부터 30일 (단건)';
 
-      const selectedCode = tier === 'premium'
-        ? (isSelectedYearly ? 'PREMIUM_1Y' : 'PREMIUM_1M')
-        : (isSelectedYearly ? 'PRO_1Y' : 'PRO_1M');
-      const selectedAmount = tier === 'premium' ? premPrice : proPrice;
-      const selectedName = tier === 'premium'
-        ? (isSelectedYearly ? 'Penchat Premium 1년 이용권 (365일)' : 'Penchat Premium 1개월 이용권 (30일)')
-        : (isSelectedYearly ? 'Penchat Pro 1년 이용권 (365일)' : 'Penchat Pro 1개월 이용권 (30일)');
+      const selectedCode = isProYearly ? 'PRO_1Y' : 'PRO_1M';
+      const selectedAmount = proPrice;
+      const selectedName = isProYearly
+        ? 'Penchat Pro 1년 이용권 (365일)'
+        : 'Penchat Pro 1개월 이용권 (30일)';
 
       this._selectedProPlan = {
         code: selectedCode,
@@ -11573,22 +11563,16 @@
 
       const btnProMonthly = document.getElementById('btnProCycleMonthly');
       const btnProYearly = document.getElementById('btnProCycleYearly');
-      const btnPremMonthly = document.getElementById('btnPremiumCycleMonthly');
-      const btnPremYearly = document.getElementById('btnPremiumCycleYearly');
       if (btnProMonthly) btnProMonthly.classList.toggle('active', !isProYearly);
       if (btnProYearly) btnProYearly.classList.toggle('active', isProYearly);
-      if (btnPremMonthly) btnPremMonthly.classList.toggle('active', !isPremYearly);
-      if (btnPremYearly) btnPremYearly.classList.toggle('active', isPremYearly);
 
       const btnMonthlyLegacy = document.getElementById('btnBillingCycleMonthly');
       const btnYearlyLegacy = document.getElementById('btnBillingCycleYearly');
-      if (btnMonthlyLegacy) btnMonthlyLegacy.classList.toggle('active', !isSelectedYearly);
-      if (btnYearlyLegacy) btnYearlyLegacy.classList.toggle('active', isSelectedYearly);
+      if (btnMonthlyLegacy) btnMonthlyLegacy.classList.toggle('active', !isProYearly);
+      if (btnYearlyLegacy) btnYearlyLegacy.classList.toggle('active', isProYearly);
 
       const cardPro = document.getElementById('cardPlanPro');
-      const cardPremium = document.getElementById('cardPlanPremium');
-      if (cardPro) cardPro.classList.toggle('active', tier === 'pro');
-      if (cardPremium) cardPremium.classList.toggle('active', tier === 'premium');
+      if (cardPro) cardPro.classList.add('active');
 
       const setTxt = (id, txt) => {
         const el = document.getElementById(id);
@@ -11600,30 +11584,22 @@
       setTxt('lblPlanFreeShare', `1일 ${cfg.freeShareDailyLimit || 5}개 · ${cfg.freeShareExpiryDays || 3}일 만료`);
       setTxt('lblPlanFreeLive', `1일 ${cfg.freeLiveDailyLimit || 1}회 · ${cfg.freeLiveDurationMin || 10}분`);
 
+      const activeUserTier = this.getUserSubscriptionTier();
+      const isAlreadyPro = (activeUserTier === 'pro' || activeUserTier === 'premium');
+
       setTxt('lblPlanProPrice', `${proPrice.toLocaleString('ko-KR')}원`);
       setTxt('lblPlanProCycleUnit', proUnitText);
       setTxt('lblPlanProCloud', this.formatBytesHuman(cfg.proMaxCloudBytes));
       setTxt('lblPlanProGraphs', `${cfg.proMaxCustomGraphs}개`);
       setTxt('lblPlanProRec', `${Math.round((cfg.proMaxRecordMs || 3600000) / 60000)}분`);
-      setTxt('lblPlanProShareDays', `${cfg.proShareExpiryDays || 7}일 만료`);
+      setTxt('lblPlanProShareDays', '1/7/30일 만료 선택');
       setTxt('lblPlanProLive', `${cfg.proLiveMaxViewers || 3}명`);
       setTxt('lblPlanProPeriodNote', proPeriodNote);
-      setTxt('lblPlanProSelectState', tier === 'pro' ? '선택됨' : '선택하기');
+      setTxt('lblPlanProSelectState', isAlreadyPro ? '기간 연장 선택됨' : '선택됨');
 
-      setTxt('lblPlanPremiumPrice', `${premPrice.toLocaleString('ko-KR')}원`);
-      setTxt('lblPlanPremiumCycleUnit', premUnitText);
-      setTxt('lblPlanPremiumCloud', this.formatBytesHuman(cfg.premiumMaxCloudBytes));
-      setTxt('lblPlanPremiumGraphs', `${cfg.premiumMaxCustomGraphs}개`);
-      setTxt('lblPlanPremiumRec', `${Math.round((cfg.premiumMaxRecordMs || 3600000) / 60000)}분`);
-      setTxt('lblPlanPremiumShare', '영구 링크');
-      setTxt('lblPlanPremiumLive', `${cfg.premiumLiveMaxViewers || 5}명`);
-      setTxt('lblPlanPremiumPeriodNote', premPeriodNote);
-      setTxt('lblPlanPremiumSelectState', tier === 'premium' ? '선택됨' : '선택하기');
-
-      const activeUserTier = this.getUserSubscriptionTier();
       setTxt(
         'lblPlanFreeCurrentState',
-        activeUserTier === 'free'
+        !isAlreadyPro
           ? (this.cloudUser ? '현재 이용 중' : '회원가입 즉시 무료 제공')
           : '기본 무료 등급'
       );
@@ -11631,31 +11607,26 @@
       const lblFinalAmt = document.getElementById('lblProModalFinalAmount');
       if (lblFinalAmt) {
         lblFinalAmt.textContent = `${selectedAmount.toLocaleString('ko-KR')}원`;
-        lblFinalAmt.classList.toggle('is-premium-selected', tier === 'premium');
+        lblFinalAmt.classList.remove('is-premium-selected');
       }
 
-      const tierTitle = tier === 'premium' ? 'Premium' : 'Pro';
-      const cycleBadgeDays = isSelectedYearly ? '365일' : '30일';
-      setTxt('lblProModalPayBtnBadge', `${tierTitle} ${cycleBadgeDays}`);
+      const cycleBadgeDays = isProYearly ? '365일' : '30일';
+      setTxt('lblProModalPayBtnBadge', `Pro ${cycleBadgeDays}`);
 
       const btnPayNow = document.getElementById('btnProModalPayNow');
       if (btnPayNow) {
-        btnPayNow.classList.toggle('is-premium-selected', tier === 'premium');
+        btnPayNow.classList.remove('is-premium-selected');
       }
     }
 
-    openProPricingModal(preferredTier = '') {
+    openProPricingModal() {
       if (typeof this._blockActionDuringAudioRecording === 'function' && this._blockActionDuringAudioRecording('', { preserveRecentToast: true })) return;
       const modalPro = document.getElementById('modalProPricing');
       if (!modalPro) return;
       if (this.virtualStylusEl && !this.isAudioPlaying) {
         this.virtualStylusEl.style.display = 'none';
       }
-      if (preferredTier === 'premium' || preferredTier === 'pro') {
-        this._selectedPricingTier = preferredTier;
-      } else if (this.getUserSubscriptionTier() === 'pro') {
-        this._selectedPricingTier = 'premium';
-      }
+      this._selectedPricingTier = 'pro';
       this.syncCloudAuthUI();
       this.syncProPricingModalUI();
       if (this.cloudUser) {

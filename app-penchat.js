@@ -34,6 +34,7 @@
   const _origSaveCurrentToMyLibrary = GraphApp.prototype.saveCurrentToMyLibrary;
   const _origRenderMyLibraryList = GraphApp.prototype.renderMyLibraryList;
   const _origOpenCloudHubModal = GraphApp.prototype.openCloudHubModal;
+  const _origFinalizeDirectWorkspaceOpen = GraphApp.prototype._finalizeDirectWorkspaceOpenAfterLoad;
 
   const _desc = Object.getOwnPropertyDescriptors(class PenchatStudioMixin {
 
@@ -79,6 +80,9 @@
       );
 
       if (!isSharedViewerBoot) {
+        if (this.currentThemeKey === 'chalkboard' && typeof this.setCanvasTheme === 'function') {
+          this.setCanvasTheme('white_paper', false);
+        }
         if (!this.isGraphCovered && typeof this.enterBoardMode === 'function') {
           this.enterBoardMode();
         }
@@ -1118,6 +1122,81 @@
       this.triggerPenchatFileOpen();
     }
 
+    _hasPenchatActiveBoardContent() {
+      if (this.pdfPageBoardData) return true;
+      if (Array.isArray(this.inkStrokes) && this.inkStrokes.length > 0) return true;
+      if (Array.isArray(this.boardStickers) && this.boardStickers.length > 0) return true;
+      if (this.audioSyncData && Number(this.audioSyncData.durationMs) > 0) return true;
+      if (this.isLessonPlaylistActive && Array.isArray(this.lessonPlaylistSlides)) {
+        if (this.lessonPlaylistSlides.length > 1) return true;
+        for (let i = 0; i < this.lessonPlaylistSlides.length; i++) {
+          const sl = this.lessonPlaylistSlides[i];
+          if (!sl) continue;
+          if (sl.pdfPageBoardData) return true;
+          if (sl.audioSyncData && Number(sl.audioSyncData.durationMs) > 0) return true;
+          if (Array.isArray(sl.inkStrokes) && sl.inkStrokes.length > 0) return true;
+          if (sl.historyJson) {
+            try {
+              const h = typeof sl.historyJson === 'string' ? JSON.parse(sl.historyJson) : sl.historyJson;
+              if (h && Array.isArray(h.inkStrokes) && h.inkStrokes.length > 0) return true;
+            } catch (_) { }
+          }
+        }
+      }
+      return false;
+    }
+
+    async requestPenchatNewBoardReset() {
+      this._closeAllPenchatPopovers();
+      if (!this.isDrawerCollapsed && typeof this.closeDrawer === 'function') {
+        this.closeDrawer();
+      }
+      if (this.isAudioRecording) {
+        if (typeof this.clearAllSlidesAndReset === 'function') {
+          this.clearAllSlidesAndReset();
+        }
+        return;
+      }
+
+      if (this._hasPenchatActiveBoardContent() && typeof this.promptCloudConfirmDialog === 'function') {
+        const hasRecordedAudio = Boolean(
+          (this.audioSyncData && Number(this.audioSyncData.durationMs) > 0) ||
+          (Array.isArray(this.lessonPlaylistSlides) && this.lessonPlaylistSlides.some(sl => sl && sl.audioSyncData && Number(sl.audioSyncData.durationMs) > 0))
+        );
+        const ok = await this.promptCloudConfirmDialog({
+          title: '새 보드로 초기화할까요?',
+          descHtml: hasRecordedAudio
+            ? '현재 보드의 모든 페이지와 녹화된 음성 설명이 초기화됩니다.'
+            : '현재 보드의 모든 페이지와 필기 내용이 초기화됩니다.',
+          confirmLabel: '새 보드 열기',
+          cancelLabel: '취소',
+          isDanger: true,
+          defaultFocus: 'cancel'
+        });
+        if (!ok) return;
+      }
+
+      this.hidePenchatInstantLinkBanner();
+      this._penchatManualThumbPref = null;
+      this._penchatBlankBoardStarted = false;
+      this._lastPenchatBoardShareMeta = null;
+
+      if (typeof this.clearAllSlidesAndReset === 'function') {
+        this.clearAllSlidesAndReset();
+      } else if (typeof this.resetNewCanvas === 'function') {
+        this.resetNewCanvas();
+      }
+
+      this.isGraphCovered = true;
+      this.showAxes = false;
+      if (typeof this.updateAxesUI === 'function') this.updateAxesUI();
+      this.setActiveInkTool('pen');
+      this._applyPenchatInkColor(PENCHAT_DEFAULT_COLOR);
+      this.refreshPenchatThumbnails();
+      this.syncPenchatEmptyGuideUI();
+      if (typeof this.render === 'function') this.render();
+    }
+
     startPenchatBlankBoard() {
       this._closeAllPenchatPopovers();
       this._penchatBlankBoardStarted = true;
@@ -1350,7 +1429,12 @@
     async stopPenchatRecordingAndCopyLink() {
       if (!this.isAudioRecording) return;
 
-      // 1) [0.001초 동기 제스처]: 모바일 Safari 클립보드 차단을 막기 위해 선발급된 링크를 즉시 클립보드에 복사!
+      const preUsage = typeof this.getShareDailyUsageStatus === 'function'
+        ? this.getShareDailyUsageStatus()
+        : null;
+      const isDailyExhausted = Boolean(preUsage && preUsage.dailyLimit > 0 && preUsage.remainingCount <= 0);
+
+      // 1) [0.001초 동기 제스처]: 모바일 Safari 클립보드 차단을 막기 위해 선발급된 링크를 즉시 클립보드에 복사! (단, 일일 무료 한도 소진 시 미복사)
       const shortId = (this._penchatPreIssuedShortId && /^s[a-z0-9]{10,32}$/.test(this._penchatPreIssuedShortId))
         ? this._penchatPreIssuedShortId
         : ('s' + this._generateSecureRandomAlphaNum(12));
@@ -1358,10 +1442,12 @@
       const shareUrl = `${this.getPublicShareBaseUrl()}?s=${shortId}`;
 
       let copied = false;
-      if (typeof this._copyTextToClipboardReliable === 'function') {
-        copied = await this._copyTextToClipboardReliable(shareUrl).catch(() => false);
-      } else if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        copied = await navigator.clipboard.writeText(shareUrl).then(() => true, () => false);
+      if (!isDailyExhausted) {
+        if (typeof this._copyTextToClipboardReliable === 'function') {
+          copied = await this._copyTextToClipboardReliable(shareUrl).catch(() => false);
+        } else if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          copied = await navigator.clipboard.writeText(shareUrl).then(() => true, () => false);
+        }
       }
 
       const oneTakeSnap = this._oneTakeSession;
@@ -1486,6 +1572,10 @@
     }
 
     async _withDetachedOneTakeSharedAudio(asyncTask) {
+      if (this._isDetachingOneTakeSharedAudio) {
+        return await asyncTask();
+      }
+      this._isDetachingOneTakeSharedAudio = true;
       const slidesRef = Array.isArray(this.lessonPlaylistSlides) ? this.lessonPlaylistSlides : [];
       const tempDetached = [];
       for (let i = 1; i < slidesRef.length; i++) {
@@ -1508,6 +1598,7 @@
       try {
         return await asyncTask();
       } finally {
+        this._isDetachingOneTakeSharedAudio = false;
         tempDetached.forEach(item => {
           item.aud.audioDataUrl = item.url;
           item.aud.audioSegments = item.segs;
@@ -2088,15 +2179,26 @@
         : 'free';
       const quota = typeof this.getCurrentTierQuota === 'function' ? this.getCurrentTierQuota() : null;
       if (tier === 'pro' || tier === 'premium') {
-        const days = (quota && Number(quota.shareExpiryDays) > 0) ? Number(quota.shareExpiryDays) : 7;
-        return shortBadge ? `${days}일 후 소멸` : `${days}일 후 자동 소멸`;
+        const days = (quota && Number(quota.shareExpiryDays) > 0)
+          ? Number(quota.shareExpiryDays)
+          : (typeof this.getProSelectedShareExpiryDays === 'function' ? this.getProSelectedShareExpiryDays() : 7);
+        return shortBadge ? `${days}일 후 만료` : `${days}일 후 자동 만료`;
       }
       const freeDays = (quota && Number(quota.shareExpiryDays) > 0) ? Number(quota.shareExpiryDays) : 3;
-      return shortBadge ? `${freeDays}일 후 소멸` : `${freeDays}일 후 자동 소멸`;
+      return shortBadge ? `${freeDays}일 후 만료` : `${freeDays}일 후 자동 만료`;
     }
 
     async copyStaticPenchatNoteLink() {
       this._closeAllPenchatPopovers();
+      const preUsage = typeof this.getShareDailyUsageStatus === 'function'
+        ? this.getShareDailyUsageStatus()
+        : null;
+      if (preUsage && preUsage.dailyLimit > 0 && preUsage.remainingCount <= 0) {
+        if (typeof this._handleShareDailyLimitExceeded === 'function') {
+          this._handleShareDailyLimitExceeded(preUsage.isGuest);
+        }
+        return;
+      }
       const shortId = 's' + this._generateSecureRandomAlphaNum(12);
       const shareUrl = `${this.getPublicShareBaseUrl()}?s=${shortId}`;
       let copied = false;
@@ -2266,13 +2368,13 @@
       const tier = isLoggedIn && typeof this.getUserSubscriptionTier === 'function'
         ? this.getUserSubscriptionTier()
         : 'free';
-      const isPremium = Boolean(isLoggedIn && tier === 'premium');
+      const isPaid = Boolean(isLoggedIn && (tier === 'pro' || tier === 'premium'));
       const cfg = typeof this.getPromoBannerConfig === 'function' ? this.getPromoBannerConfig() : null;
       const validItems = (cfg && typeof this._getValidPromoPresetsWithIndex === 'function')
         ? this._getValidPromoPresetsWithIndex(cfg)
         : [];
 
-      if (!isPremium || validItems.length === 0) {
+      if (!isPaid || validItems.length === 0) {
         this._closeAllPenchatPopovers();
         if (typeof this.openPromoBannerSettingsModal === 'function') {
           this.openPromoBannerSettingsModal();
@@ -2384,12 +2486,28 @@
       const tier = isLoggedIn && typeof this.getUserSubscriptionTier === 'function'
         ? this.getUserSubscriptionTier()
         : 'free';
+      const isPaid = Boolean(isLoggedIn && (tier === 'pro' || tier === 'premium'));
       const quota = typeof this.getCurrentTierQuota === 'function' ? this.getCurrentTierQuota() : null;
       const usage = typeof this.getShareDailyUsageStatus === 'function' ? this.getShareDailyUsageStatus() : null;
 
-      // 1) 필기 링크 복사 소멸 기한 배지
+      // 1) 필기 링크 복사 만료 기한 (Free: 3일 후 만료 배지 / Pro: 1일 · 7일 · 30일 선택 칩)
       const lblExp = document.getElementById('lblPcMoreStaticExpiry');
-      if (lblExp) {
+      const wrapExpChips = document.getElementById('wrapPcShareExpiryChips');
+      const selectedProDays = typeof this.getProSelectedShareExpiryDays === 'function'
+        ? this.getProSelectedShareExpiryDays()
+        : 7;
+      if (lblExp && wrapExpChips) {
+        lblExp.style.display = isPaid ? 'none' : 'inline-flex';
+        wrapExpChips.style.display = isPaid ? 'inline-flex' : 'none';
+        if (!isPaid) {
+          lblExp.textContent = this._getPenchatShareExpiryText(true);
+        } else {
+          wrapExpChips.querySelectorAll('[data-pc-exp-days]').forEach((chip) => {
+            const d = parseInt(chip.getAttribute('data-pc-exp-days') || '7', 10);
+            chip.classList.toggle('active', d === selectedProDays);
+          });
+        }
+      } else if (lblExp) {
         lblExp.textContent = this._getPenchatShareExpiryText(true);
       }
 
@@ -2433,12 +2551,11 @@
       const dotCard = document.getElementById('dotPcMoreCardStatus');
       const lblCard = document.getElementById('lblPcMoreCardStatus');
       if (dotCard && lblCard) {
-        const isPremium = Boolean(isLoggedIn && tier === 'premium');
         const cfg = typeof this.getPromoBannerConfig === 'function' ? this.getPromoBannerConfig() : null;
         const validItems = (cfg && typeof this._getValidPromoPresetsWithIndex === 'function')
           ? this._getValidPromoPresetsWithIndex(cfg)
           : [];
-        const hasActive = Boolean(isPremium && cfg && cfg.enabled !== false && cfg.activePresetIndex >= 0 && (cfg.badgeText || cfg.orgText || cfg.messageText));
+        const hasActive = Boolean(isPaid && cfg && cfg.enabled !== false && cfg.activePresetIndex >= 0 && (cfg.badgeText || cfg.orgText || cfg.messageText));
         if (hasActive) {
           dotCard.style.display = 'inline-block';
           dotCard.classList.remove('is-off');
@@ -2447,14 +2564,14 @@
             : '#059669';
           const rawName = cfg.badgeText || cfg.orgText || cfg.messageText || '명함 켜짐';
           lblCard.textContent = validItems.length > 0 ? `${rawName} ▾` : rawName;
-        } else if (isPremium && validItems.length > 0) {
+        } else if (isPaid && validItems.length > 0) {
           dotCard.style.display = 'inline-block';
           dotCard.classList.add('is-off');
           dotCard.style.background = '';
           lblCard.textContent = '꺼짐 ▾';
         } else {
           dotCard.style.display = 'none';
-          lblCard.textContent = isPremium ? '설정 ›' : '설정';
+          lblCard.textContent = isPaid ? '설정 ›' : '설정';
         }
       }
 
@@ -2465,24 +2582,17 @@
       const lblLinkQuota = document.getElementById('lblPcQuotaLinkVal');
 
       if (lblPlanBadge) {
-        if (tier === 'premium') lblPlanBadge.textContent = 'Premium 플랜';
-        else if (tier === 'pro') lblPlanBadge.textContent = 'Pro 플랜';
+        if (isPaid) lblPlanBadge.textContent = 'Pro 플랜';
         else lblPlanBadge.textContent = isLoggedIn ? 'Free 플랜' : 'Free · 비로그인';
       }
 
       if (btnPlanAct) {
-        if (tier === 'premium') {
-          btnPlanAct.style.display = 'none';
-        } else {
-          btnPlanAct.style.display = 'inline-flex';
-          btnPlanAct.textContent = tier === 'pro' ? '플랜 관리 ↗' : 'Pro 업그레이드 ↗';
-        }
+        btnPlanAct.style.display = 'inline-flex';
+        btnPlanAct.textContent = isPaid ? '플랜 관리 ↗' : 'Pro 업그레이드 ↗';
       }
 
       if (lblLiveQuota) {
-        if (tier === 'premium') {
-          lblLiveQuota.textContent = '무제한 · 동시 5명';
-        } else if (tier === 'pro') {
+        if (isPaid) {
           lblLiveQuota.textContent = '무제한 · 동시 3명';
         } else if (typeof this._isFreeLiveDailyQuotaExhaustedToday === 'function' && this._isFreeLiveDailyQuotaExhaustedToday()) {
           lblLiveQuota.textContent = '오늘 1회 사용 완료';
@@ -2492,16 +2602,13 @@
       }
 
       if (lblLinkQuota) {
-        if (tier === 'premium') {
-          lblLinkQuota.textContent = '무제한 생성';
-        } else if (tier === 'pro') {
-          const days = (quota && Number(quota.shareExpiryDays) > 0) ? Number(quota.shareExpiryDays) : 7;
-          lblLinkQuota.textContent = `${days}일 소멸 · 무제한`;
+        if (isPaid) {
+          lblLinkQuota.textContent = `${selectedProDays}일 만료 · 무제한`;
         } else {
           const days = (quota && Number(quota.shareExpiryDays) > 0) ? Number(quota.shareExpiryDays) : 3;
           const limit = (usage && usage.dailyLimit) ? usage.dailyLimit : 5;
           const rem = (usage && typeof usage.remainingCount === 'number') ? usage.remainingCount : limit;
-          lblLinkQuota.textContent = `${days}일 소멸 · 오늘 ${rem}/${limit}건`;
+          lblLinkQuota.textContent = `${days}일 만료 · 오늘 ${rem}/${limit}건`;
         }
       }
     }
@@ -2602,8 +2709,9 @@
       const pendingQuickShare = this._lastPenchatBoardShareMeta
         ? { ...this._lastPenchatBoardShareMeta }
         : null;
+      const args = arguments;
       const res = _origSaveCurrentToMyLibrary
-        ? await _origSaveCurrentToMyLibrary.apply(this, arguments)
+        ? await this._withDetachedOneTakeSharedAudio(() => _origSaveCurrentToMyLibrary.apply(this, args))
         : null;
       if (
         this._isPenchatMode &&
@@ -2629,6 +2737,24 @@
             this._persistCloudItemMetadataChange(savedItem).catch(() => { });
           }
         }
+      }
+      return res;
+    }
+
+    _finalizeDirectWorkspaceOpenAfterLoad() {
+      const res = _origFinalizeDirectWorkspaceOpen
+        ? _origFinalizeDirectWorkspaceOpen.apply(this, arguments)
+        : undefined;
+      if (this._isPenchatMode) {
+        if (Array.isArray(this.lessonPlaylistSlides) && this.lessonPlaylistSlides.length > 1) {
+          this._bindInMemoryOneTakeAudioRefs(this.lessonPlaylistSlides);
+          const curSl = this.lessonPlaylistSlides[this.lessonPlaylistIndex || 0];
+          if (curSl && curSl.audioSyncData) {
+            this.audioSyncData = curSl.audioSyncData;
+          }
+        }
+        this.refreshPenchatThumbnails();
+        this.syncPenchatEmptyGuideUI();
       }
       return res;
     }
@@ -3356,7 +3482,7 @@
           <div class="pc-thumb-bar" id="penchatThumbBar"></div>
         </div>
 
-        <!-- 좌상단 [☰ 메뉴] 초간결 1줄 팝오버 -->
+        <!-- 좌상단 [☰ 메뉴] 초간결 4줄 팝오버 -->
         <div class="pc-popover" id="pcMainMenuPopover">
           <button type="button" class="pc-pop-item" id="btnPcMenuNewBoard">
             <span class="pc-pop-item-left">
@@ -3373,21 +3499,14 @@
           <div class="pc-pop-sep"></div>
           <button type="button" class="pc-pop-item" id="btnPcMenuBoardStyle">
             <span class="pc-pop-item-left">
-              <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+              <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg></span>
               <span>배경 · 펜 스타일</span>
             </span>
           </button>
           <button type="button" class="pc-pop-item" id="btnPcMenuSettings">
             <span class="pc-pop-item-left">
-              <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span>
+              <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
               <span>환경 설정</span>
-            </span>
-          </button>
-          <div class="pc-pop-sep"></div>
-          <button type="button" class="pc-pop-item" id="btnPcMenuClearPage">
-            <span class="pc-pop-item-left">
-              <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>
-              <span>현재 필기 지우기</span>
             </span>
           </button>
         </div>
@@ -3431,13 +3550,18 @@
 
         <!-- 우상단 [⋯] 원클릭 직결 내보내기 · 저장 · 내 명함 · 한도 팝오버 (구형 2탭 모달 완전 제거) -->
         <div class="pc-popover align-right pc-more-export-popover" id="pcMoreSharePopover">
-          <button type="button" class="pc-pop-item" id="btnPcMoreStaticLink">
-            <span class="pc-pop-item-left">
+          <div class="pc-more-split-row" id="rowPcMoreStaticLink">
+            <button type="button" class="pc-more-split-main" id="btnPcMoreStaticLink">
               <span class="pc-pop-ico"><svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
               <span>필기 링크 복사</span>
-            </span>
-            <span class="pc-kbd-tag" id="lblPcMoreStaticExpiry">3일 후 소멸</span>
-          </button>
+            </button>
+            <span class="pc-kbd-tag" id="lblPcMoreStaticExpiry">3일 후 만료</span>
+            <div class="pc-mini-scope-group" id="wrapPcShareExpiryChips" style="display:none;">
+              <button type="button" class="pc-mini-scope-chip" data-pc-exp-days="1">1일</button>
+              <button type="button" class="pc-mini-scope-chip active" data-pc-exp-days="7">7일</button>
+              <button type="button" class="pc-mini-scope-chip" data-pc-exp-days="30">30일</button>
+            </div>
+          </div>
 
           <div class="pc-more-split-row" id="rowPcMorePdf">
             <button type="button" class="pc-more-split-main" id="btnPcMoreExportPdf">
@@ -3505,7 +3629,7 @@
             </div>
             <div class="pc-quota-row">
               <span>공유 링크</span>
-              <strong id="lblPcQuotaLinkVal">3일 소멸 · 오늘 5/5건</strong>
+              <strong id="lblPcQuotaLinkVal">3일 만료 · 오늘 5/5건</strong>
             </div>
           </div>
         </div>
@@ -3642,6 +3766,9 @@
       const wasOpen = el.classList.contains('show');
       this._closeAllPenchatPopovers();
       if (!wasOpen) {
+        if (!this.isDrawerCollapsed && typeof this.closeDrawer === 'function') {
+          this.closeDrawer();
+        }
         if (id === 'pcMoreSharePopover') {
           this.syncPenchatMorePopoverUI();
         }
@@ -3818,38 +3945,30 @@
       }, 200);
 
       // 좌상단 메뉴 팝오버 액션
-      document.getElementById('btnPcMenuNewBoard').onclick = () => {
-        this._closeAllPenchatPopovers();
-        this._penchatManualThumbPref = null;
-        this._penchatBlankBoardStarted = false;
-        this._lastPenchatBoardShareMeta = null;
-        const btnResetAll = document.getElementById('btnResetPopoverAll');
-        if (btnResetAll) btnResetAll.click();
-        setTimeout(() => {
-          this._penchatManualThumbPref = null;
-          this._penchatBlankBoardStarted = false;
-          this.refreshPenchatThumbnails();
-          this.syncPenchatEmptyGuideUI();
-        }, 60);
-      };
+      document.getElementById('btnPcMenuNewBoard').onclick = () => this.requestPenchatNewBoardReset();
       document.getElementById('btnPcMenuCloudVault').onclick = () => {
         this._closeAllPenchatPopovers();
+        if (!this.isDrawerCollapsed && typeof this.closeDrawer === 'function') {
+          this.closeDrawer();
+        }
         const btnCloud = document.getElementById('btnCloudHub');
         if (btnCloud) btnCloud.click();
       };
       document.getElementById('btnPcMenuBoardStyle').onclick = () => {
         this._closeAllPenchatPopovers();
+        if (!this.isDrawerCollapsed && this.activeDrawerPanel === 'panelStyle' && typeof this.closeDrawer === 'function') {
+          this.closeDrawer();
+          return;
+        }
         if (typeof this.openDrawer === 'function') this.openDrawer('panelStyle');
       };
       document.getElementById('btnPcMenuSettings').onclick = () => {
         this._closeAllPenchatPopovers();
+        if (!this.isDrawerCollapsed && this.activeDrawerPanel === 'panelSettings' && typeof this.closeDrawer === 'function') {
+          this.closeDrawer();
+          return;
+        }
         if (typeof this.openDrawer === 'function') this.openDrawer('panelSettings');
-      };
-      document.getElementById('btnPcMenuClearPage').onclick = () => {
-        this._closeAllPenchatPopovers();
-        const btnClear = document.getElementById('btnInkClearAll');
-        if (btnClear) btnClear.click();
-        this.refreshPenchatThumbnails();
       };
 
       // 자료추가 팝오버 & 빈 화면 시작 4칸 카드 액션
@@ -3883,6 +4002,21 @@
 
       // 우상단 [⋯] 원클릭 직결 팝오버 액션 (구형 내보내기 2탭 모달 완전 분리)
       document.getElementById('btnPcMoreStaticLink').onclick = () => this.copyStaticPenchatNoteLink();
+      const wrapShareExpChips = document.getElementById('wrapPcShareExpiryChips');
+      if (wrapShareExpChips) {
+        wrapShareExpChips.querySelectorAll('[data-pc-exp-days]').forEach((chip) => {
+          chip.onclick = (e) => {
+            e.stopPropagation();
+            const days = parseInt(chip.getAttribute('data-pc-exp-days') || '7', 10);
+            const applied = typeof this.setProSelectedShareExpiryDays === 'function'
+              ? this.setProSelectedShareExpiryDays(days)
+              : days;
+            if (typeof this.showToast === 'function') {
+              this.showToast(`공유 링크 만료 기한이 ${applied}일로 설정되었습니다.`);
+            }
+          };
+        });
+      }
       document.getElementById('btnPcMoreExportPdf').onclick = () => this.exportPenchatDirectPdf();
       document.getElementById('btnPcPdfScopeAll').onclick = (e) => {
         e.stopPropagation();
@@ -3929,20 +4063,30 @@
         e.stopPropagation();
         this._closeAllPenchatPopovers();
         if (typeof this.openProPricingModal === 'function') {
-          const isLoggedIn = Boolean(this.cloudUser && this.cloudUser.uid);
-          const tier = isLoggedIn && typeof this.getUserSubscriptionTier === 'function'
-            ? this.getUserSubscriptionTier()
-            : 'free';
-          this.openProPricingModal(tier === 'pro' ? 'premium' : 'pro');
+          this.openProPricingModal('pro');
         }
       };
 
-      // 열린 팝오버 바깥 영역 클릭 시 자동 닫기 (팝오버 내부 인라인 입력·칩 조작은 유지)
+      // 열린 팝오버 및 서랍(#railDrawer) 바깥 영역 클릭 시 자동 닫기
       document.addEventListener('pointerdown', (e) => {
+        const t = e.target;
+        if (!t || typeof t.closest !== 'function') return;
+
+        if (
+          !this.isDrawerCollapsed &&
+          typeof this.closeDrawer === 'function' &&
+          !t.closest('#railDrawer') &&
+          !t.closest('#pcMainMenuPopover') &&
+          !t.closest('#btnPcMenu') &&
+          !t.closest('.smart-modal-backdrop') &&
+          !t.closest('.cloud-dup-modal-backdrop') &&
+          !t.closest('.pricing-login-notice-backdrop')
+        ) {
+          this.closeDrawer();
+        }
+
         const openPop = document.querySelector('.pc-popover.show, .pc-sub-pill-pop.show');
         if (!openPop) return;
-        const t = e.target;
-        if (!t) return;
         if (
           t.closest('.pc-popover') ||
           t.closest('.pc-sub-pill-pop') ||
@@ -3956,6 +4100,22 @@
         }
         this._closeAllPenchatPopovers();
       }, true);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const openPop = document.querySelector('.pc-popover.show, .pc-sub-pill-pop.show');
+        if (openPop) {
+          this._closeAllPenchatPopovers();
+          return;
+        }
+        if (
+          !this.isDrawerCollapsed &&
+          typeof this.closeDrawer === 'function' &&
+          !(typeof this._hasBlockingTopModalOpen === 'function' && this._hasBlockingTopModalOpen())
+        ) {
+          this.closeDrawer();
+        }
+      });
 
       // 2단 상단 고정 필기바 도구들
       document.querySelectorAll('[data-pc-tool]').forEach(btn => {

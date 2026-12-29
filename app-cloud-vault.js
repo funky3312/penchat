@@ -550,7 +550,7 @@
           </div>
           <div class="cloud-dup-modal-desc">
             <strong>"${esc(item.title || '설명 노트')}"</strong> 덮어쓰기 직전에 이 기기에 자동 보관된 원본입니다.<br>
-            <span style="font-size:11.8px;color:#64748b;">복원 시 기존 공유 링크와 인쇄된 영구 QR 주소는 그대로 유지됩니다. (최근 3개 · 14일 보관)</span>
+            <span style="font-size:11.8px;color:#64748b;">복원 시 기존에 공유한 링크와 QR 주소는 그대로 유지됩니다. (최근 3개 · 14일 보관)</span>
           </div>
           <div class="cloud-rollback-slot-list">
             ${rowsHtml}
@@ -664,48 +664,51 @@
           const trashStr = typeof this.formatBytesHuman === 'function' ? this.formatBytesHuman(trashSummary.bytes) : `${trashSummary.bytes} B`;
           const usedStr = typeof this.formatBytesHuman === 'function' ? this.formatBytesHuman(usedBytes) : `${usedBytes} B`;
           const canFitAfterEmpty = (Math.max(0, usedBytes - trashSummary.bytes) + addBytes) <= quota.maxCloudBytes;
+          const isMaxTier = (quota.tier === 'pro' || quota.tier === 'premium');
           const subGuideHtml = canFitAfterEmpty
             ? '지금 휴지통을 비우면 <strong>즉시 용량이 확보되어 바로 저장</strong>할 수 있습니다.'
-            : `휴지통을 비워 <strong>${trashStr}</strong>를 먼저 확보하거나 요금제를 확장해 주세요.`;
+            : (isMaxTier
+              ? `휴지통을 비워 <strong>${trashStr}</strong>를 먼저 확보한 뒤 불필요한 파일을 추가 정리해 주세요.`
+              : `휴지통을 비워 <strong>${trashStr}</strong>를 먼저 확보하거나 Pro로 업그레이드해 주세요.`);
           this.promptCloudConfirmDialog({
             title: `${contextLabel} 용량 부족 (휴지통 정리 가능)`,
             descHtml: `현재 사용량(<strong>${usedStr} / ${quota.maxCloudLabel}</strong>) 중 <strong>휴지통에 ${trashStr} (${trashSummary.count}개 파일)</strong>가 보관되어 용량을 차지하고 있습니다.<br>${subGuideHtml}`,
             confirmLabel: `휴지통 비우기 (${trashStr} 확보)`,
-            cancelLabel: (!canFitAfterEmpty && quota.tier !== 'premium') ? '요금제 확장 보기' : '닫기',
+            cancelLabel: (!canFitAfterEmpty && !isMaxTier) ? 'Pro 요금제 보기' : '닫기',
             isDanger: false
           }).then(async (wantEmptyTrash) => {
             if (wantEmptyTrash) {
               const emptied = await this.emptyCloudTrashWithConfirm({ skipConfirm: true });
               if (emptied) {
-                if (!canFitAfterEmpty && quota.tier !== 'premium' && typeof this.openProPricingModal === 'function') {
+                if (!canFitAfterEmpty && !isMaxTier && typeof this.openProPricingModal === 'function') {
                   this.showToast(`⚠️ 휴지통(${trashStr})을 비웠으나 추가 저장 공간이 더 필요합니다.`, { important: true });
-                  this.openProPricingModal(quota.tier === 'pro' ? 'premium' : 'pro');
+                  this.openProPricingModal('pro');
                 } else {
                   this.showToast(`🛡️ 휴지통을 비워 ${trashStr}를 확보했습니다! 다시 [저장]을 눌러 주세요.`, { important: true, durationMs: 3600 });
                 }
               }
-            } else if (!canFitAfterEmpty && quota.tier !== 'premium' && typeof this.openProPricingModal === 'function') {
-              this.openProPricingModal(quota.tier === 'pro' ? 'premium' : 'pro');
+            } else if (!canFitAfterEmpty && !isMaxTier && typeof this.openProPricingModal === 'function') {
+              this.openProPricingModal('pro');
             }
           }).catch(() => { });
           return false;
         }
-        if (quota.tier === 'premium') {
+        if (quota.tier === 'pro' || quota.tier === 'premium') {
           if (typeof this.showImportantAlertModal === 'function') {
             this.showImportantAlertModal({
               title: `${contextLabel} 용량 한도 도달`,
-              descHtml: `Premium 클라우드 보관함 용량 한도(<b>${quota.maxCloudLabel}</b>)가 가득 찼습니다.<br>불필요한 파일을 정리한 뒤 다시 저장해 주세요.`,
+              descHtml: `Pro 클라우드 보관함 용량 한도(<b>${quota.maxCloudLabel}</b>)가 가득 찼습니다.<br>불필요한 파일을 정리한 뒤 다시 저장해 주세요.`,
               isDanger: true
             });
           } else {
-            this.showToast(`⚠️ ${contextLabel} 불가: Premium 클라우드 용량 한도(${quota.maxCloudLabel})가 가득 찼습니다. 불필요한 파일을 정리해 주세요.`);
+            this.showToast(`⚠️ ${contextLabel} 불가: Pro 클라우드 용량 한도(${quota.maxCloudLabel})가 가득 찼습니다. 불필요한 파일을 정리해 주세요.`);
           }
         } else {
           const usedStr = typeof this.formatBytesHuman === 'function' ? this.formatBytesHuman(usedBytes) : `${usedBytes} B`;
           const addStr = typeof this.formatBytesHuman === 'function' ? this.formatBytesHuman(addBytes) : `${addBytes} B`;
           this.showToast(`⚠️ ${contextLabel} 불가: ${quota.tierLabel} 플랜 용량 한도(${quota.maxCloudLabel})를 초과합니다. (현재 ${usedStr} + 추가 ${addStr})`);
           if (typeof this.openProPricingModal === 'function') {
-            this.openProPricingModal(quota.tier === 'pro' ? 'premium' : 'pro');
+            this.openProPricingModal('pro');
           }
         }
         return false;
@@ -764,7 +767,7 @@
             if (wantEmpty) {
               await this.emptyCloudTrashWithConfirm({ skipConfirm: true });
             } else if (typeof this.openProPricingModal === 'function') {
-              this.openProPricingModal(quota.tier === 'pro' ? 'premium' : 'pro');
+              this.openProPricingModal('pro');
             }
           }).catch(() => { });
           return true;
@@ -778,11 +781,11 @@
             isDanger: false
           }).then((wantUpgrade) => {
             if (wantUpgrade && typeof this.openProPricingModal === 'function') {
-              this.openProPricingModal(quota.tier === 'pro' ? 'premium' : 'pro');
+              this.openProPricingModal('pro');
             }
           }).catch(() => { });
         } else if (typeof this.openProPricingModal === 'function') {
-          this.openProPricingModal(quota.tier === 'pro' ? 'premium' : 'pro');
+          this.openProPricingModal('pro');
         }
       }
       return true;
@@ -5540,18 +5543,20 @@
     _resolveShareEntryActiveId(entry, nowMs = Date.now()) {
       if (!entry || typeof entry !== 'object') return '';
       const tier = (typeof this.getUserSubscriptionTier === 'function') ? this.getUserSubscriptionTier() : 'free';
-      const permId = String(entry.permShortId || (entry.isPermanent && entry.shortId ? entry.shortId : '') || '');
-      if (tier === 'premium') {
-        return permId;
-      }
       if (!entry.isPermanent && entry.shortId) {
         const expMs = Number(entry.expiresAt) || 0;
         const notExpired = expMs <= 0 || expMs > nowMs + 60 * 1000;
         if (!notExpired) return '';
-        if (tier === 'pro') {
-          const entryDays = Number(entry.shareExpiryDays) || 0;
+        if (tier === 'pro' || tier === 'premium') {
           const entryTier = String(entry.shareTier || '');
-          if ((entryDays > 0 && entryDays < 7) || entryTier === 'free' || entryTier === 'guest') {
+          if (entryTier === 'free' || entryTier === 'guest') {
+            return '';
+          }
+          const wantedDays = typeof this.getProSelectedShareExpiryDays === 'function'
+            ? this.getProSelectedShareExpiryDays()
+            : 7;
+          const entryDays = Number(entry.shareExpiryDays) || 0;
+          if (entryDays > 0 && entryDays !== wantedDays) {
             return '';
           }
         }
@@ -5565,14 +5570,8 @@
       if (item._shareLinksMap && typeof item._shareLinksMap === 'object' && item._shareLinksMap['1111']) {
         return '';
       }
-      const tier = (typeof this.getUserSubscriptionTier === 'function') ? this.getUserSubscriptionTier() : 'free';
-      if (tier === 'premium') return '';
       const expMs = Number(item._tempShareExpiresAt) || 0;
       if (!(expMs <= 0 || expMs > nowMs + 60 * 1000)) return '';
-      if (tier === 'pro' && expMs > 0) {
-        const baseMs = Number(item.updatedAt || item.createdAt) || nowMs;
-        if ((expMs - baseMs) < 4 * 86400000) return '';
-      }
       return String(item._tempShareId);
     }
 
@@ -5782,7 +5781,24 @@
       const lblCopy = document.getElementById('lblBtnCloudSharePopCopy');
       const btnQr = document.getElementById('btnCloudSharePopSaveQr');
       const lblQr = document.getElementById('lblBtnCloudSharePopQr');
+      const wrapExpChips = document.getElementById('wrapCloudSharePopExpiryChips');
       const listEl = document.getElementById('myLibraryList');
+
+      if (wrapExpChips) {
+        wrapExpChips.querySelectorAll('[data-cloud-exp-days]').forEach((chip) => {
+          chip.onclick = (e) => {
+            if (e) e.stopPropagation();
+            const days = parseInt(chip.getAttribute('data-cloud-exp-days') || '7', 10);
+            if (typeof this.setProSelectedShareExpiryDays === 'function') {
+              this.setProSelectedShareExpiryDays(days);
+            }
+            this._syncCloudShareOptionPopoverUI();
+            if (typeof this.syncPenchatMorePopoverUI === 'function') {
+              this.syncPenchatMorePopoverUI();
+            }
+          };
+        });
+      }
 
       if (btnClose) {
         btnClose.onclick = (e) => {
@@ -6082,6 +6098,8 @@
       const lblTitle = document.getElementById('lblCloudSharePopTitle');
       const lblFilterTag = document.getElementById('lblCloudSharePopFilterSummary');
       const lblStatus = document.getElementById('lblCloudSharePopStatus');
+      const rowExpiry = document.getElementById('rowCloudSharePopExpiry');
+      const wrapExpChips = document.getElementById('wrapCloudSharePopExpiryChips');
       const chkProblem = document.getElementById('chkCloudShareOptProblem');
       const chkGraph = document.getElementById('chkCloudShareOptGraph');
       const chkInk = document.getElementById('chkCloudShareOptInk');
@@ -6118,42 +6136,46 @@
       if (lblStatus) {
         const sig = this._getExportFilterSignatureKey(f);
         const existingId = this._getActiveCloudItemShareId(item, f);
+        const tier = (this.cloudUser && this.cloudUser.uid && typeof this.getUserSubscriptionTier === 'function')
+          ? this.getUserSubscriptionTier()
+          : 'free';
+        const isPaid = (tier === 'pro' || tier === 'premium');
+        const selectedProDays = typeof this.getProSelectedShareExpiryDays === 'function'
+          ? this.getProSelectedShareExpiryDays()
+          : 7;
+
+        if (rowExpiry && wrapExpChips) {
+          const showExpPicker = Boolean(isPaid && !existingId);
+          rowExpiry.style.display = showExpPicker ? 'flex' : 'none';
+          if (showExpPicker) {
+            wrapExpChips.querySelectorAll('[data-cloud-exp-days]').forEach((chip) => {
+              const d = parseInt(chip.getAttribute('data-cloud-exp-days') || '7', 10);
+              chip.classList.toggle('active', d === selectedProDays);
+            });
+          }
+        }
+
         if (existingId) {
           const mapEntry = (item._shareLinksMap && item._shareLinksMap[sig]) || null;
-          const isPermExisting = this.isPremiumSubscriber() && Boolean(
-            (mapEntry && (mapEntry.isPermanent || mapEntry.permShortId)) ||
-            (sig === '1111' && item.linkedShareId)
-          );
-          if (isPermExisting) {
-            lblStatus.className = 'cloud-share-pop-status is-active-perm';
-            lblStatus.innerHTML = `<span class="pop-status-dot"></span><span>영구 링크 사용 중 · 수정 시 자동 반영</span>`;
-          } else {
-            const expMs = Number((mapEntry && !mapEntry.isPermanent ? mapEntry.expiresAt : 0) || (sig === '1111' ? item._tempShareExpiresAt : 0)) || 0;
-            const remDays = expMs > Date.now()
-              ? Math.max(1, Math.ceil((expMs - Date.now()) / (24 * 60 * 60 * 1000)))
-              : (Number(mapEntry && mapEntry.shareExpiryDays) || (this.getUserSubscriptionTier() === 'pro' ? 7 : 3));
-            lblStatus.className = 'cloud-share-pop-status is-active';
-            lblStatus.innerHTML = `<span class="pop-status-dot"></span><span>기간 제한 링크 사용 중 (${remDays}일 남음) · 수정 시 자동 반영</span>`;
-          }
+          const expMs = Number((mapEntry && !mapEntry.isPermanent ? mapEntry.expiresAt : 0) || (sig === '1111' ? item._tempShareExpiresAt : 0)) || 0;
+          const remDays = expMs > Date.now()
+            ? Math.max(1, Math.ceil((expMs - Date.now()) / (24 * 60 * 60 * 1000)))
+            : (Number(mapEntry && mapEntry.shareExpiryDays) || (isPaid ? selectedProDays : 3));
+          lblStatus.className = 'cloud-share-pop-status is-active';
+          lblStatus.innerHTML = `<span class="pop-status-dot"></span><span>공유 링크 사용 중 (${remDays}일 후 만료) · 수정 시 자동 반영</span>`;
         } else {
           const quota = typeof this.getCurrentTierQuota === 'function' ? this.getCurrentTierQuota() : null;
-          const tier = (this.cloudUser && this.cloudUser.uid && typeof this.getUserSubscriptionTier === 'function')
-            ? this.getUserSubscriptionTier()
-            : 'free';
-          if (tier === 'premium') {
-            lblStatus.className = 'cloud-share-pop-status is-new-perm';
-            lblStatus.innerHTML = `<span class="pop-status-dot"></span><span>영구 링크 · 저장 시 자동 반영</span>`;
-          } else if (tier === 'pro') {
-            const days = (quota && Number(quota.shareExpiryDays) > 0) ? Number(quota.shareExpiryDays) : 7;
+          if (isPaid) {
+            const days = (quota && Number(quota.shareExpiryDays) > 0) ? Number(quota.shareExpiryDays) : selectedProDays;
             lblStatus.className = 'cloud-share-pop-status';
-            lblStatus.innerHTML = `<span class="pop-status-dot"></span><span>기간 제한 링크 (${days}일) · 저장 시 자동 반영</span>`;
+            lblStatus.innerHTML = `<span class="pop-status-dot"></span><span>공유 링크 (${days}일 만료) · 저장 시 자동 반영</span>`;
           } else {
             const days = (quota && Number(quota.shareExpiryDays) > 0) ? Number(quota.shareExpiryDays) : 3;
             const usage = typeof this.getShareDailyUsageStatus === 'function' ? this.getShareDailyUsageStatus() : null;
             const limit = (usage && usage.dailyLimit) ? usage.dailyLimit : 5;
             const rem = (usage && typeof usage.remainingCount === 'number') ? usage.remainingCount : limit;
             lblStatus.className = 'cloud-share-pop-status';
-            lblStatus.innerHTML = `<span class="pop-status-dot"></span><span>기간 제한 링크 (${days}일) · 오늘 ${rem}/${limit}회 남음</span>`;
+            lblStatus.innerHTML = `<span class="pop-status-dot"></span><span>공유 링크 (${days}일 만료) · 오늘 ${rem}/${limit}회 남음</span>`;
           }
         }
       }
@@ -6413,18 +6435,16 @@
           ? this.getCurrentTierQuota()
           : { tier: 'free', isGuest: !(this.cloudUser && this.cloudUser.uid), shareDailyLimit: 5, shareExpiryDays: 3, isPermanentShare: false };
         const isGuest = Boolean(quota.isGuest || !this.cloudUser || !this.cloudUser.uid);
-        let isPerm = Boolean(!isGuest && quota.isPermanentShare && quota.tier === 'premium');
-        let expDays = isPerm ? 0 : (Number(quota.shareExpiryDays) > 0 ? Number(quota.shareExpiryDays) : (quota.tier === 'pro' ? 7 : 3));
-        let expiresAtMs = isPerm ? 0 : (nowMs + expDays * 24 * 60 * 60 * 1000);
-        let premUntilMs = isPerm
-          ? (Number(this._subStateMeta && (this._subStateMeta.premiumExpiresAt || this._subStateMeta.expiresAt)) || (nowMs + 31 * 24 * 60 * 60 * 1000))
-          : 0;
+        let isPerm = false;
+        let expDays = Number(quota.shareExpiryDays) > 0 ? Number(quota.shareExpiryDays) : (quota.tier === 'pro' ? 7 : 3);
+        let expiresAtMs = nowMs + expDays * 24 * 60 * 60 * 1000;
+        let premUntilMs = 0;
         let shortId = 's' + this._generateSecureRandomAlphaNum(10);
         const effOwnerUid = (!isGuest && this.cloudUser && this.cloudUser.uid)
           ? this.cloudUser.uid
           : this._getOrCreateGuestShareDeviceId();
-        const isPremiumUser = Boolean(!isGuest && quota.tier === 'premium');
-        const effPromoBanner = isPremiumUser ? this.getEffectiveSharePromoBanner() : null;
+        const isPaidUser = Boolean(!isGuest && (quota.tier === 'pro' || quota.tier === 'premium'));
+        const effPromoBanner = isPaidUser ? this.getEffectiveSharePromoBanner() : null;
 
         // 4) 서버 업로드 티켓 발급 및 일일 공유 한도 · 매크로 버스트 원자적 검증 ('cloud_vault' 트랙 명시)
         const ticketRes = await this._requestShareUploadTicket(shortId, slideCount, false, 'cloud_vault');
@@ -6454,7 +6474,7 @@
         let verifiedPromoBanner = effPromoBanner;
         if (!ticketRes.fallbackLocal) {
           if (ticketRes.tier) verifiedShareTier = String(ticketRes.tier);
-          if (verifiedShareTier !== 'premium') verifiedPromoBanner = null;
+          if (verifiedShareTier !== 'pro' && verifiedShareTier !== 'premium') verifiedPromoBanner = null;
           isPerm = Boolean(ticketRes.isPermanentShare);
           expDays = Number(ticketRes.shareExpiryDays) || 0;
           expiresAtMs = isPerm ? 0 : (Number(ticketRes.expiresAtMs) || expiresAtMs);
@@ -6985,10 +7005,9 @@
         const usageTxtEl = document.getElementById('lblCloudQuotaUsageText');
 
         if (badgeTierEl) {
-          badgeTierEl.className = 'cloud-quota-tier-badge tier-' + quota.tier + ' is-' + quota.tier;
-          badgeTierEl.textContent = quota.tier === 'premium'
-            ? 'Premium 플랜'
-            : (quota.tier === 'pro' ? 'Pro 플랜' : '무료 플랜');
+          const normTier = (quota.tier === 'pro' || quota.tier === 'premium') ? 'pro' : 'free';
+          badgeTierEl.className = 'cloud-quota-tier-badge tier-' + normTier + ' is-' + normTier;
+          badgeTierEl.textContent = normTier === 'pro' ? 'Pro 플랜' : 'Free 플랜';
           const subInfo = typeof this.getSubscriptionRemainingInfo === 'function'
             ? this.getSubscriptionRemainingInfo()
             : null;
@@ -7000,12 +7019,11 @@
           }
         }
         if (btnUpgEl) {
-          if (quota.tier === 'premium') {
+          if (quota.tier === 'pro' || quota.tier === 'premium') {
             btnUpgEl.style.display = 'none';
           } else {
             btnUpgEl.style.display = 'inline-flex';
-            const upgLabel = quota.tier === 'pro' ? '20GB 확장' : '용량 확장';
-            btnUpgEl.innerHTML = `<span>${upgLabel}</span>${this._getCloudVaultIconSvg('arrowUpRight')}`;
+            btnUpgEl.innerHTML = `<span>Pro 업그레이드</span>${this._getCloudVaultIconSvg('arrowUpRight')}`;
           }
         }
         if (barFillEl) {

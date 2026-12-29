@@ -19481,7 +19481,7 @@ body:not(.theme-light) #modalProPricing.smart-modal-backdrop {
 }
 
 #modalProPricing .pricing-modal-card {
-  width: 820px !important;
+  width: 660px !important;
   max-width: 96vw !important;
   max-height: 94vh;
   background: #ffffff !important;
@@ -19609,8 +19609,8 @@ body:not(.theme-light) .pricing-tier-section {
 
 .pricing-tier-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
   flex: 1 1 auto;
   align-items: stretch;
 }
@@ -20057,6 +20057,7 @@ body:not(.theme-light) .pricing-tier-features .feat-share-meta {
   gap: 6px;
 }
 
+.pricing-tier-card.tier-pro.active .pricing-premium-exclusive-box,
 .pricing-tier-card.tier-premium.active .pricing-premium-exclusive-box {
   background: #f2fbf9;
   border-color: #ccebe5;
@@ -20067,6 +20068,7 @@ body:not(.theme-light) .pricing-premium-exclusive-box {
   border-color: rgba(148, 163, 184, 0.22);
 }
 
+body:not(.theme-light) .pricing-tier-card.tier-pro.active .pricing-premium-exclusive-box,
 body:not(.theme-light) .pricing-tier-card.tier-premium.active .pricing-premium-exclusive-box {
   background: rgba(19, 78, 74, 0.28);
   border-color: rgba(45, 212, 191, 0.28);
@@ -20202,21 +20204,22 @@ body:not(.theme-light) .pricing-tier-card.active .pricing-card-select-cta {
   color: #5eead4;
 }
 
-/* 우측 Premium 카드 하단 1칸 정렬: 학원 · 학교 · 기업 단체 도입 문의 */
+/* 하단 녹화 안정성 안내 + 기업·영업팀·교육기관 단체 도입 문의 (2열 모달 좌우 정렬) */
 .pricing-b2b-row {
-  margin-top: 7px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 10px;
   flex-shrink: 0;
 }
 
 .pricing-rec-stability-note {
-  grid-column: 1 / 3;
+  flex: 1 1 auto;
   display: flex;
   align-items: center;
   padding-left: 3px;
-  font-size: 11px;
+  font-size: 10.8px;
   font-weight: 500;
   color: #64748b;
   letter-spacing: -0.015em;
@@ -20229,7 +20232,6 @@ body:not(.theme-light) .pricing-rec-stability-note {
 }
 
 .pricing-b2b-inquiry-bar {
-  grid-column: 3;
   height: 29px;
   padding: 0 10px;
   border-radius: 8px;

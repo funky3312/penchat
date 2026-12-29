@@ -13916,43 +13916,43 @@
             baseTitle: '시각화 도구'
           },
 
-          // 3. 📄 슬라이드 · 뷰어 이동 (slide)
+          // 3. 📄 페이지 이동 (slide)
           {
             id: 'slide_prev',
             category: 'slide',
-            categoryLabel: '슬라이드 · 뷰어 이동',
-            name: '이전 캔버스로 이동',
-            desc: '이전 캔버스 또는 PDF 이전 페이지로 이동',
+            categoryLabel: '페이지 이동',
+            name: '이전 페이지로 이동',
+            desc: '이전 페이지로 이동',
             defaultKey: 'PageUp',
             buttonIds: ['btnPlaylistPrev', 'btnPdfBoardPrev'],
-            baseTitle: '이전 캔버스'
+            baseTitle: '이전 페이지'
           },
           {
             id: 'slide_next',
             category: 'slide',
-            categoryLabel: '슬라이드 · 뷰어 이동',
-            name: '다음 캔버스로 이동',
-            desc: '다음 캔버스 또는 PDF 다음 페이지로 이동',
+            categoryLabel: '페이지 이동',
+            name: '다음 페이지로 이동',
+            desc: '다음 페이지로 이동',
             defaultKey: 'PageDown',
             buttonIds: ['btnPlaylistNext', 'btnPdfBoardNext'],
-            baseTitle: '다음 캔버스'
+            baseTitle: '다음 페이지'
           },
           {
             id: 'slide_add_blank',
             category: 'slide',
-            categoryLabel: '슬라이드 · 뷰어 이동',
-            name: '새 캔버스 추가',
-            desc: '현재 캔버스를 유지하고 새 빈 캔버스 추가',
+            categoryLabel: '페이지 이동',
+            name: '빈 페이지 추가',
+            desc: '현재 페이지를 유지하고 새 빈 페이지 추가',
             defaultKey: '',
             buttonIds: ['btnPlaylistAddSlide'],
-            baseTitle: '캔버스 추가'
+            baseTitle: '빈 페이지 추가'
           },
           {
             id: 'pdf_open_or_crop',
             category: 'slide',
-            categoryLabel: '슬라이드 · 뷰어 이동',
-            name: '파일 열기 / 영역 캡처',
-            desc: '파일을 열거나 PDF 영역 캡처 모드로 전환',
+            categoryLabel: '페이지 이동',
+            name: '파일 열기',
+            desc: 'PDF · 이미지 · 노트 파일(.penchat) 열기',
             defaultKey: 'C',
             buttonIds: ['btnPdfImport'],
             baseTitle: '파일 열기'
@@ -13960,7 +13960,7 @@
           {
             id: 'viewer_open_preview',
             category: 'slide',
-            categoryLabel: '슬라이드 · 뷰어 이동',
+            categoryLabel: '페이지 이동',
             name: '뷰어 미리보기 열기',
             desc: '뷰어 화면으로 전환하여 전체 캔버스·영상 확인',
             defaultKey: '',
@@ -13970,17 +13970,17 @@
           {
             id: 'drawer_toggle',
             category: 'slide',
-            categoryLabel: '슬라이드 · 뷰어 이동',
+            categoryLabel: '페이지 이동',
             name: '좌측 사이드 패널 열기 / 닫기',
             desc: '좌측 서랍 패널 열기 또는 닫기',
             defaultKey: '\\'
           },
 
-          // 4. ⚡ 편집 · 녹화 · 시스템 (system)
+          // 4. ⚡ 편집 · 녹화 · 공유 (system)
           {
             id: 'sys_undo',
             category: 'system',
-            categoryLabel: '편집 · 녹화 · 시스템',
+            categoryLabel: '편집 · 녹화 · 공유',
             name: '실행 취소',
             desc: '직전 작업 되돌리기',
             defaultKey: 'Ctrl+Z',
@@ -13990,7 +13990,7 @@
           {
             id: 'sys_redo',
             category: 'system',
-            categoryLabel: '편집 · 녹화 · 시스템',
+            categoryLabel: '편집 · 녹화 · 공유',
             name: '다시 실행',
             desc: '취소한 작업 다시 실행',
             defaultKey: 'Ctrl+Y',
@@ -14000,15 +14000,15 @@
           {
             id: 'sys_delete_selected',
             category: 'system',
-            categoryLabel: '편집 · 녹화 · 시스템',
+            categoryLabel: '편집 · 녹화 · 공유',
             name: '선택 항목 삭제',
-            desc: '선택된 올가미 필기 및 텍스트 라벨 삭제',
+            desc: '선택된 올가미 필기 삭제',
             defaultKey: 'Delete'
           },
           {
             id: 'sys_copy_image',
             category: 'system',
-            categoryLabel: '편집 · 녹화 · 시스템',
+            categoryLabel: '편집 · 녹화 · 공유',
             name: '현재 화면 이미지 복사',
             desc: '현재 보드 화면을 고화질 이미지로 복사',
             defaultKey: 'Ctrl+C'
@@ -14016,9 +14016,9 @@
           {
             id: 'sys_record_toggle',
             category: 'system',
-            categoryLabel: '편집 · 녹화 · 시스템',
-            name: '영상 녹화 시작 / 일시정지',
-            desc: '음성·필기 동기화 녹화 시작 또는 일시정지/재개',
+            categoryLabel: '편집 · 녹화 · 공유',
+            name: '녹화 시작 / 일시정지',
+            desc: '원테이크 연속 녹화 시작 또는 일시정지/재개',
             defaultKey: '',
             buttonIds: ['btnAudioRecordToggle', 'btnAudioPauseRecord'],
             baseTitle: '녹화 시작 / 일시정지'
@@ -14026,19 +14026,29 @@
           {
             id: 'sys_record_stop',
             category: 'system',
-            categoryLabel: '편집 · 녹화 · 시스템',
-            name: '영상 녹화 종료',
-            desc: '진행 중인 녹화를 완료하고 저장',
+            categoryLabel: '편집 · 녹화 · 공유',
+            name: '녹화 중단 · 링크 복사',
+            desc: '진행 중인 녹화를 마치고 공유 링크를 자동 복사',
             defaultKey: '',
             buttonIds: ['btnAudioStopRecord'],
-            baseTitle: '녹화 종료'
+            baseTitle: '녹화 중단 · 링크 복사'
+          },
+          {
+            id: 'sys_live_share_toggle',
+            category: 'system',
+            categoryLabel: '편집 · 녹화 · 공유',
+            name: '실시간 화면공유 시작 / 링크 복사',
+            desc: '실시간 화면공유를 시작하거나 진행 중인 공유 링크 복사',
+            defaultKey: '',
+            buttonIds: ['btnPcStartLive'],
+            baseTitle: '화면공유'
           },
           {
             id: 'sys_zoom_in',
             category: 'system',
-            categoryLabel: '편집 · 녹화 · 시스템',
+            categoryLabel: '편집 · 녹화 · 공유',
             name: '화면 확대 (+)',
-            desc: '현재 캔버스 화면을 한 단계 확대',
+            desc: '현재 보드 화면을 한 단계 확대',
             defaultKey: '=',
             buttonIds: ['btnRailZoomIn', 'btnQuickZoomIn', 'btnInkZoomIn', 'btnPillZoomIn'],
             baseTitle: '확대'
@@ -14046,9 +14056,9 @@
           {
             id: 'sys_zoom_out',
             category: 'system',
-            categoryLabel: '편집 · 녹화 · 시스템',
+            categoryLabel: '편집 · 녹화 · 공유',
             name: '화면 축소 (−)',
-            desc: '현재 캔버스 화면을 한 단계 축소',
+            desc: '현재 보드 화면을 한 단계 축소',
             defaultKey: '-',
             buttonIds: ['btnRailZoomOut', 'btnQuickZoomOut', 'btnInkZoomOut', 'btnPillZoomOut'],
             baseTitle: '축소'
@@ -14056,17 +14066,17 @@
           {
             id: 'sys_fullscreen_toggle',
             category: 'system',
-            categoryLabel: '편집 · 녹화 · 시스템',
+            categoryLabel: '편집 · 녹화 · 공유',
             name: '전체화면 전환',
             desc: '전체화면 켜기 또는 끄기',
             defaultKey: '',
-            buttonIds: ['btnFullscreen'],
+            buttonIds: ['btnFullscreen', 'btnPcFullscreen'],
             baseTitle: '전체화면'
           },
           {
             id: 'sys_toggle_hide_ui',
             category: 'system',
-            categoryLabel: '편집 · 녹화 · 시스템',
+            categoryLabel: '편집 · 녹화 · 공유',
             name: '메뉴 숨기기 / 표시',
             desc: '화면의 모든 메뉴·툴바를 숨기고 캔버스만 표시',
             defaultKey: 'H',
@@ -14076,7 +14086,7 @@
           {
             id: 'sys_open_cloud_hub',
             category: 'system',
-            categoryLabel: '편집 · 녹화 · 시스템',
+            categoryLabel: '편집 · 녹화 · 공유',
             name: '클라우드 보관함 열기',
             desc: '클라우드 보관함 열기',
             defaultKey: '',
@@ -14086,7 +14096,7 @@
           {
             id: 'sys_open_export',
             category: 'system',
-            categoryLabel: '편집 · 녹화 · 시스템',
+            categoryLabel: '편집 · 녹화 · 공유',
             name: '내보내기 · 공유 창 열기',
             desc: '파일·클라우드 저장 및 공유 링크·QR 내보내기 창 열기',
             defaultKey: 'Ctrl+S',
@@ -14733,12 +14743,28 @@
         .join(' + ');
     }
 
+    _isPenchatExcludedShortcutDef(def) {
+      if (!this._isPenchatMode || !def) return false;
+      if (def.category === 'graph') return true;
+      return (
+        def.id === 'ink_toggle_mode' ||
+        def.id === 'viewer_open_preview' ||
+        def.id === 'drawer_toggle' ||
+        def.id === 'sys_toggle_hide_ui' ||
+        def.id === 'sys_open_export'
+      );
+    }
+
     _getEffectiveShortcutsMap(customOverride = null) {
       const src = (customOverride && typeof customOverride === 'object')
         ? customOverride
         : (this.customShortcuts || {});
       const result = {};
       this.getShortcutDefinitions().forEach(def => {
+        if (this._isPenchatExcludedShortcutDef(def)) {
+          result[def.id] = '';
+          return;
+        }
         if (Object.prototype.hasOwnProperty.call(src, def.id) && typeof src[def.id] === 'string') {
           result[def.id] = src[def.id].trim();
         } else {
@@ -16142,7 +16168,7 @@
       if (cleanKey) {
         // 중복 키 검사: 이미 다른 기능에 동일한 키가 지정되어 있으면 기존 기능을 '미지정("")'으로 해제!
         defs.forEach(otherDef => {
-          if (otherDef.id === actionId) return;
+          if (otherDef.id === actionId || this._isPenchatExcludedShortcutDef(otherDef)) return;
           const otherKey = String(this._draftShortcuts[otherDef.id] || '').trim();
           if (otherKey && otherKey.toUpperCase() === cleanKey.toUpperCase()) {
             this._draftShortcuts[otherDef.id] = '';
@@ -16699,7 +16725,7 @@
       const defs = (activeCat === 'pc')
         ? []
         : this.getShortcutDefinitions().filter(def => {
-            if (this._isPenchatMode && def.category === 'graph') return false;
+            if (this._isPenchatExcludedShortcutDef(def)) return false;
             if (activeCat !== 'all' && def.category !== activeCat) return false;
             if (query) {
               const curKeyDisp = this.formatShortcutKeyForDisplay(draft[def.id] || '').toLowerCase();
@@ -16854,6 +16880,7 @@
 
       // 2. 툴바/메뉴 버튼의 마우스오버 툴팁(title)에 현재 단축키 실시간 반영
       defs.forEach(def => {
+        if (this._isPenchatExcludedShortcutDef(def)) return;
         if (!Array.isArray(def.buttonIds) || !def.baseTitle) return;
         const curKey = String(eff[def.id] || '').trim();
         const keyLabel = curKey ? ` (${this.formatShortcutKeyForDisplay(curKey)})` : '';
@@ -16923,7 +16950,7 @@
       // 3. [사용법 & 공지사항 ➔ 단축키 안내] 탭의 단축키 목록도 실시간 동기화
       const guideGrid = document.getElementById('guideShortcutDynamicGrid');
       if (guideGrid) {
-        const assignedDefs = defs.filter(d => (!this._isPenchatMode || d.category !== 'graph') && String(eff[d.id] || '').trim().length > 0);
+        const assignedDefs = defs.filter(d => !this._isPenchatExcludedShortcutDef(d) && String(eff[d.id] || '').trim().length > 0);
         guideGrid.innerHTML = '';
         assignedDefs.forEach(def => {
           const item = document.createElement('div');
@@ -17008,6 +17035,7 @@
       let matchedActionId = null;
       for (let i = 0; i < defs.length; i++) {
         const d = defs[i];
+        if (this._isPenchatExcludedShortcutDef(d)) continue;
         const assigned = String(eff[d.id] || '').trim();
         if (assigned && assigned.toUpperCase() === pressedKey.toUpperCase()) {
           matchedActionId = d.id;
@@ -17021,7 +17049,7 @@
           matchedActionId = 'sys_redo';
         } else if (pressedKey.toUpperCase() === 'BACKSPACE' && String(eff.sys_delete_selected || '').toUpperCase() === 'DELETE') {
           matchedActionId = 'sys_delete_selected';
-        } else if (pressedKey.toUpperCase() === 'CTRL+B' && String(eff.drawer_toggle || '') === '\\') {
+        } else if (!this._isPenchatMode && pressedKey.toUpperCase() === 'CTRL+B' && String(eff.drawer_toggle || '') === '\\') {
           matchedActionId = 'drawer_toggle';
         } else if (pressedKey.toUpperCase() === 'SHIFT+=' && String(eff.sys_zoom_in || '') === '=') {
           matchedActionId = 'sys_zoom_in';
@@ -17169,6 +17197,13 @@
           if (!hasLassoSel && this.activeInkTool !== 'pen' && this.activeInkTool !== 'highlighter') {
             this.setActiveInkTool('pen');
           }
+          if (this._isPenchatMode && !this._isPenchatFloatingStudio) {
+            const pcDots = document.querySelectorAll('#pcInkScrollWrap .pc-color-dot');
+            if (pcDots && pcDots[colorIdx]) {
+              pcDots[colorIdx].click();
+              return true;
+            }
+          }
           const dots = document.querySelectorAll('#inkFloatingToolbar .ink-color-dot');
           if (dots && dots[colorIdx]) {
             dots[colorIdx].click();
@@ -17306,6 +17341,14 @@
           return false;
         }
         case 'slide_add_blank': {
+          if (this._isPenchatMode && typeof this.appendBlankCanvasToPlaylist === 'function') {
+            this.appendBlankCanvasToPlaylist();
+            this._penchatManualThumbPref = null;
+            if (typeof this.refreshPenchatThumbnails === 'function') {
+              this.refreshPenchatThumbnails();
+            }
+            return true;
+          }
           if (typeof this.handleNewCanvasButtonClick === 'function') {
             this.handleNewCanvasButtonClick();
             return true;
@@ -17313,6 +17356,10 @@
           return false;
         }
         case 'pdf_open_or_crop': {
+          if (this._isPenchatMode && !this.isPdfModalOpen && typeof this.triggerPenchatFileOpen === 'function') {
+            this.triggerPenchatFileOpen();
+            return true;
+          }
           if (this.isPdfModalOpen) {
             if (this._isPdfBatchCropMode || (Array.isArray(this._pdfBatchSessionRecords) && this._pdfBatchSessionRecords.length > 0)) {
               if (typeof this.handleBatchPdfCropButtonClick === 'function') {
@@ -17409,6 +17456,18 @@
         }
         case 'sys_record_toggle': {
           if (e && e.repeat) return true;
+          if (this._isPenchatMode) {
+            if (this.isAudioRecording) {
+              this.togglePauseAudioRecording();
+              if (typeof this.syncPenchatTopBarState === 'function') this.syncPenchatTopBarState();
+            } else {
+              if (this.isPdfModalOpen) return false;
+              if (typeof this.startPenchatOneTakeRecording === 'function') {
+                this.startPenchatOneTakeRecording();
+              }
+            }
+            return true;
+          }
           if (this.isAudioRecording) {
             this._isAudioRecMenuOpen = false;
             this.togglePauseAudioRecording();
@@ -17421,9 +17480,21 @@
         }
         case 'sys_record_stop': {
           if (e && e.repeat) return true;
+          if (this._isPenchatMode && this.isAudioRecording && typeof this.stopPenchatRecordingAndCopyLink === 'function') {
+            this.stopPenchatRecordingAndCopyLink();
+            return true;
+          }
           if (this.isAudioRecording) {
             this._isAudioRecMenuOpen = false;
             this.stopAudioRecording();
+            return true;
+          }
+          return false;
+        }
+        case 'sys_live_share_toggle': {
+          if (e && e.repeat) return true;
+          if (typeof this.handleStartOrCopyLiveBoardLink === 'function') {
+            this.handleStartOrCopyLiveBoardLink();
             return true;
           }
           return false;
@@ -17453,6 +17524,13 @@
         case 'sys_fullscreen_toggle': {
           if (typeof document !== 'undefined' && document.body && document.body.classList.contains('ios-standalone-pwa')) {
             return false;
+          }
+          if (this._isPenchatMode) {
+            const btnPcFs = document.getElementById('btnPcFullscreen');
+            if (btnPcFs && btnPcFs.style.display !== 'none') {
+              btnPcFs.click();
+              return true;
+            }
           }
           const btn = document.getElementById('btnFullscreen');
           if (btn) {

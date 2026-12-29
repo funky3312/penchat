@@ -1056,7 +1056,7 @@
     getEffectiveSharePromoBanner() {
       if (!this.cloudUser || !this.cloudUser.uid) return null;
       const quota = typeof this.getCurrentTierQuota === 'function' ? this.getCurrentTierQuota() : null;
-      if (!quota || quota.tier !== 'premium') return null;
+      if (!quota || (quota.tier !== 'pro' && quota.tier !== 'premium')) return null;
       const cfg = this.getPromoBannerConfig();
       if (cfg.enabled === false || Number(cfg.activePresetIndex) < 0) return null;
       if (!cfg.badgeText && !cfg.orgText && !cfg.messageText) return null;
@@ -1087,8 +1087,8 @@
       const effShareTier = (typeof pkg._topShareTier === 'string' && pkg._topShareTier)
         ? pkg._topShareTier
         : String(pkg.shareTier || '');
-      const isPremiumTierShare = Boolean(effShareTier === 'premium');
-      if (!isLocalPreview && !isPermShare && !isPremiumTierShare) return null;
+      const isPaidTierShare = Boolean(effShareTier === 'pro' || effShareTier === 'premium');
+      if (!isLocalPreview && !isPermShare && !isPaidTierShare) return null;
 
       if (!isLocalPreview && isPermShare) {
         const hasTop = Boolean(pkg._hasTopPremiumActiveUntil || pkg._topPremiumActiveUntil !== undefined);
@@ -1262,7 +1262,7 @@
 
       if (badgeSettings) {
         badgeSettings.classList.remove('is-on', 'is-off');
-        if (isLoggedIn && tier === 'premium') {
+        if (isLoggedIn && (tier === 'pro' || tier === 'premium')) {
           if (hasAnySavedPreset && cfg.enabled !== false) {
             badgeSettings.textContent = '설정됨';
             badgeSettings.classList.add('is-on');
@@ -1271,7 +1271,7 @@
             badgeSettings.classList.add('is-off');
           }
         } else {
-          badgeSettings.textContent = 'Premium';
+          badgeSettings.textContent = 'Pro';
         }
       }
 
@@ -1438,11 +1438,11 @@
       const tier = isLoggedIn && typeof this.getUserSubscriptionTier === 'function'
         ? this.getUserSubscriptionTier()
         : 'free';
-      const isPremium = Boolean(isLoggedIn && tier === 'premium');
+      const isPaid = Boolean(isLoggedIn && (tier === 'pro' || tier === 'premium'));
       const cfg = this.getPromoBannerConfig();
       const validItems = this._getValidPromoPresetsWithIndex(cfg);
 
-      if (!isPremium || validItems.length === 0) {
+      if (!isPaid || validItems.length === 0) {
         this.closeSharePromoPresetDropdowns();
         this.openPromoBannerSettingsModal();
         return;
@@ -1489,15 +1489,15 @@
       const tier = isLoggedIn && typeof this.getUserSubscriptionTier === 'function'
         ? this.getUserSubscriptionTier()
         : 'free';
-      const isPremium = Boolean(isLoggedIn && tier === 'premium');
+      const isPaid = Boolean(isLoggedIn && (tier === 'pro' || tier === 'premium'));
       const cfg = this.getPromoBannerConfig();
       const validItems = this._getValidPromoPresetsWithIndex(cfg);
       const hasAnyPreset = validItems.length > 0;
       const hasActiveContent = Boolean(cfg.badgeText || cfg.orgText || cfg.messageText);
-      const isActiveBanner = Boolean(isPremium && cfg.enabled !== false && cfg.activePresetIndex >= 0 && hasActiveContent);
+      const isActiveBanner = Boolean(isPaid && cfg.enabled !== false && cfg.activePresetIndex >= 0 && hasActiveContent);
 
       let summaryText = '';
-      if (isPremium) {
+      if (isPaid) {
         if (!hasAnyPreset) {
           summaryText = '디지털 명함을 설정해 보세요';
         } else if (!isActiveBanner) {
@@ -1509,14 +1509,14 @@
           btnOpen.textContent = '설정';
         }
       } else {
-        summaryText = '수신자 뷰어 디지털 명함 (Premium)';
+        summaryText = '수신자 뷰어 디지털 명함 (Pro)';
         if (btnOpen) {
           btnOpen.textContent = '설정';
         }
       }
 
       if (btnPicker) {
-        btnPicker.classList.toggle('is-locked-tier', !isPremium || !hasAnyPreset);
+        btnPicker.classList.toggle('is-locked-tier', !isPaid || !hasAnyPreset);
       }
       if (lblSummary) lblSummary.textContent = summaryText;
       if (lblSummaryClone) lblSummaryClone.textContent = summaryText;
@@ -1525,7 +1525,7 @@
         dotStatus.style.background = isActiveBanner ? this._getPromoThemeDotColor(cfg.theme) : '';
       }
 
-      const showTab1PromoStrip = Boolean(isPremium && hasAnyPreset);
+      const showTab1PromoStrip = Boolean(isPaid && hasAnyPreset);
       if (tab1Strip) {
         if (showTab1PromoStrip) {
           tab1Strip.style.display = 'flex';
@@ -1901,16 +1901,16 @@
       const tier = isLoggedIn && typeof this.getUserSubscriptionTier === 'function'
         ? this.getUserSubscriptionTier()
         : 'free';
-      const isPremium = Boolean(isLoggedIn && tier === 'premium');
+      const isPaid = Boolean(isLoggedIn && (tier === 'pro' || tier === 'premium'));
 
       const upsellNotice = document.getElementById('promoBannerUpsellNotice');
       const btnSave = document.getElementById('btnSavePromoBannerModal');
       if (upsellNotice) {
-        upsellNotice.style.display = isPremium ? 'none' : 'block';
+        upsellNotice.style.display = isPaid ? 'none' : 'block';
       }
       if (btnSave) {
-        btnSave.textContent = isPremium ? '명함 설정 저장' : 'Premium 업그레이드하고 적용';
-        btnSave.classList.toggle('is-upsell-btn', !isPremium);
+        btnSave.textContent = isPaid ? '명함 설정 저장' : 'Pro 업그레이드하고 적용';
+        btnSave.classList.toggle('is-upsell-btn', !isPaid);
       }
 
       const themeChips = document.querySelectorAll('#promoThemeChips .promo-theme-chip');
@@ -2053,7 +2053,7 @@
           const tier = isLoggedIn && typeof this.getUserSubscriptionTier === 'function'
             ? this.getUserSubscriptionTier()
             : 'free';
-          if (!isLoggedIn || tier !== 'premium') {
+          if (!isLoggedIn || (tier !== 'pro' && tier !== 'premium')) {
             chkQuickShare.checked = false;
             this.openPromoBannerSettingsModal();
             return;
@@ -2217,12 +2217,12 @@
             presets: savedPresets
           };
 
-          if (!isLoggedIn || tier !== 'premium') {
+          if (!isLoggedIn || (tier !== 'pro' && tier !== 'premium')) {
             this._savePromoBannerConfigForCurrentUser(nextPayload, Boolean(isLoggedIn));
             closeModal();
             const modalShare = document.getElementById('modalShare');
             if (modalShare) modalShare.classList.remove('show');
-            this.openProPricingModal('premium');
+            this.openProPricingModal('pro');
             return;
           }
 
@@ -2925,8 +2925,7 @@
       const effOwnerUid = (!isGuest && this.cloudUser && this.cloudUser.uid)
         ? this.cloudUser.uid
         : this._getOrCreateGuestShareDeviceId();
-      const isPremiumUser = Boolean(!isGuest && quota.tier === 'premium');
-      const effPromoBanner = isPremiumUser ? this.getEffectiveSharePromoBanner() : null;
+      const effPromoBanner = isPaidShortTier ? this.getEffectiveSharePromoBanner() : null;
       const pkgObj = {
         id: shortId,
         title: filteredSlides.length > 1
@@ -3160,17 +3159,47 @@
     }
 
     async _requestShareUploadTicket(shortId, slideCount = 1, isReuse = false, shareSource = 'direct_board') {
-      const expiresAtMs = Date.now() + (30 * 24 * 60 * 60 * 1000);
+      const quota = typeof this.getCurrentTierQuota === 'function'
+        ? this.getCurrentTierQuota()
+        : { tier: 'free', isGuest: !(this.cloudUser && this.cloudUser.uid), shareDailyLimit: 5, shareExpiryDays: 3 };
+      const isGuest = Boolean(quota.isGuest || !this.cloudUser || !this.cloudUser.uid);
+      const isPaid = Boolean(!isGuest && (quota.tier === 'pro' || quota.tier === 'premium'));
+      const usage = typeof this.getShareDailyUsageStatus === 'function'
+        ? this.getShareDailyUsageStatus()
+        : { dailyLimit: isPaid ? 0 : 5, usedCount: 0, remainingCount: isPaid ? Infinity : 5, kstDate: this._getKstDateKey ? this._getKstDateKey() : '' };
+
+      if (!isPaid && !isReuse && usage.dailyLimit > 0 && usage.usedCount >= usage.dailyLimit) {
+        return {
+          ok: false,
+          code: 'DAILY_SHARE_LIMIT_EXCEEDED',
+          dailyLimit: usage.dailyLimit,
+          dailyUsed: usage.usedCount,
+          kstDate: usage.kstDate
+        };
+      }
+
+      const nextUsed = (!isPaid && usage.dailyLimit > 0)
+        ? (isReuse ? usage.usedCount : usage.usedCount + 1)
+        : 0;
+      if (!isPaid && !isReuse && usage.dailyLimit > 0 && typeof this._syncLocalShareDailyUsage === 'function') {
+        this._syncLocalShareDailyUsage(usage.kstDate, nextUsed);
+      }
+
+      const expDays = isPaid
+        ? (Number(quota.shareExpiryDays) > 0 ? Number(quota.shareExpiryDays) : 7)
+        : (Number(quota.shareExpiryDays) > 0 ? Number(quota.shareExpiryDays) : 3);
+      const expiresAtMs = Date.now() + (expDays * 24 * 60 * 60 * 1000);
+
       return {
         ok: true,
         shortId,
         fallbackLocal: true,
-        tier: 'pro',
-        shareExpiryDays: 30,
+        tier: isGuest ? 'guest' : (isPaid ? 'pro' : 'free'),
+        shareExpiryDays: expDays,
         expiresAtMs,
-        dailyLimit: 0,
-        dailyUsed: 0,
-        kstDate: this._getKstDateKey ? this._getKstDateKey() : ''
+        dailyLimit: isPaid ? 0 : (usage.dailyLimit || 5),
+        dailyUsed: nextUsed,
+        kstDate: usage.kstDate || (this._getKstDateKey ? this._getKstDateKey() : '')
       };
     }
 
@@ -3454,7 +3483,7 @@
       pkg.premiumActiveUntil = 0;
       if (!ticketRes.fallbackLocal && ticketRes.tier) {
         pkg.shareTier = String(ticketRes.tier);
-        if (pkg.shareTier !== 'premium') pkg.promoBanner = null;
+        if (pkg.shareTier !== 'pro' && pkg.shareTier !== 'premium') pkg.promoBanner = null;
       }
       if (!ticketRes.fallbackLocal && Number(ticketRes.shareExpiryDays) > 0 && Number(ticketRes.expiresAtMs) > 0) {
         pkg.shareExpiryDays = Number(ticketRes.shareExpiryDays);
@@ -13350,15 +13379,13 @@
         ? this.getCurrentTierQuota()
         : { tier: 'free', isGuest: !(this.cloudUser && this.cloudUser.uid), shareDailyLimit: 5, shareExpiryDays: 3, isPermanentShare: false };
       const isGuest = Boolean(quota.isGuest || !this.cloudUser || !this.cloudUser.uid);
-      let isPerm = Boolean(!isGuest && quota.isPermanentShare && quota.tier === 'premium');
-      let expDays = isPerm ? 0 : (Number(quota.shareExpiryDays) > 0 ? Number(quota.shareExpiryDays) : (quota.tier === 'pro' ? 7 : 3));
-      let expiresAtMs = isPerm ? 0 : (nowMs + expDays * 24 * 60 * 60 * 1000);
-      let premUntilMs = isPerm
-        ? (Number(this._subStateMeta && (this._subStateMeta.premiumExpiresAt || this._subStateMeta.expiresAt)) || (nowMs + 31 * 24 * 60 * 60 * 1000))
-        : 0;
+      let isPerm = false;
+      let expDays = Number(quota.shareExpiryDays) > 0 ? Number(quota.shareExpiryDays) : (quota.tier === 'pro' ? 7 : 3);
+      let expiresAtMs = nowMs + expDays * 24 * 60 * 60 * 1000;
+      let premUntilMs = 0;
       let shortId = 's' + this._generateSecureRandomAlphaNum(10);
-      const isPremiumUser = Boolean(!isGuest && quota.tier === 'premium');
-      const effPromoBanner = isPremiumUser ? this.getEffectiveSharePromoBanner() : null;
+      const isPaidUser = Boolean(!isGuest && (quota.tier === 'pro' || quota.tier === 'premium'));
+      const effPromoBanner = isPaidUser ? this.getEffectiveSharePromoBanner() : null;
 
       const ticketRes = await this._requestShareUploadTicket(shortId, Math.max(1, totalSlides), false, 'cloud_vault');
       if (!ticketRes || !ticketRes.ok) {
@@ -13383,7 +13410,7 @@
       let verifiedPromoBanner = effPromoBanner;
       if (!ticketRes.fallbackLocal) {
         if (ticketRes.tier) verifiedShareTier = String(ticketRes.tier);
-        if (verifiedShareTier !== 'premium') verifiedPromoBanner = null;
+        if (verifiedShareTier !== 'pro' && verifiedShareTier !== 'premium') verifiedPromoBanner = null;
         isPerm = Boolean(ticketRes.isPermanentShare);
         expDays = Number(ticketRes.shareExpiryDays) || 0;
         expiresAtMs = isPerm ? 0 : (Number(ticketRes.expiresAtMs) || expiresAtMs);

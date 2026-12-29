@@ -17386,11 +17386,10 @@
           }
 
           if (isLocked) {
-            if (quota.tier === 'pro') {
-              this.showToast(`🔒 Pro 플랜은 ${quota.maxLimit}개까지 사용 가능합니다. Premium 업그레이드 시 보관된 클립이 해제됩니다.`);
-              if (!this.isScreenAnnotateMode && typeof this.openProPricingModal === 'function') this.openProPricingModal('premium');
+            if (quota.tier === 'pro' || quota.tier === 'premium') {
+              this.showToast(`⚠️ 내 클립은 최대 ${quota.maxLimit}개까지만 사용할 수 있습니다. 불필요한 클립을 정리해 주세요.`);
             } else {
-              this.showToast(`🔒 무료 플랜은 ${quota.maxLimit}개까지 사용 가능합니다. 이용권 업그레이드 시 보관된 클립이 해제됩니다.`);
+              this.showToast(`🔒 무료 플랜은 ${quota.maxLimit}개까지 사용 가능합니다. Pro 업그레이드 시 보관된 클립이 해제됩니다.`);
               if (!this.isScreenAnnotateMode && typeof this.openProPricingModal === 'function') this.openProPricingModal('pro');
             }
             return;
@@ -17443,13 +17442,10 @@
         ? this.getCustomClipQuotaStatus()
         : { isReached: false, maxLimit: 100, tier: 'premium' };
       if (quota.isReached) {
-        if (quota.tier === 'premium') {
+        if (quota.tier === 'pro' || quota.tier === 'premium') {
           this.showToast(`⚠️ 내 클립은 최대 ${quota.maxLimit}개까지 저장할 수 있습니다. 기존 클립을 정리한 뒤 등록해 주세요.`);
-        } else if (quota.tier === 'pro') {
-          this.showToast(`💎 Pro 플랜은 내 클립을 최대 ${quota.maxLimit}개까지 등록할 수 있습니다. (Premium 최대 ${quota.premiumLimit}개)`, { important: true });
-          if (typeof this.openProPricingModal === 'function') this.openProPricingModal('premium');
         } else {
-          this.showToast(`👑 무료 플랜은 내 클립을 최대 ${quota.maxLimit}개까지 등록할 수 있습니다. (Pro ${quota.proLimit}개 · Premium ${quota.premiumLimit}개)`, { important: true });
+          this.showToast(`👑 무료 플랜은 내 클립을 최대 ${quota.maxLimit}개까지 등록할 수 있습니다. (Pro 최대 ${quota.proLimit}개)`, { important: true });
           if (typeof this.openProPricingModal === 'function') this.openProPricingModal('pro');
         }
         return;

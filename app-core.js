@@ -3377,7 +3377,7 @@ class GraphApp {
       this.boardPanY !== 0 ||
       Math.abs((this.zoomLevel || 1) - 1.0) > 0.001 ||
       !this.isGraphCovered ||
-      !this.showAxes
+      (!this._isPenchatMode && !this.showAxes)
     );
 
     if (!hasAnything) {
@@ -3553,7 +3553,7 @@ class GraphApp {
     this.syncPdfModalModeUI();
     this.syncPdfBoardNavBarUI();
     this.syncLessonPlaylistNavBarUI();
-    this.showAxes = true;
+    this.showAxes = !this._isPenchatMode;
     this.showInverseGuide = false;
     const chkInv = document.getElementById('chkInverseGuide');
     if (chkInv) chkInv.checked = false;
@@ -5993,7 +5993,7 @@ class GraphApp {
       panelToolkit: '시각화 도구',
       panelViewfinder: '캡처 규격',
       panelSettings: '환경 설정',
-      panelStyle: '스타일 & 배경'
+      panelStyle: '배경 · 펜 스타일'
     };
 
     // 🌟 [대표님 기획: 📷 캡처영역 원터치 토글 바깥 버튼]

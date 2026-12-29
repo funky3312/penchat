@@ -64,7 +64,8 @@ body.pc-studio-floating.pc-thumbs-open {
 #styleTabContentGraph,
 #panelSettings .settings-panel-tabs,
 #settingsTabContentPc,
-#panelSettings .setting-inline-dock-row,
+#rowHideUiKeepGroup,
+body:not(.pc-studio-floating) #panelSettings .setting-inline-dock-row,
 #lblSettingMagneticSnap,
 #panelSettings .setting-axis-vis-row,
 #panelSettings label:has(#chkGuides),
@@ -123,19 +124,132 @@ body.pc-studio-floating #penchatPanClutchDock {
   z-index: 1450 !important;
 }
 
-/* 서랍 및 내보내기 모달 내 파란색 활성 칩을 무채색 차콜 톤앤매너로 통일 */
-#railDrawer .vf-chip.active,
+/* 서랍(#railDrawer: 배경·펜 스타일 / 환경 설정): 다크 배경(차콜·블랙) 선택 시에도 펜챗 상단바와 동일한 화이트·차콜 라이트 UI 100% 고정 */
+#sidebarRail #railDrawer {
+  background: #ffffff !important;
+  color: var(--pc-text-primary) !important;
+}
+
+#sidebarRail #railDrawer .drawer-header {
+  background: #ffffff !important;
+  border-bottom: 1px solid var(--pc-border-hairline) !important;
+}
+
+#sidebarRail #railDrawer #drawerTitle,
+#sidebarRail #railDrawer .btn-drawer-close {
+  color: var(--pc-text-primary) !important;
+}
+
+#sidebarRail #railDrawer .btn-drawer-close:hover {
+  background: var(--pc-surface-hover) !important;
+}
+
+#sidebarRail #railDrawer .settings-clean-subtitle {
+  color: var(--pc-text-muted) !important;
+}
+
+#sidebarRail #railDrawer .settings-clean-divider-block {
+  border-top-color: var(--pc-border-hairline) !important;
+}
+
+#sidebarRail #railDrawer .compact-theme-row {
+  display: grid !important;
+  grid-template-columns: repeat(4, 1fr) !important;
+  gap: 4px !important;
+}
+
+#sidebarRail #railDrawer .theme-chip,
+#sidebarRail #railDrawer .vf-chip {
+  background: var(--pc-surface-subtle) !important;
+  border: 1px solid var(--pc-border-hairline) !important;
+  color: var(--pc-text-secondary) !important;
+  box-shadow: none !important;
+}
+
+#sidebarRail #railDrawer .theme-chip .theme-name {
+  color: var(--pc-text-secondary) !important;
+}
+
+#sidebarRail #railDrawer .theme-chip:hover,
+#sidebarRail #railDrawer .vf-chip:hover {
+  background: var(--pc-surface-hover) !important;
+  border-color: var(--pc-border-control) !important;
+  color: var(--pc-text-primary) !important;
+}
+
+#sidebarRail #railDrawer .theme-chip:hover .theme-name {
+  color: var(--pc-text-primary) !important;
+}
+
+#sidebarRail #railDrawer .theme-chip.active,
+#sidebarRail #railDrawer .vf-chip.active,
 #modalShare .vf-chip.active {
+  background: var(--pc-gp-active-bg) !important;
+  border-color: var(--pc-gp-active-border) !important;
+  color: var(--pc-text-primary) !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+}
+
+#sidebarRail #railDrawer .theme-chip.active .theme-name {
+  color: var(--pc-text-primary) !important;
+  font-weight: 700 !important;
+}
+
+#sidebarRail #railDrawer .setting-toggle-item,
+#sidebarRail #railDrawer .single-line-slider-row,
+#sidebarRail #railDrawer .settings-account-id-box,
+#sidebarRail #railDrawer .settings-email-auth-box {
+  background: var(--pc-surface-subtle) !important;
+  border: 1px solid var(--pc-border-hairline) !important;
+  color: var(--pc-text-secondary) !important;
+}
+
+#sidebarRail #railDrawer .setting-toggle-item:hover {
+  background: var(--pc-surface-hover) !important;
+  border-color: var(--pc-border-control) !important;
+}
+
+#sidebarRail #railDrawer .setting-name,
+#sidebarRail #railDrawer .single-line-slider-label,
+#sidebarRail #railDrawer .single-line-slider-val {
+  color: var(--pc-text-secondary) !important;
+}
+
+#sidebarRail #railDrawer .single-line-step-btn,
+#sidebarRail #railDrawer .settings-clean-btn {
+  background: #ffffff !important;
+  border: 1px solid var(--pc-border-control) !important;
+  color: var(--pc-text-secondary) !important;
+}
+
+#sidebarRail #railDrawer .single-line-step-btn:hover,
+#sidebarRail #railDrawer .settings-clean-btn:hover,
+#modalShare .settings-clean-btn:hover {
+  background: var(--pc-surface-hover) !important;
+  border-color: var(--pc-gp-active-border) !important;
+  color: var(--pc-text-primary) !important;
+}
+
+#sidebarRail #railDrawer .settings-clean-btn.active,
+#sidebarRail #railDrawer .settings-clean-btn-solid {
   background: var(--pc-accent-ink) !important;
   border-color: var(--pc-accent-ink) !important;
   color: #ffffff !important;
 }
 
-#railDrawer .settings-clean-btn:hover,
-#modalShare .settings-clean-btn:hover {
-  background: var(--pc-surface-hover) !important;
-  border-color: var(--pc-border-control) !important;
+#sidebarRail #railDrawer .settings-clean-input {
+  background: #ffffff !important;
+  border: 1px solid var(--pc-border-control) !important;
   color: var(--pc-text-primary) !important;
+}
+
+#sidebarRail #railDrawer .vf-toggle-slider {
+  background-color: #cbd5e1 !important;
+}
+
+#sidebarRail #railDrawer .vf-toggle-wrap input:checked + .vf-toggle-slider {
+  background-color: var(--pc-accent-ink) !important;
 }
 
 /* 2. 메인 캔버스 워크스페이스를 상단(가로 1단 / 세로 2~3단) 및 좌측 세로 슬라이드바 영역에 오차 0px 고정 배치
@@ -2071,9 +2185,6 @@ body.pc-pan-mode-active.space-pan-dragging #graphCanvas {
 /* ============================================================================
    8. 서브 서랍(#railDrawer) · 모달(#modalShare, #modalCloudHub) 무채색 차콜 톤 통일
    ============================================================================ */
-#railDrawer .theme-chip.active,
-#railDrawer .paper-type-chip.active,
-#railDrawer .pen-style-chip.active,
 #modalShare .c4-ist-btn.active,
 #modalShare .c4-layer-chip.active {
   border-color: var(--pc-accent-ink) !important;
@@ -2565,6 +2676,99 @@ body.student-audio-video-only:not(.smart-viewer-open):not(.student-live-viewer-m
     flex: 1 1 0;
     height: 33px;
   }
+}
+
+/* [사용법 · 문의 모달] 펜챗 초간결 3단계 가이드 & 다크 배경에서도 라이트 카드 고정 */
+#modalGuideNotice .guide-notice-slim-card {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
+}
+
+#modalGuideNotice .smart-modal-header {
+  background: #ffffff !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  color: #0f172a !important;
+}
+
+#modalGuideNotice .modal-title-text,
+#modalGuideNotice .modal-icon,
+#modalGuideNotice .btn-modal-close {
+  color: #0f172a !important;
+}
+
+.pc-guide-quick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pc-guide-quick-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.pc-guide-step-num {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: #e2e8f0;
+  color: #0f172a;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.pc-guide-step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2.5px;
+  min-width: 0;
+}
+
+.pc-guide-step-title {
+  font-size: 12.5px;
+  font-weight: 750;
+  color: #0f172a;
+  letter-spacing: -0.01em;
+}
+
+.pc-guide-step-desc {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #475569;
+  line-height: 1.42;
+  word-break: keep-all;
+}
+
+.pc-guide-step-desc strong {
+  color: #0f172a;
+  font-weight: 700;
+}
+
+#modalGuideNotice .guide-slim-email-pill {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+.pc-cloud-share-expiry-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #e2e8f0;
 }
 
 /* 노트 뷰어 좌하단 슬림 플로팅 명함 칩 & 팝오버 (게이트 활성 중에는 중복 숨김) */

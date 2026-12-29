@@ -698,8 +698,12 @@
     }
 
     _getFreeLiveQuotaStorageKey() {
-      const uid = (this.cloudUser && this.cloudUser.uid) ? String(this.cloudUser.uid).trim() : '';
-      return uid ? `graphly_live_free_used_kst_${uid}` : '';
+      const uid = (this.cloudUser && this.cloudUser.uid)
+        ? String(this.cloudUser.uid).trim()
+        : ((typeof this._getOrCreateGuestShareDeviceId === 'function')
+          ? String(this._getOrCreateGuestShareDeviceId() || 'guest').trim()
+          : 'guest');
+      return `graphly_live_free_used_kst_${uid}`;
     }
 
     _markFreeLiveDailyQuotaExhausted(kstDate = '') {
@@ -785,9 +789,7 @@
       lblMain.textContent = '실시간 화면 공유';
 
       const tier = this._getEffectiveLiveTierForBadge();
-      if (tier === 'premium') {
-        lblSub.textContent = '최대 5명';
-      } else if (tier === 'pro') {
+      if (tier === 'pro' || tier === 'premium') {
         lblSub.textContent = '최대 3명';
       } else if (this._isFreeLiveDailyQuotaExhaustedToday()) {
         lblSub.textContent = '오늘 체험 완료 · Pro';
@@ -1484,6 +1486,30 @@
       }
 
       if (this._isCreatingLiveRoom) return;
+
+      const isLoggedIn = Boolean(this.cloudUser && this.cloudUser.uid);
+      const liveTier = this._getEffectiveLiveTierForBadge();
+      const isPaidLive = (liveTier === 'pro' || liveTier === 'premium');
+      const cfg = (typeof this.getSubscriptionQuotaConfig === 'function') ? this.getSubscriptionQuotaConfig() : null;
+      const freeDurationMin = (cfg && Number(cfg.freeLiveDurationMin) > 0) ? Number(cfg.freeLiveDurationMin) : 10;
+      const maxViewers = isPaidLive
+        ? ((cfg && Number(cfg.proLiveMaxViewers) > 0) ? Number(cfg.proLiveMaxViewers) : 3)
+        : ((cfg && Number(cfg.freeLiveMaxViewers) > 0) ? Number(cfg.freeLiveMaxViewers) : 1);
+
+      if (!isPaidLive && this._isFreeLiveDailyQuotaExhaustedToday()) {
+        if (!isLoggedIn && typeof this.promptCloudLoginForLibrary === 'function') {
+          this.promptCloudLoginForLibrary(`🔒 오늘 비로그인 실시간 화면공유(1일 1회 · ${freeDurationMin}분)를 이미 사용했습니다. 로그인하거나 Pro로 업그레이드해 주세요.`);
+        } else {
+          if (typeof this.showToast === 'function') {
+            this.showToast(`👑 오늘 무료 실시간 화면공유(1일 1회 · ${freeDurationMin}분)를 모두 사용했습니다. Pro 업그레이드 시 시간·횟수 무제한으로 공유할 수 있습니다.`, { important: true, durationMs: 4200 });
+          }
+          if (typeof this.openProPricingModal === 'function') {
+            this.openProPricingModal('pro');
+          }
+        }
+        return;
+      }
+
       this._isCreatingLiveRoom = true;
       this.syncLiveBoardShareModalButtonUI();
 
@@ -1510,7 +1536,9 @@
       try {
         const rtdb = await this._getLiveRtdbInstance(true);
         const nowMs = this._getLiveServerNowMs() || Date.now();
-        const expireAtMs = nowMs + (2 * 60 * 60 * 1000);
+        const expireAtMs = isPaidLive
+          ? (nowMs + (2 * 60 * 60 * 1000))
+          : (nowMs + (freeDurationMin * 60 * 1000));
         const hostUid = (this.cloudUser && this.cloudUser.uid)
           ? String(this.cloudUser.uid)
           : ((typeof this._getOrCreateGuestShareDeviceId === 'function')
@@ -1522,8 +1550,8 @@
           roomId,
           status: 'live',
           hostUid,
-          tier: 'pro',
-          maxViewers: 10,
+          tier: isPaidLive ? 'pro' : 'free',
+          maxViewers,
           createdAt: nowMs,
           expireAt: expireAtMs
         };
@@ -1533,8 +1561,15 @@
           hostUid,
           createdAt: nowMs,
           expireAt: expireAtMs,
-          maxViewers: 10
+          maxViewers
         });
+
+        if (!isPaidLive) {
+          this._markFreeLiveDailyQuotaExhausted();
+          if (typeof this.syncPenchatMorePopoverUI === 'function') {
+            this.syncPenchatMorePopoverUI();
+          }
+        }
 
         await this._activateHostLiveBroadcastSession(roomMeta, liveUrl);
 
