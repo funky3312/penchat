@@ -13,27 +13,27 @@
   <meta property="og:site_name" content="Penchat">
   <meta property="og:title" content="설치 없이 바로 여는 설명 노트">
   <meta property="og:description" content="필기·음성 설명과 실시간 화면을 링크 하나로">
-  <meta property="og:image" content="https://penchat.net/icon-512.png?v=20261230_06">
+  <meta property="og:image" content="https://penchat.net/icon-512.png?v=20261230_07">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="설치 없이 바로 여는 설명 노트">
   <meta name="twitter:description" content="필기·음성 설명과 실시간 화면을 링크 하나로">
-  <meta name="twitter:image" content="https://penchat.net/icon-512.png?v=20261230_06">
+  <meta name="twitter:image" content="https://penchat.net/icon-512.png?v=20261230_07">
   <meta name="color-scheme" content="only light">
   <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Penchat">
-  <link rel="manifest" href="manifest.json?v=20261230_06">
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261230_06">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=20261230_06">
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261230_06">
+  <link rel="manifest" href="manifest.json?v=20261230_07">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261230_07">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=20261230_07">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261230_07">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400..700;1,400..700&family=Gaegu:wght@700&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261230_06">
-  <link rel="stylesheet" href="penchat.css?v=20261230_06">
+  <link rel="stylesheet" href="style.css?v=20261230_07">
+  <link rel="stylesheet" href="penchat.css?v=20261230_07">
   <script>
     (function () {
       try {
@@ -4167,12 +4167,12 @@
     </div>
   </div>
 
-  <!-- [💎 Pro 전용 디지털 명함 설정 모달] -->
+  <!-- [💎 Pro 전용 디지털 명함 설정 모달 — 컴팩트 카드 규격] -->
   <div id="modalPromoBannerSettings" class="smart-modal-backdrop">
     <div class="smart-modal-card promo-banner-modal-card pc-biz-card-modal">
       <div class="smart-modal-header">
         <div class="smart-modal-title">
-          <span class="modal-icon" aria-hidden="true"><svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none"
+          <span class="modal-icon" aria-hidden="true"><svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none"
               stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
               <rect x="2" y="4" width="20" height="16" rx="2" />
               <circle cx="8" cy="11" r="2.2" />
@@ -4180,124 +4180,114 @@
               <line x1="14" y1="9.5" x2="19" y2="9.5" />
               <line x1="14" y1="13.5" x2="18" y2="13.5" />
             </svg></span>
-          <span class="modal-title-text">내 디지털 명함 설정</span>
+          <span class="modal-title-text">내 디지털 명함</span>
           <span class="promo-modal-premium-pill">Pro</span>
         </div>
-        <button type="button" id="btnClosePromoBannerModal" class="btn-modal-close" title="닫기">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-            stroke-linecap="round" stroke-linejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
-        </button>
+        <div class="pc-biz-header-actions">
+          <button type="button" id="btnPreviewPromoInViewer" class="pc-biz-header-preview-btn" title="수신자 노트 뷰어 화면에서 미리보기">
+            <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+            <span>화면 미리보기</span>
+          </button>
+          <button type="button" id="btnClosePromoBannerModal" class="btn-modal-close" title="닫기">
+            <svg width="14.5" height="14.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       <div class="smart-modal-body promo-banner-modal-body">
         <!-- 실시간 명함 미리보기 박스 -->
         <div class="pc-biz-live-preview-box">
-          <div class="pc-biz-live-preview-label">수신자 링크 노출 명함 미리보기</div>
           <div id="promoLiveCardPreviewMount" class="pc-biz-live-preview-mount"></div>
         </div>
 
-        <!-- 다중 명함 프리셋 슬롯 바 (최대 5개) -->
-        <div class="promo-field-group promo-preset-slots-group">
-          <div class="promo-preset-slots-header">
-            <label class="promo-field-label">명함 슬롯 <span class="promo-opt-tag">최대 5개 저장 후 상황별 골라 쓰기</span></label>
-            <button type="button" id="btnDeletePromoPresetSlot" class="promo-slot-del-btn" style="display: none;">현재 슬롯 삭제</button>
+        <!-- 명함 슬롯(최대 5개) + 포인트 컬러 도트 1줄 통합 바 -->
+        <div class="pc-biz-top-ctrl-row">
+          <div class="pc-biz-slots-inline">
+            <div id="promoPresetSlotsBar" class="promo-preset-slots-bar"></div>
+            <button type="button" id="btnDeletePromoPresetSlot" class="promo-slot-del-btn" style="display: none;" title="현재 명함 슬롯 삭제" aria-label="현재 명함 슬롯 삭제">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3 6 5 6 21 6" />
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+              </svg>
+            </button>
           </div>
-          <div id="promoPresetSlotsBar" class="promo-preset-slots-bar"></div>
-        </div>
-
-        <!-- 컬러 테마 선택 -->
-        <div class="promo-field-group">
-          <label class="promo-field-label">명함 포인트 컬러</label>
-          <div id="promoThemeChips" class="promo-theme-chips">
-            <button type="button" class="promo-theme-chip active" data-promo-theme="slate">
+          <div id="promoThemeChips" class="promo-theme-chips pc-biz-color-dots" role="radiogroup" aria-label="명함 포인트 컬러">
+            <button type="button" class="promo-theme-chip active" data-promo-theme="slate" title="슬레이트">
               <span class="promo-theme-dot" style="background: #0f172a;"></span>
-              <span>슬레이트</span>
             </button>
-            <button type="button" class="promo-theme-chip" data-promo-theme="royal">
+            <button type="button" class="promo-theme-chip" data-promo-theme="royal" title="로열 블루">
               <span class="promo-theme-dot" style="background: #2563eb;"></span>
-              <span>로열 블루</span>
             </button>
-            <button type="button" class="promo-theme-chip" data-promo-theme="violet">
+            <button type="button" class="promo-theme-chip" data-promo-theme="violet" title="바이올렛">
               <span class="promo-theme-dot" style="background: #7c3aed;"></span>
-              <span>바이올렛</span>
             </button>
-            <button type="button" class="promo-theme-chip" data-promo-theme="emerald">
+            <button type="button" class="promo-theme-chip" data-promo-theme="emerald" title="에메랄드">
               <span class="promo-theme-dot" style="background: #059669;"></span>
-              <span>에메랄드</span>
             </button>
-            <button type="button" class="promo-theme-chip" data-promo-theme="amber">
+            <button type="button" class="promo-theme-chip" data-promo-theme="amber" title="웜 골드">
               <span class="promo-theme-dot" style="background: #d97706;"></span>
-              <span>웜 골드</span>
             </button>
           </div>
         </div>
 
-        <!-- 이름 · 직함 & 소속 · 상호명 (2열 배치) -->
+        <!-- 1행: 이름 · 직함 & 소속 · 상호명 -->
         <div class="promo-field-grid-two">
           <div class="promo-field-group">
-            <label class="promo-field-label" for="inputPromoBadgeText">이름 · 직함 <span class="promo-opt-tag"><span
-                  id="cntPromoBadgeText">0</span> / 16자</span></label>
+            <label class="promo-field-label" for="inputPromoBadgeText">이름 · 직함<span id="cntPromoBadgeText" style="display:none;">0</span></label>
             <input type="text" id="inputPromoBadgeText" class="settings-clean-input promo-text-input" maxlength="16"
               placeholder="예: 김민준 팀장" autocomplete="off">
           </div>
           <div class="promo-field-group">
-            <label class="promo-field-label" for="inputPromoOrgText">소속 · 상호명 <span class="promo-opt-tag">선택 · <span
-                  id="cntPromoOrgText">0</span> / 20자</span></label>
+            <label class="promo-field-label" for="inputPromoOrgText">소속 · 상호명 <span class="promo-opt-tag">선택</span><span id="cntPromoOrgText" style="display:none;">0</span></label>
             <input type="text" id="inputPromoOrgText" class="settings-clean-input promo-text-input" maxlength="20"
-              placeholder="예: 펜챗 자산관리센터" autocomplete="off">
+              placeholder="예: 펜챗 자산관리" autocomplete="off">
           </div>
         </div>
 
-        <!-- 한 줄 인사말 -->
+        <!-- 2행: 한 줄 인사말 -->
         <div class="promo-field-group">
-          <label class="promo-field-label" for="inputPromoMessageText">한 줄 인사말 <span class="promo-opt-tag"><span
-                id="cntPromoMessageText">0</span> / 36자</span></label>
+          <label class="promo-field-label" for="inputPromoMessageText">한 줄 인사말<span id="cntPromoMessageText" style="display:none;">0</span></label>
           <input type="text" id="inputPromoMessageText" class="settings-clean-input promo-text-input" maxlength="36"
             placeholder="예: 궁금하신 점은 언제든 편하게 연락 주세요." autocomplete="off">
         </div>
 
-        <!-- 전화번호 (선택) -->
-        <div class="promo-field-group">
-          <label class="promo-field-label" for="inputPromoPhoneText">전화번호 <span class="promo-opt-tag">선택 · 입력 시 [전화] 버튼 자동 표시</span></label>
-          <input type="tel" id="inputPromoPhoneText" class="settings-clean-input promo-text-input" maxlength="20"
-            placeholder="예: 010-1234-5678" autocomplete="off">
-        </div>
-
-        <!-- 상담 버튼 이름 & 연결 링크 주소 -->
-        <div class="promo-field-grid-two promo-field-grid-cta">
+        <!-- 3행: 전화번호 & 링크 버튼명 -->
+        <div class="promo-field-grid-two pc-biz-phone-cta-grid">
           <div class="promo-field-group">
-            <label class="promo-field-label" for="inputPromoCtaLabel">상담 버튼명 <span class="promo-opt-tag">선택 ·
-                <span id="cntPromoCtaLabel">0</span> / 8자</span></label>
+            <label class="promo-field-label" for="inputPromoPhoneText">전화번호 <span class="promo-opt-tag">선택</span></label>
+            <input type="tel" id="inputPromoPhoneText" class="settings-clean-input promo-text-input" maxlength="20"
+              placeholder="010-1234-5678" autocomplete="off">
+          </div>
+          <div class="promo-field-group">
+            <label class="promo-field-label" for="inputPromoCtaLabel">링크 버튼명 <span class="promo-opt-tag">선택</span><span id="cntPromoCtaLabel" style="display:none;">0</span></label>
             <input type="text" id="inputPromoCtaLabel" class="settings-clean-input promo-text-input" maxlength="8"
               placeholder="예: 카톡 상담" autocomplete="off">
           </div>
-          <div class="promo-field-group">
-            <label class="promo-field-label" for="inputPromoCtaUrl">연결 링크 주소 <span class="promo-opt-tag">선택</span></label>
-            <input type="url" id="inputPromoCtaUrl" class="settings-clean-input promo-text-input" maxlength="350"
-              placeholder="https://open.kakao.com/..." autocomplete="off">
-          </div>
+        </div>
+
+        <!-- 4행: 상담 연결 링크 주소 -->
+        <div class="promo-field-group">
+          <label class="promo-field-label" for="inputPromoCtaUrl">상담 연결 링크 <span class="promo-opt-tag">선택</span></label>
+          <input type="url" id="inputPromoCtaUrl" class="settings-clean-input promo-text-input" maxlength="350"
+            placeholder="https://open.kakao.com/..." autocomplete="off">
         </div>
 
         <div id="lblPromoValidationHint" class="promo-validation-hint" style="display: none;"></div>
-
-        <button type="button" id="btnPreviewPromoInViewer" class="promo-viewer-preview-btn">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" />
-            <circle cx="12" cy="12" r="3" />
-          </svg>
-          <span>수신 노트 뷰어에서 미리보기</span>
-        </button>
       </div>
 
       <div class="smart-modal-footer promo-banner-modal-footer">
         <button type="button" id="btnResetPromoBannerDraft" class="btn-secondary promo-reset-btn">초기화</button>
         <div class="promo-footer-right">
           <button type="button" id="btnCancelPromoBannerModal" class="btn-secondary promo-cancel-btn">취소</button>
-          <button type="button" id="btnSavePromoBannerModal" class="btn-primary promo-save-btn">명함 설정 저장</button>
+          <button type="button" id="btnSavePromoBannerModal" class="btn-primary promo-save-btn">저장</button>
         </div>
       </div>
     </div>
@@ -4800,18 +4790,18 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" defer></script>
-  <script src="engine.js?v=20261230_06"></script>
-  <script src="app-core.js?v=20261230_06"></script>
-  <script src="app-ink.js?v=20261230_06"></script>
-  <script src="app-pdf.js?v=20261230_06"></script>
-  <script src="app-cards.js?v=20261230_06"></script>
-  <script src="app-cloud.js?v=20261230_06"></script>
-  <script src="app-cloud-vault.js?v=20261230_06"></script>
-  <script src="app-viewer.js?v=20261230_06"></script>
-  <script src="app-canvas.js?v=20261230_06"></script>
-  <script src="app.js?v=20261230_06"></script>
-  <script src="app-live.js?v=20261230_06"></script>
-  <script src="app-penchat.js?v=20261230_06"></script>
+  <script src="engine.js?v=20261230_07"></script>
+  <script src="app-core.js?v=20261230_07"></script>
+  <script src="app-ink.js?v=20261230_07"></script>
+  <script src="app-pdf.js?v=20261230_07"></script>
+  <script src="app-cards.js?v=20261230_07"></script>
+  <script src="app-cloud.js?v=20261230_07"></script>
+  <script src="app-cloud-vault.js?v=20261230_07"></script>
+  <script src="app-viewer.js?v=20261230_07"></script>
+  <script src="app-canvas.js?v=20261230_07"></script>
+  <script src="app.js?v=20261230_07"></script>
+  <script src="app-live.js?v=20261230_07"></script>
+  <script src="app-penchat.js?v=20261230_07"></script>
 
   <!-- [📐 수학 시각화 도구 선택 모달 (하위 호환 숨김 유지용 DOM — 좌측 서랍 #panelToolkit으로 일원화됨)] -->
   <div id="modalMathToolkitLauncher" class="n-axis-studio-backdrop math-toolkit-backdrop" style="display: none;">

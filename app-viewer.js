@@ -1854,7 +1854,8 @@
         }
 
         const lbl = document.createElement('span');
-        lbl.textContent = `명함 ${idx + 1}`;
+        lbl.textContent = idx === curIdx ? `명함 ${idx + 1}` : `${idx + 1}`;
+        chip.title = `명함 ${idx + 1}`;
 
         chip.appendChild(dot);
         chip.appendChild(lbl);
@@ -1870,7 +1871,8 @@
         const addBtn = document.createElement('button');
         addBtn.type = 'button';
         addBtn.className = 'promo-preset-add-chip';
-        addBtn.textContent = '+ 추가';
+        addBtn.textContent = '+';
+        addBtn.title = '새 명함 슬롯 추가 (최대 5개)';
         addBtn.onclick = () => {
           if (!Array.isArray(this._draftPromoPresets) || this._draftPromoPresets.length >= 5) return;
           this._commitCurrentPromoModalInputsToDraftSlot();
@@ -1892,7 +1894,7 @@
       }
 
       if (btnDel) {
-        btnDel.style.display = slots.length > 1 ? 'inline-block' : 'none';
+        btnDel.style.display = slots.length > 1 ? 'inline-flex' : 'none';
       }
     }
 
@@ -1909,7 +1911,7 @@
         upsellNotice.style.display = isPaid ? 'none' : 'block';
       }
       if (btnSave) {
-        btnSave.textContent = isPaid ? '명함 설정 저장' : 'Pro 업그레이드하고 적용';
+        btnSave.textContent = isPaid ? '저장' : 'Pro 업그레이드';
         btnSave.classList.toggle('is-upsell-btn', !isPaid);
       }
 

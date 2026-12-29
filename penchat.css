@@ -2451,26 +2451,94 @@ body.student-audio-video-only:not(.smart-viewer-open):not(.student-live-viewer-m
 }
 
 /* =========================================================================
-   [3단계] 디지털 명함 카드 UI (.pc-biz-card) & 클라우드 보관함 수신자 열람 배지
+   [3단계] 디지털 명함 카드 UI (.pc-biz-card) & 컴팩트 명함 설정 모달 (400px 슬림 규격)
    ========================================================================= */
-.pc-biz-card-modal {
-  max-width: 470px;
+#modalPromoBannerSettings .promo-banner-modal-card.pc-biz-card-modal {
+  max-width: 400px !important;
+  width: min(400px, 92vw) !important;
+  border-radius: 13px !important;
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: 0 20px 44px -10px rgba(15, 23, 42, 0.20), 0 4px 14px rgba(15, 23, 42, 0.06) !important;
+}
+
+#modalPromoBannerSettings .smart-modal-header {
+  padding: 9px 12px 9px 14px !important;
+  background: #ffffff !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+
+#modalPromoBannerSettings .modal-icon,
+#modalPromoBannerSettings .modal-title-text {
+  color: #0f172a !important;
+}
+
+#modalPromoBannerSettings .modal-title-text {
+  font-size: 14px !important;
+}
+
+#modalPromoBannerSettings .promo-modal-premium-pill {
+  padding: 1.5px 6.5px !important;
+  margin-left: 5px !important;
+  font-size: 10px !important;
+  background: #0f172a !important;
+  border-color: #0f172a !important;
+  color: #ffffff !important;
+}
+
+#modalPromoBannerSettings .btn-modal-close {
+  width: 26px !important;
+  height: 26px !important;
+  color: #64748b !important;
+}
+
+#modalPromoBannerSettings .btn-modal-close:hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+.pc-biz-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pc-biz-header-preview-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 25px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.13s ease, border-color 0.13s ease, color 0.13s ease;
+}
+
+.pc-biz-header-preview-btn:hover {
+  background: #f1f5f9;
+  border-color: #0f172a;
+  color: #0f172a;
+}
+
+#modalPromoBannerSettings .promo-banner-modal-body {
+  padding: 10px 14px 11px !important;
+  gap: 7.5px !important;
 }
 
 .pc-biz-live-preview-box {
   background: #f1f5f9;
   border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 10px 12px 12px;
-  margin-bottom: 14px;
-}
-
-.pc-biz-live-preview-label {
-  font-size: 11px;
-  font-weight: 700;
-  color: #64748b;
-  margin-bottom: 8px;
-  letter-spacing: -0.01em;
+  border-radius: 10px;
+  padding: 7px 8px;
+  margin: 0;
 }
 
 .pc-biz-live-preview-mount {
@@ -2478,21 +2546,227 @@ body.student-audio-video-only:not(.smart-viewer-open):not(.student-live-viewer-m
   justify-content: center;
 }
 
+#promoLiveCardPreviewMount .pc-biz-card {
+  padding: 8px 10px;
+  border-radius: 10px;
+  gap: 9px;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+}
+
+#promoLiveCardPreviewMount .pc-biz-avatar {
+  width: 31px;
+  height: 31px;
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+
+#promoLiveCardPreviewMount .pc-biz-name {
+  font-size: 12.5px;
+}
+
+#promoLiveCardPreviewMount .pc-biz-org {
+  font-size: 10.8px;
+  max-width: 120px;
+}
+
+#promoLiveCardPreviewMount .pc-biz-msg {
+  font-size: 11.2px;
+}
+
+#promoLiveCardPreviewMount .pc-biz-btn {
+  height: 27px;
+  padding: 0 8px;
+  font-size: 11px;
+  border-radius: 7px;
+}
+
+.pc-biz-top-ctrl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 26px;
+}
+
+.pc-biz-slots-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+#modalPromoBannerSettings .promo-preset-slots-bar {
+  gap: 3.5px !important;
+}
+
+#modalPromoBannerSettings .promo-preset-slot-chip {
+  height: 25px !important;
+  padding: 0 7px !important;
+  border-radius: 6px !important;
+  border: 1px solid #e2e8f0 !important;
+  background: #f8fafc !important;
+  color: #475569 !important;
+  font-size: 11px !important;
+  gap: 4px !important;
+}
+
+#modalPromoBannerSettings .promo-preset-slot-chip:hover {
+  background: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+
+#modalPromoBannerSettings .promo-preset-slot-chip.active {
+  background: #e2e8f0 !important;
+  border: 1px solid #94a3b8 !important;
+  color: #0f172a !important;
+  font-weight: 700 !important;
+}
+
+#modalPromoBannerSettings .promo-preset-add-chip {
+  height: 25px !important;
+  width: 25px !important;
+  padding: 0 !important;
+  justify-content: center !important;
+  border-radius: 6px !important;
+  border: 1px dashed #cbd5e1 !important;
+  background: #f8fafc !important;
+  color: #475569 !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+}
+
+#modalPromoBannerSettings .promo-preset-add-chip:hover {
+  background: #f1f5f9 !important;
+  border-color: #64748b !important;
+  color: #0f172a !important;
+}
+
+#modalPromoBannerSettings .promo-slot-del-btn {
+  width: 25px !important;
+  height: 25px !important;
+  padding: 0 !important;
+  border-radius: 6px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748b !important;
+}
+
+#modalPromoBannerSettings .promo-slot-del-btn:hover {
+  background: #fef2f2 !important;
+  color: #dc2626 !important;
+}
+
+#modalPromoBannerSettings .promo-theme-chips.pc-biz-color-dots {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  flex-shrink: 0;
+}
+
+#modalPromoBannerSettings .pc-biz-color-dots .promo-theme-chip {
+  width: 22px !important;
+  height: 22px !important;
+  min-width: 22px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  border: 1.5px solid transparent !important;
+  background: transparent !important;
+}
+
+#modalPromoBannerSettings .pc-biz-color-dots .promo-theme-chip:hover {
+  border-color: #cbd5e1 !important;
+  background: transparent !important;
+}
+
+#modalPromoBannerSettings .pc-biz-color-dots .promo-theme-chip.active {
+  border-color: #0f172a !important;
+  background: #ffffff !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12) !important;
+}
+
+#modalPromoBannerSettings .pc-biz-color-dots .promo-theme-dot {
+  width: 14px !important;
+  height: 14px !important;
+  border: 1px solid rgba(15, 23, 42, 0.14) !important;
+}
+
+#modalPromoBannerSettings .promo-field-group {
+  gap: 3px !important;
+}
+
+#modalPromoBannerSettings .promo-field-label {
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  color: #334155 !important;
+  line-height: 1.2 !important;
+}
+
+#modalPromoBannerSettings .promo-opt-tag {
+  font-size: 10px !important;
+  color: #94a3b8 !important;
+}
+
+#modalPromoBannerSettings .promo-text-input {
+  height: 30px !important;
+  padding: 0 9px !important;
+  border-radius: 7px !important;
+  font-size: 12px !important;
+  background: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #0f172a !important;
+}
+
+#modalPromoBannerSettings .promo-text-input:focus {
+  background: #ffffff !important;
+  border-color: #0f172a !important;
+}
+
 .promo-field-grid-two {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 7px !important;
 }
 
-.promo-field-grid-two.promo-field-grid-cta {
-  grid-template-columns: 128px 1fr;
+.promo-field-grid-two.pc-biz-phone-cta-grid {
+  grid-template-columns: 1.12fr 0.88fr !important;
 }
 
-@media (max-width: 520px) {
+#modalPromoBannerSettings .promo-banner-modal-footer {
+  padding: 8px 14px !important;
+  background: #f8fafc !important;
+  border-top: 1px solid #e2e8f0 !important;
+}
+
+#modalPromoBannerSettings .promo-reset-btn,
+#modalPromoBannerSettings .promo-cancel-btn {
+  height: 29px !important;
+  padding: 0 10px !important;
+  border-radius: 6.5px !important;
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+  font-size: 11.5px !important;
+}
+
+#modalPromoBannerSettings .promo-save-btn,
+#modalPromoBannerSettings .promo-save-btn.is-upsell-btn {
+  height: 29px !important;
+  padding: 0 13px !important;
+  border-radius: 6.5px !important;
+  background: #0f172a !important;
+  border: 1px solid #0f172a !important;
+  color: #ffffff !important;
+  font-size: 11.5px !important;
+}
+
+@media (max-width: 390px) {
   .promo-field-grid-two,
-  .promo-field-grid-two.promo-field-grid-cta {
-    grid-template-columns: 1fr;
-    gap: 8px;
+  .promo-field-grid-two.pc-biz-phone-cta-grid {
+    grid-template-columns: 1fr !important;
+    gap: 6px !important;
   }
 }
 
