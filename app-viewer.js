@@ -833,7 +833,9 @@
         enabled: false,
         theme: 'slate',
         badgeText: '',
+        orgText: '',
         messageText: '',
+        phoneText: '',
         ctaLabel: '',
         ctaUrl: '',
         activePresetIndex: -1,
@@ -861,6 +863,26 @@
         .slice(0, maxLen);
     }
 
+    _normalizeSafePhoneInfo(rawPhone) {
+      const trimmed = String(rawPhone == null ? '' : rawPhone)
+        .replace(/[\u0000-\u001F\u007F]/g, '')
+        .trim();
+      if (!trimmed) return { ok: true, phoneText: '', telHref: '' };
+      if (trimmed.length > 24 || !/^[0-9+()\-\s.]{7,24}$/.test(trimmed)) {
+        return { ok: false, phoneText: '', telHref: '' };
+      }
+      const telClean = trimmed.replace(/(?!^\+)[^0-9]/g, '');
+      const digitCount = telClean.replace(/\D/g, '').length;
+      if (digitCount < 7 || digitCount > 16) {
+        return { ok: false, phoneText: '', telHref: '' };
+      }
+      return {
+        ok: true,
+        phoneText: trimmed.slice(0, 20),
+        telHref: 'tel:' + telClean
+      };
+    }
+
     _normalizeSafePromoUrl(rawUrl) {
       const trimmed = String(rawUrl == null ? '' : rawUrl)
         .replace(/[\u0000-\u001F\u007F]/g, '')
@@ -871,6 +893,10 @@
       }
       if (/^(javascript|data|vbscript|file|blob|about):/i.test(trimmed)) {
         return { ok: false, url: '' };
+      }
+      if (/^tel:/i.test(trimmed)) {
+        const ph = this._normalizeSafePhoneInfo(trimmed.slice(4));
+        return ph.ok && ph.telHref ? { ok: true, url: ph.telHref } : { ok: false, url: '' };
       }
       let candidate = trimmed;
       if (!/^https?:\/\//i.test(candidate)) {
@@ -899,7 +925,9 @@
       const validThemes = ['slate', 'royal', 'violet', 'emerald', 'amber'];
       const theme = validThemes.includes(String(src.theme || '')) ? String(src.theme) : 'slate';
       const badgeText = this._cleanSingleLinePromoText(src.badgeText, 24);
+      const orgText = this._cleanSingleLinePromoText(src.orgText, 24);
       const messageText = this._cleanSingleLinePromoText(src.messageText, 52);
+      const phoneCheck = this._normalizeSafePhoneInfo(src.phoneText);
       const ctaLabel = this._cleanSingleLinePromoText(src.ctaLabel, 14);
       const urlCheck = this._normalizeSafePromoUrl(src.ctaUrl);
       const id = this._cleanSingleLinePromoText(src.id, 20) || fallbackId;
@@ -907,7 +935,9 @@
         id,
         theme,
         badgeText,
+        orgText,
         messageText,
+        phoneText: phoneCheck.ok ? phoneCheck.phoneText : '',
         ctaLabel,
         ctaUrl: urlCheck.ok ? urlCheck.url : ''
       };
@@ -921,12 +951,13 @@
       const hasPresetsArray = Array.isArray(raw.presets);
       let presets = [];
       let activePresetIndex = -1;
+      const hasCoreCardText = (p) => Boolean(p && (p.badgeText || p.orgText || p.messageText));
 
       if (hasPresetsArray) {
         presets = raw.presets
           .slice(0, 5)
           .map((item, idx) => this._sanitizeSinglePromoPresetItem(item, `p${idx + 1}`))
-          .filter((p) => Boolean(p.badgeText || p.messageText || p.ctaLabel || p.ctaUrl));
+          .filter((p) => Boolean(hasCoreCardText(p) || p.phoneText || p.ctaLabel || p.ctaUrl));
 
         const hasExplicitIdx = typeof raw.activePresetIndex === 'number' && Number.isFinite(raw.activePresetIndex);
         const rawIdx = hasExplicitIdx
@@ -937,18 +968,17 @@
           activePresetIndex = -1;
         } else if (rawIdx < 0) {
           activePresetIndex = -1;
-        } else if (rawIdx < presets.length && Boolean(presets[rawIdx].badgeText || presets[rawIdx].messageText)) {
+        } else if (rawIdx < presets.length && hasCoreCardText(presets[rawIdx])) {
           activePresetIndex = rawIdx;
         } else {
-          activePresetIndex = presets.findIndex((p) => Boolean(p.badgeText || p.messageText));
+          activePresetIndex = presets.findIndex((p) => hasCoreCardText(p));
         }
       } else {
-        const hasTopAny = Boolean(topItem.badgeText || topItem.messageText || topItem.ctaLabel || topItem.ctaUrl);
+        const hasTopAny = Boolean(hasCoreCardText(topItem) || topItem.phoneText || topItem.ctaLabel || topItem.ctaUrl);
         if (hasTopAny) {
           presets = [topItem];
         }
-        const hasTopBannerText = Boolean(topItem.badgeText || topItem.messageText);
-        activePresetIndex = (hasTopBannerText && raw.enabled !== false) ? 0 : -1;
+        activePresetIndex = (hasCoreCardText(topItem) && raw.enabled !== false) ? 0 : -1;
       }
 
       const activeItem = (activePresetIndex >= 0 && presets[activePresetIndex])
@@ -957,14 +987,16 @@
       const isEnabled = Boolean(
         activePresetIndex >= 0 &&
         presets[activePresetIndex] &&
-        (presets[activePresetIndex].badgeText || presets[activePresetIndex].messageText)
+        hasCoreCardText(presets[activePresetIndex])
       );
 
       return {
         enabled: isEnabled,
         theme: activeItem.theme || 'slate',
         badgeText: activeItem.badgeText || '',
+        orgText: activeItem.orgText || '',
         messageText: activeItem.messageText || '',
+        phoneText: activeItem.phoneText || '',
         ctaLabel: activeItem.ctaLabel || '',
         ctaUrl: activeItem.ctaUrl || '',
         activePresetIndex: isEnabled ? activePresetIndex : -1,
@@ -1024,16 +1056,18 @@
     getEffectiveSharePromoBanner() {
       if (!this.cloudUser || !this.cloudUser.uid) return null;
       const quota = typeof this.getCurrentTierQuota === 'function' ? this.getCurrentTierQuota() : null;
-      if (!quota || quota.tier !== 'premium' || !quota.isPermanentShare) return null;
+      if (!quota || quota.tier !== 'premium') return null;
       const cfg = this.getPromoBannerConfig();
       if (cfg.enabled === false || Number(cfg.activePresetIndex) < 0) return null;
-      if (!cfg.badgeText && !cfg.messageText) return null;
+      if (!cfg.badgeText && !cfg.orgText && !cfg.messageText) return null;
       return {
         enabled: true,
         theme: cfg.theme,
         badgeText: cfg.badgeText,
+        orgText: cfg.orgText || '',
         messageText: cfg.messageText,
-        ctaLabel: cfg.ctaUrl ? (cfg.ctaLabel || '바로가기') : '',
+        phoneText: cfg.phoneText || '',
+        ctaLabel: cfg.ctaUrl ? (cfg.ctaLabel || '상담 문의') : '',
         ctaUrl: cfg.ctaUrl || ''
       };
     }
@@ -1041,7 +1075,7 @@
     _getPromoBannerSignature() {
       const eff = this.getEffectiveSharePromoBanner();
       if (!eff) return 'nopromo';
-      return `${eff.theme}|${eff.badgeText}|${eff.messageText}|${eff.ctaLabel}|${eff.ctaUrl}`;
+      return `${eff.theme}|${eff.badgeText}|${eff.orgText}|${eff.messageText}|${eff.phoneText}|${eff.ctaLabel}|${eff.ctaUrl}`;
     }
 
     _getValidViewerPromoBanner(pkg) {
@@ -1070,7 +1104,7 @@
       }
 
       const clean = this._sanitizePromoBannerConfig(pkg.promoBanner);
-      if (!clean.badgeText && !clean.messageText) return null;
+      if (!clean.badgeText && !clean.orgText && !clean.messageText) return null;
       if (isLocalPreview && pkg.promoBanner._isSampleCta) {
         clean._isSampleCta = true;
       }
@@ -1078,59 +1112,141 @@
     }
 
     _renderPromoBannerPillDOM(banner, variant = 'gate') {
-      const clean = this._sanitizePromoBannerConfig(banner);
-      const isSampleCta = Boolean(banner && banner._isSampleCta);
-      const hasBadge = Boolean(clean.badgeText);
-      const hasMsg = Boolean(clean.messageText);
-      const showMsg = Boolean(hasMsg || !hasBadge);
-      const hasCta = Boolean(clean.ctaUrl);
+      const srcObj = (banner && typeof banner === 'object') ? banner : {};
+      const validThemes = ['slate', 'royal', 'violet', 'emerald', 'amber'];
+      const theme = validThemes.includes(String(srcObj.theme || '')) ? String(srcObj.theme) : 'slate';
+      const badgeText = this._cleanSingleLinePromoText(srcObj.badgeText, 24);
+      const orgText = this._cleanSingleLinePromoText(srcObj.orgText, 24);
+      const messageText = this._cleanSingleLinePromoText(srcObj.messageText, 52);
+      const phoneInfo = this._normalizeSafePhoneInfo(srcObj.phoneText);
+      const ctaLabel = this._cleanSingleLinePromoText(srcObj.ctaLabel, 14);
+      const urlCheck = this._normalizeSafePromoUrl(srcObj.ctaUrl);
+      const ctaUrl = urlCheck.ok ? urlCheck.url : '';
+      const isPreviewMode = (variant === 'preview');
+      const isSampleCta = Boolean(srcObj._isSampleCta || isPreviewMode);
 
-      const classes = ['viewer-promo-banner-pill', `theme-${clean.theme}`];
-      if (variant === 'gate') classes.push('is-gate-banner');
-      if (variant === 'ending') classes.push('is-ending-banner');
-      if (hasBadge) classes.push('has-badge');
-      if (showMsg) classes.push('has-msg');
-      if (hasCta) classes.push('has-cta');
+      const isEmptyDraft = Boolean(isPreviewMode && !badgeText && !orgText && !messageText && !phoneInfo.phoneText && !ctaLabel && !ctaUrl);
+      const dispName = badgeText || (isEmptyDraft ? '김민준 팀장' : '');
+      const dispOrg = orgText || (isEmptyDraft ? '펜챗 자산관리센터' : '');
+      const dispMsg = messageText || (isEmptyDraft ? '궁금하신 점은 언제든 편하게 연락 주세요.' : '');
+      const hasPhone = Boolean((phoneInfo.ok && phoneInfo.telHref) || (isPreviewMode && srcObj._previewHasRawPhone));
+      const hasCta = Boolean(ctaUrl || (isPreviewMode && (srcObj._previewHasRawUrl || ctaLabel)));
 
-      const pill = document.createElement('div');
-      pill.className = classes.join(' ');
-      pill.addEventListener('pointerdown', (e) => e.stopPropagation());
-      pill.addEventListener('click', (e) => e.stopPropagation());
+      const card = document.createElement('div');
+      const classes = ['pc-biz-card', `theme-${theme}`, `is-${variant}-card`];
+      if (isEmptyDraft) classes.push('is-sample-placeholder');
+      card.className = classes.join(' ');
+      card.addEventListener('pointerdown', (e) => e.stopPropagation());
+      card.addEventListener('click', (e) => e.stopPropagation());
 
-      if (hasBadge) {
-        const badgeEl = document.createElement('span');
-        badgeEl.className = 'viewer-promo-badge';
-        badgeEl.textContent = clean.badgeText;
-        pill.appendChild(badgeEl);
-      }
+      const mainRow = document.createElement('div');
+      mainRow.className = 'pc-biz-main';
 
-      if (showMsg) {
-        const msgEl = document.createElement('span');
-        msgEl.className = 'viewer-promo-msg';
-        msgEl.textContent = hasMsg ? clean.messageText : '한 줄 홍보 문구가 여기에 표시됩니다';
-        pill.appendChild(msgEl);
-      }
+      const avatar = document.createElement('div');
+      avatar.className = 'pc-biz-avatar';
+      const seedStr = (dispName || dispOrg || 'P').trim();
+      avatar.textContent = Array.from(seedStr)[0] || 'P';
+      mainRow.appendChild(avatar);
 
-      if (hasCta) {
-        const ctaLink = document.createElement('a');
-        ctaLink.className = 'viewer-promo-cta-btn';
-        ctaLink.href = isSampleCta ? '#' : clean.ctaUrl;
-        if (!isSampleCta) {
-          ctaLink.target = '_blank';
-          ctaLink.rel = 'noopener noreferrer nofollow';
+      const infoCol = document.createElement('div');
+      infoCol.className = 'pc-biz-info';
+
+      if (dispName || dispOrg) {
+        const titleRow = document.createElement('div');
+        titleRow.className = 'pc-biz-title-row';
+        if (dispName) {
+          const nameEl = document.createElement('span');
+          nameEl.className = 'pc-biz-name';
+          nameEl.textContent = dispName;
+          titleRow.appendChild(nameEl);
         }
-        ctaLink.textContent = `${clean.ctaLabel || '바로가기'} ↗`;
-        ctaLink.addEventListener('pointerdown', (e) => e.stopPropagation());
-        ctaLink.addEventListener('click', (e) => {
-          e.stopPropagation();
-          if (isSampleCta) {
-            e.preventDefault();
-          }
-        });
-        pill.appendChild(ctaLink);
+        if (dispOrg) {
+          const orgEl = document.createElement('span');
+          orgEl.className = dispName ? 'pc-biz-org' : 'pc-biz-name';
+          orgEl.textContent = dispOrg;
+          titleRow.appendChild(orgEl);
+        }
+        infoCol.appendChild(titleRow);
       }
 
-      return pill;
+      if (dispMsg) {
+        const msgEl = document.createElement('div');
+        msgEl.className = 'pc-biz-msg';
+        msgEl.textContent = dispMsg;
+        infoCol.appendChild(msgEl);
+      } else if (phoneInfo.phoneText && !dispName && !dispOrg) {
+        const msgEl = document.createElement('div');
+        msgEl.className = 'pc-biz-msg';
+        msgEl.textContent = phoneInfo.phoneText;
+        infoCol.appendChild(msgEl);
+      }
+
+      mainRow.appendChild(infoCol);
+      card.appendChild(mainRow);
+
+      if (hasPhone || hasCta) {
+        const actGroup = document.createElement('div');
+        actGroup.className = 'pc-biz-actions';
+
+        if (hasPhone) {
+          const telBtn = document.createElement('a');
+          telBtn.className = 'pc-biz-btn pc-biz-btn-tel';
+          telBtn.href = (!isSampleCta && phoneInfo.telHref) ? phoneInfo.telHref : '#';
+          if (phoneInfo.phoneText) {
+            telBtn.title = `전화 걸기 (${phoneInfo.phoneText})`;
+          }
+          telBtn.innerHTML = `
+            <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+            </svg>
+            <span>전화</span>
+          `;
+          telBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+          telBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (isSampleCta || !phoneInfo.telHref) {
+              e.preventDefault();
+            }
+          });
+          actGroup.appendChild(telBtn);
+        }
+
+        if (hasCta) {
+          const ctaLink = document.createElement('a');
+          ctaLink.className = 'pc-biz-btn pc-biz-btn-cta';
+          ctaLink.href = (!isSampleCta && ctaUrl) ? ctaUrl : '#';
+          if (!isSampleCta && ctaUrl && !/^tel:/i.test(ctaUrl)) {
+            ctaLink.target = '_blank';
+            ctaLink.rel = 'noopener noreferrer nofollow';
+          }
+          const lblSpan = document.createElement('span');
+          lblSpan.textContent = ctaLabel || '상담 문의';
+          const arrowSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          arrowSvg.setAttribute('width', '11.5');
+          arrowSvg.setAttribute('height', '11.5');
+          arrowSvg.setAttribute('viewBox', '0 0 24 24');
+          arrowSvg.setAttribute('fill', 'none');
+          arrowSvg.setAttribute('stroke', 'currentColor');
+          arrowSvg.setAttribute('stroke-width', '2.2');
+          arrowSvg.setAttribute('stroke-linecap', 'round');
+          arrowSvg.setAttribute('stroke-linejoin', 'round');
+          arrowSvg.innerHTML = '<line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/>';
+          ctaLink.appendChild(lblSpan);
+          ctaLink.appendChild(arrowSvg);
+          ctaLink.addEventListener('pointerdown', (e) => e.stopPropagation());
+          ctaLink.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (isSampleCta || !ctaUrl) {
+              e.preventDefault();
+            }
+          });
+          actGroup.appendChild(ctaLink);
+        }
+
+        card.appendChild(actGroup);
+      }
+
+      return card;
     }
 
     syncPromoBannerEntryButtonsUI() {
@@ -1141,8 +1257,8 @@
         : 'free';
       const cfg = this.getPromoBannerConfig();
       const hasAnySavedPreset = Array.isArray(cfg.presets)
-        ? cfg.presets.some((p) => Boolean(p && (p.badgeText || p.messageText)))
-        : Boolean(cfg.badgeText || cfg.messageText);
+        ? cfg.presets.some((p) => Boolean(p && (p.badgeText || p.orgText || p.messageText)))
+        : Boolean(cfg.badgeText || cfg.orgText || cfg.messageText);
 
       if (badgeSettings) {
         badgeSettings.classList.remove('is-on', 'is-off');
@@ -1176,11 +1292,11 @@
       const list = Array.isArray(targetCfg.presets) ? targetCfg.presets : [];
       const out = [];
       list.forEach((p, idx) => {
-        if (!p || (!p.badgeText && !p.messageText)) return;
+        if (!p || (!p.badgeText && !p.orgText && !p.messageText)) return;
         out.push({
           preset: p,
           index: idx,
-          label: [p.badgeText, p.messageText].filter(Boolean).join(' · ')
+          label: [p.badgeText, p.orgText, p.messageText].filter(Boolean).slice(0, 2).join(' · ')
         });
       });
       return out;
@@ -1216,9 +1332,9 @@
       this.closeSharePromoPresetDropdowns();
       const saved = this._savePromoBannerConfigForCurrentUser(cfg, true);
       if (saved.activePresetIndex < 0) {
-        this.showToast('🔕 홍보배너를 [표시 안 함]으로 변경했습니다.');
+        this.showToast('디지털 명함을 [표시 안 함]으로 변경했습니다.');
       } else {
-        this.showToast('📣 선택한 홍보배너로 변경되었습니다.');
+        this.showToast('선택한 디지털 명함으로 변경되었습니다.');
       }
     }
 
@@ -1377,23 +1493,23 @@
       const cfg = this.getPromoBannerConfig();
       const validItems = this._getValidPromoPresetsWithIndex(cfg);
       const hasAnyPreset = validItems.length > 0;
-      const hasActiveContent = Boolean(cfg.badgeText || cfg.messageText);
+      const hasActiveContent = Boolean(cfg.badgeText || cfg.orgText || cfg.messageText);
       const isActiveBanner = Boolean(isPremium && cfg.enabled !== false && cfg.activePresetIndex >= 0 && hasActiveContent);
 
       let summaryText = '';
       if (isPremium) {
         if (!hasAnyPreset) {
-          summaryText = '문구를 설정해 보세요';
+          summaryText = '디지털 명함을 설정해 보세요';
         } else if (!isActiveBanner) {
-          summaryText = '표시 안 함 (배너 꺼짐)';
+          summaryText = '표시 안 함 (명함 꺼짐)';
         } else {
-          summaryText = [cfg.badgeText, cfg.messageText].filter(Boolean).join(' · ');
+          summaryText = [cfg.badgeText, cfg.orgText, cfg.messageText].filter(Boolean).slice(0, 2).join(' · ');
         }
         if (btnOpen) {
           btnOpen.textContent = '설정';
         }
       } else {
-        summaryText = '뷰어 시작·종료 홍보배너 (Premium)';
+        summaryText = '수신자 뷰어 디지털 명함 (Premium)';
         if (btnOpen) {
           btnOpen.textContent = '설정';
         }
@@ -1437,6 +1553,7 @@
     _setPromoModalValidationHint(msg = '') {
       const hintEl = document.getElementById('lblPromoValidationHint');
       const inpCtaUrl = document.getElementById('inputPromoCtaUrl');
+      const inpPhone = document.getElementById('inputPromoPhoneText');
       if (!hintEl) return;
       const text = String(msg || '').trim();
       if (text) {
@@ -1446,59 +1563,95 @@
         hintEl.textContent = '';
         hintEl.style.display = 'none';
         if (inpCtaUrl) inpCtaUrl.classList.remove('is-invalid-url');
+        if (inpPhone) inpPhone.classList.remove('is-invalid-url');
       }
     }
 
     _collectDraftPromoBannerFromModal() {
       const inpBadge = document.getElementById('inputPromoBadgeText');
+      const inpOrg = document.getElementById('inputPromoOrgText');
       const inpMsg = document.getElementById('inputPromoMessageText');
+      const inpPhone = document.getElementById('inputPromoPhoneText');
       const inpCtaLabel = document.getElementById('inputPromoCtaLabel');
       const inpCtaUrl = document.getElementById('inputPromoCtaUrl');
       const rawUrl = inpCtaUrl ? inpCtaUrl.value : '';
+      const rawPhone = inpPhone ? inpPhone.value : '';
       const urlCheck = this._normalizeSafePromoUrl(rawUrl);
+      const phoneCheck = this._normalizeSafePhoneInfo(rawPhone);
       const badgeText = this._cleanSingleLinePromoText(inpBadge ? inpBadge.value : '', 16);
-      const messageText = this._cleanSingleLinePromoText(inpMsg ? inpMsg.value : '', 30);
+      const orgText = this._cleanSingleLinePromoText(inpOrg ? inpOrg.value : '', 20);
+      const messageText = this._cleanSingleLinePromoText(inpMsg ? inpMsg.value : '', 36);
+      const phoneText = phoneCheck.ok ? phoneCheck.phoneText : '';
       const ctaLabel = this._cleanSingleLinePromoText(inpCtaLabel ? inpCtaLabel.value : '', 8);
       const ctaUrl = urlCheck.ok ? urlCheck.url : '';
       return {
         draft: {
-          enabled: Boolean(badgeText || messageText),
+          enabled: Boolean(badgeText || orgText || messageText),
           theme: this._draftPromoTheme || 'slate',
           badgeText,
+          orgText,
           messageText,
+          phoneText,
           ctaLabel,
           ctaUrl
         },
         rawUrl: String(rawUrl || '').trim(),
-        urlValid: urlCheck.ok
+        urlValid: urlCheck.ok,
+        rawPhone: String(rawPhone || '').trim(),
+        phoneValid: phoneCheck.ok
       };
     }
 
     syncPromoBannerCharCounters() {
       const inpBadge = document.getElementById('inputPromoBadgeText');
+      const inpOrg = document.getElementById('inputPromoOrgText');
       const inpMsg = document.getElementById('inputPromoMessageText');
+      const inpPhone = document.getElementById('inputPromoPhoneText');
       const inpCtaLabel = document.getElementById('inputPromoCtaLabel');
       const cntBadge = document.getElementById('cntPromoBadgeText');
+      const cntOrg = document.getElementById('cntPromoOrgText');
       const cntMsg = document.getElementById('cntPromoMessageText');
       const cntCta = document.getElementById('cntPromoCtaLabel');
 
       if (inpBadge && inpBadge.value.length > 16) inpBadge.value = inpBadge.value.slice(0, 16);
-      if (inpMsg && inpMsg.value.length > 30) inpMsg.value = inpMsg.value.slice(0, 30);
+      if (inpOrg && inpOrg.value.length > 20) inpOrg.value = inpOrg.value.slice(0, 20);
+      if (inpMsg && inpMsg.value.length > 36) inpMsg.value = inpMsg.value.slice(0, 36);
+      if (inpPhone && inpPhone.value.length > 20) inpPhone.value = inpPhone.value.slice(0, 20);
       if (inpCtaLabel && inpCtaLabel.value.length > 8) inpCtaLabel.value = inpCtaLabel.value.slice(0, 8);
 
       if (cntBadge) cntBadge.textContent = String(inpBadge ? inpBadge.value.length : 0);
+      if (cntOrg) cntOrg.textContent = String(inpOrg ? inpOrg.value.length : 0);
       if (cntMsg) cntMsg.textContent = String(inpMsg ? inpMsg.value.length : 0);
       if (cntCta) cntCta.textContent = String(inpCtaLabel ? inpCtaLabel.value.length : 0);
     }
 
     renderPromoBannerLivePreview() {
       this.syncPromoBannerCharCounters();
+      const mount = document.getElementById('promoLiveCardPreviewMount');
+      if (!mount) return;
+      const { draft, rawUrl, rawPhone } = this._collectDraftPromoBannerFromModal();
+      mount.innerHTML = '';
+      mount.appendChild(this._renderPromoBannerPillDOM({
+        ...draft,
+        _isSampleCta: true,
+        _previewHasRawUrl: Boolean(rawUrl),
+        _previewHasRawPhone: Boolean(rawPhone)
+      }, 'preview'));
     }
 
     async previewPromoBannerDraftInViewer() {
       const inpBadge = document.getElementById('inputPromoBadgeText');
+      const inpPhone = document.getElementById('inputPromoPhoneText');
       const inpCtaUrl = document.getElementById('inputPromoCtaUrl');
-      const { draft, rawUrl, urlValid } = this._collectDraftPromoBannerFromModal();
+      const { draft, rawUrl, urlValid, rawPhone, phoneValid } = this._collectDraftPromoBannerFromModal();
+      if (rawPhone && !phoneValid) {
+        if (inpPhone) {
+          inpPhone.classList.add('is-invalid-url');
+          if (typeof inpPhone.focus === 'function') inpPhone.focus();
+        }
+        this._setPromoModalValidationHint('올바른 전화번호(예: 010-1234-5678) 형식으로 입력해 주세요.');
+        return;
+      }
       if (rawUrl && !urlValid) {
         if (inpCtaUrl) {
           inpCtaUrl.classList.add('is-invalid-url');
@@ -1507,21 +1660,23 @@
         this._setPromoModalValidationHint('올바른 인터넷 주소(https://...) 형식으로 입력해 주세요.');
         return;
       }
-      if (!draft.badgeText && !draft.messageText && (draft.ctaLabel || rawUrl)) {
-        this._setPromoModalValidationHint('연결 버튼을 표시하려면 소속·이름 또는 한 줄 홍보 문구를 함께 입력해 주세요.');
+      if (!draft.badgeText && !draft.orgText && !draft.messageText && (draft.ctaLabel || rawUrl || rawPhone)) {
+        this._setPromoModalValidationHint('버튼을 표시하려면 이름·직함, 소속, 또는 한 줄 인사말 중 하나를 함께 입력해 주세요.');
         if (inpBadge && typeof inpBadge.focus === 'function') inpBadge.focus();
         return;
       }
       this._setPromoModalValidationHint('');
 
-      const hasBannerText = Boolean(draft.badgeText || draft.messageText);
+      const hasBannerText = Boolean(draft.badgeText || draft.orgText || draft.messageText);
       const previewBanner = hasBannerText
         ? {
             enabled: true,
             theme: draft.theme || 'slate',
             badgeText: draft.badgeText,
+            orgText: draft.orgText || '',
             messageText: draft.messageText,
-            ctaLabel: draft.ctaUrl ? (draft.ctaLabel || '바로가기') : '',
+            phoneText: draft.phoneText || '',
+            ctaLabel: draft.ctaUrl ? (draft.ctaLabel || '상담 문의') : '',
             ctaUrl: draft.ctaUrl || ''
           }
         : null;
@@ -1632,7 +1787,9 @@
       if (!Array.isArray(this._draftPromoPresets) || this._draftPromoPresets.length === 0) return;
       const idx = Math.max(0, Math.min(this._draftPromoPresets.length - 1, Number(this._draftPromoSlotIdx) || 0));
       const inpBadge = document.getElementById('inputPromoBadgeText');
+      const inpOrg = document.getElementById('inputPromoOrgText');
       const inpMsg = document.getElementById('inputPromoMessageText');
+      const inpPhone = document.getElementById('inputPromoPhoneText');
       const inpCtaLabel = document.getElementById('inputPromoCtaLabel');
       const inpCtaUrl = document.getElementById('inputPromoCtaUrl');
       const prev = this._draftPromoPresets[idx] || {};
@@ -1640,7 +1797,9 @@
         id: prev.id || `p${idx + 1}`,
         theme: this._draftPromoTheme || 'slate',
         badgeText: inpBadge ? inpBadge.value : '',
+        orgText: inpOrg ? inpOrg.value : '',
         messageText: inpMsg ? inpMsg.value : '',
+        phoneText: inpPhone ? inpPhone.value : '',
         ctaLabel: inpCtaLabel ? inpCtaLabel.value : '',
         rawUrl: inpCtaUrl ? inpCtaUrl.value : ''
       };
@@ -1654,11 +1813,15 @@
       this._draftPromoTheme = slot.theme || 'slate';
 
       const inpBadge = document.getElementById('inputPromoBadgeText');
+      const inpOrg = document.getElementById('inputPromoOrgText');
       const inpMsg = document.getElementById('inputPromoMessageText');
+      const inpPhone = document.getElementById('inputPromoPhoneText');
       const inpCtaLabel = document.getElementById('inputPromoCtaLabel');
       const inpCtaUrl = document.getElementById('inputPromoCtaUrl');
       if (inpBadge) inpBadge.value = String(slot.badgeText || '').slice(0, 16);
-      if (inpMsg) inpMsg.value = String(slot.messageText || '').slice(0, 30);
+      if (inpOrg) inpOrg.value = String(slot.orgText || '').slice(0, 20);
+      if (inpMsg) inpMsg.value = String(slot.messageText || '').slice(0, 36);
+      if (inpPhone) inpPhone.value = String(slot.phoneText || '').slice(0, 20);
       if (inpCtaLabel) inpCtaLabel.value = String(slot.ctaLabel || '').slice(0, 8);
       if (inpCtaUrl) inpCtaUrl.value = String(slot.rawUrl != null ? slot.rawUrl : (slot.ctaUrl || ''));
 
@@ -1681,7 +1844,8 @@
 
         const hasText = Boolean(
           this._cleanSingleLinePromoText(slot.badgeText, 16) ||
-          this._cleanSingleLinePromoText(slot.messageText, 30)
+          this._cleanSingleLinePromoText(slot.orgText, 20) ||
+          this._cleanSingleLinePromoText(slot.messageText, 36)
         );
         const dot = document.createElement('span');
         dot.className = `promo-preset-slot-dot${hasText ? '' : ' is-empty'}`;
@@ -1690,7 +1854,7 @@
         }
 
         const lbl = document.createElement('span');
-        lbl.textContent = `배너 ${idx + 1}`;
+        lbl.textContent = `명함 ${idx + 1}`;
 
         chip.appendChild(dot);
         chip.appendChild(lbl);
@@ -1714,7 +1878,9 @@
             id: `p${Date.now().toString(36).slice(-4)}`,
             theme: 'slate',
             badgeText: '',
+            orgText: '',
             messageText: '',
+            phoneText: '',
             ctaLabel: '',
             rawUrl: ''
           });
@@ -1743,7 +1909,7 @@
         upsellNotice.style.display = isPremium ? 'none' : 'block';
       }
       if (btnSave) {
-        btnSave.textContent = isPremium ? '배너 설정 저장' : 'Premium 업그레이드하고 적용';
+        btnSave.textContent = isPremium ? '명함 설정 저장' : 'Premium 업그레이드하고 적용';
         btnSave.classList.toggle('is-upsell-btn', !isPremium);
       }
 
@@ -1752,7 +1918,7 @@
         chip.classList.toggle('active', chip.dataset.promoTheme === (this._draftPromoTheme || 'slate'));
       });
 
-      this.syncPromoBannerCharCounters();
+      this.renderPromoBannerLivePreview();
       this.renderPromoPresetSlotsBarUI();
     }
 
@@ -1770,7 +1936,9 @@
             id: 'p1',
             theme: cfg.theme || 'slate',
             badgeText: cfg.badgeText || '',
+            orgText: cfg.orgText || '',
             messageText: cfg.messageText || '',
+            phoneText: cfg.phoneText || '',
             ctaLabel: cfg.ctaLabel || '',
             ctaUrl: cfg.ctaUrl || ''
           }];
@@ -1779,7 +1947,9 @@
         id: p.id || `p${idx + 1}`,
         theme: p.theme || 'slate',
         badgeText: String(p.badgeText || '').slice(0, 16),
-        messageText: String(p.messageText || '').slice(0, 30),
+        orgText: String(p.orgText || '').slice(0, 20),
+        messageText: String(p.messageText || '').slice(0, 36),
+        phoneText: String(p.phoneText || '').slice(0, 20),
         ctaLabel: String(p.ctaLabel || '').slice(0, 8),
         rawUrl: String(p.ctaUrl || '')
       }));
@@ -1789,8 +1959,11 @@
         : 0;
 
       const chkEnabled = document.getElementById('chkPromoBannerEnabled');
-      const hasExisting = Boolean(cfg.badgeText || cfg.messageText || cfg.ctaUrl);
+      const hasExisting = Boolean(cfg.badgeText || cfg.orgText || cfg.messageText || cfg.phoneText || cfg.ctaUrl);
       if (chkEnabled) chkEnabled.checked = hasExisting ? Boolean(cfg.enabled) : true;
+
+      const backBtnSpan = document.querySelector('#btnExitPromoDraftPreview span');
+      if (backBtnSpan) backBtnSpan.textContent = '명함 설정으로 돌아가기';
 
       modal.classList.remove('is-behind-preview');
       this._loadDraftPromoSlotIntoModalInputs(initialSlotIdx);
@@ -1816,7 +1989,9 @@
       const btnExitDraftPreview = document.getElementById('btnExitPromoDraftPreview');
       const chkEnabled = document.getElementById('chkPromoBannerEnabled');
       const inpBadge = document.getElementById('inputPromoBadgeText');
+      const inpOrg = document.getElementById('inputPromoOrgText');
       const inpMsg = document.getElementById('inputPromoMessageText');
+      const inpPhone = document.getElementById('inputPromoPhoneText');
       const inpCtaLabel = document.getElementById('inputPromoCtaLabel');
       const inpCtaUrl = document.getElementById('inputPromoCtaUrl');
 
@@ -1936,11 +2111,11 @@
         };
       });
 
-      [chkEnabled, inpBadge, inpMsg, inpCtaLabel, inpCtaUrl].forEach((el) => {
+      [chkEnabled, inpBadge, inpOrg, inpMsg, inpPhone, inpCtaLabel, inpCtaUrl].forEach((el) => {
         if (!el) return;
         const onFieldChange = () => {
           this._setPromoModalValidationHint('');
-          this.syncPromoBannerCharCounters();
+          this.renderPromoBannerLivePreview();
           this._commitCurrentPromoModalInputsToDraftSlot();
           this.renderPromoPresetSlotsBarUI();
         };
@@ -1953,7 +2128,9 @@
           this._draftPromoTheme = 'slate';
           if (chkEnabled) chkEnabled.checked = false;
           if (inpBadge) inpBadge.value = '';
+          if (inpOrg) inpOrg.value = '';
           if (inpMsg) inpMsg.value = '';
+          if (inpPhone) inpPhone.value = '';
           if (inpCtaLabel) inpCtaLabel.value = '';
           if (inpCtaUrl) inpCtaUrl.value = '';
           this._commitCurrentPromoModalInputsToDraftSlot();
@@ -1964,14 +2141,23 @@
 
       if (btnSave) {
         btnSave.onclick = () => {
-          const { draft, rawUrl, urlValid } = this._collectDraftPromoBannerFromModal();
+          const { draft, rawUrl, urlValid, rawPhone, phoneValid } = this._collectDraftPromoBannerFromModal();
+          if (rawPhone && !phoneValid) {
+            if (inpPhone) {
+              inpPhone.classList.add('is-invalid-url');
+              if (typeof inpPhone.focus === 'function') inpPhone.focus();
+            }
+            this._setPromoModalValidationHint('올바른 전화번호(예: 010-1234-5678) 형식으로 입력해 주세요.');
+            this.showToast('올바른 전화번호(예: 010-1234-5678) 형식으로 입력해 주세요.');
+            return;
+          }
           if (rawUrl && !urlValid) {
             if (inpCtaUrl) {
               inpCtaUrl.classList.add('is-invalid-url');
               if (typeof inpCtaUrl.focus === 'function') inpCtaUrl.focus();
             }
             this._setPromoModalValidationHint('올바른 인터넷 주소(https://...) 형식으로 입력해 주세요.');
-            this.showToast('⚠️ 올바른 인터넷 주소(https://...) 형식으로 입력해 주세요.');
+            this.showToast('올바른 인터넷 주소(https://...) 형식으로 입력해 주세요.');
             return;
           }
 
@@ -1980,9 +2166,9 @@
             ? this.getUserSubscriptionTier()
             : 'free';
 
-          if (!draft.badgeText && !draft.messageText && (draft.ctaLabel || rawUrl)) {
-            this._setPromoModalValidationHint('연결 버튼을 표시하려면 소속·이름 또는 한 줄 홍보 문구를 함께 입력해 주세요.');
-            this.showToast('소속·이름 또는 한 줄 홍보 문구를 함께 입력해 주세요.');
+          if (!draft.badgeText && !draft.orgText && !draft.messageText && (draft.ctaLabel || rawUrl || rawPhone)) {
+            this._setPromoModalValidationHint('버튼을 표시하려면 이름·직함, 소속, 또는 한 줄 인사말 중 하나를 함께 입력해 주세요.');
+            this.showToast('이름·직함, 소속, 또는 한 줄 인사말 중 하나를 함께 입력해 주세요.');
             if (inpBadge && typeof inpBadge.focus === 'function') inpBadge.focus();
             return;
           }
@@ -1998,11 +2184,13 @@
               id: s.id || `p${idx + 1}`,
               theme: s.theme || 'slate',
               badgeText: String(s.badgeText || '').slice(0, 16),
-              messageText: String(s.messageText || '').slice(0, 30),
+              orgText: String(s.orgText || '').slice(0, 20),
+              messageText: String(s.messageText || '').slice(0, 36),
+              phoneText: String(s.phoneText || '').slice(0, 20),
               ctaLabel: String(s.ctaLabel || '').slice(0, 8),
               ctaUrl: s.rawUrl != null ? s.rawUrl : s.ctaUrl
             }, `p${idx + 1}`);
-            if (cleanItem.badgeText || cleanItem.messageText) {
+            if (cleanItem.badgeText || cleanItem.orgText || cleanItem.messageText) {
               if (idx === curSlotIdx) {
                 mappedActiveIdx = savedPresets.length;
               }
@@ -2020,7 +2208,9 @@
             enabled: nextActiveIdx >= 0,
             theme: primaryItem.theme || 'slate',
             badgeText: primaryItem.badgeText || '',
+            orgText: primaryItem.orgText || '',
             messageText: primaryItem.messageText || '',
+            phoneText: primaryItem.phoneText || '',
             ctaLabel: primaryItem.ctaLabel || '',
             ctaUrl: primaryItem.ctaUrl || '',
             activePresetIndex: nextActiveIdx,
@@ -2028,7 +2218,6 @@
           };
 
           if (!isLoggedIn || tier !== 'premium') {
-            // 작성해 둔 문구 초안을 로컬에 보존한 뒤 즉시 Premium 업그레이드 창으로 자연스럽게 연결
             this._savePromoBannerConfigForCurrentUser(nextPayload, Boolean(isLoggedIn));
             closeModal();
             const modalShare = document.getElementById('modalShare');
@@ -2040,18 +2229,18 @@
           this._setPromoModalValidationHint('');
           this._savePromoBannerConfigForCurrentUser(nextPayload, true);
           closeModal();
-          this.showToast('✅ 뷰어 홍보배너 설정이 저장되었습니다!');
+          this.showToast('내 디지털 명함 설정이 저장되었습니다.');
         };
       }
     }
 
     syncSmartViewerPromoBannerUI(pkg = this._viewerPkg) {
+      const overlay = document.getElementById('smartNoteViewerOverlay');
       const headerEl = document.getElementById('smartNoteViewerHeader');
       const headerWrap = document.getElementById('viewerHeaderPromoBannerWrap');
       const gateWrap = document.getElementById('viewerGatePromoBannerWrap');
       const validBanner = this._getValidViewerPromoBanner(pkg);
 
-      // 상단 헤더 홍보배너는 영구 미노출 정책 적용 (뷰어 첫 진입 게이트 & 해설 종료 엔딩 카드에만 노출)
       if (headerWrap) {
         headerWrap.innerHTML = '';
         headerWrap.style.display = 'none';
@@ -2067,6 +2256,61 @@
           gateWrap.style.display = 'flex';
         } else {
           gateWrap.style.display = 'none';
+        }
+      }
+
+      // 수신자 노트 뷰어 좌하단 슬림 플로팅 명함 칩 & 팝오버 (게이트 통과 후 노트를 읽는 중에도 언제든 1탭으로 전화·상담 연결)
+      let floatWrap = document.getElementById('viewerFloatingBusinessCardWrap');
+      if (!floatWrap && overlay) {
+        floatWrap = document.createElement('div');
+        floatWrap.id = 'viewerFloatingBusinessCardWrap';
+        floatWrap.className = 'pc-viewer-floating-biz-wrap';
+        floatWrap.style.display = 'none';
+        floatWrap.addEventListener('pointerdown', (e) => e.stopPropagation());
+        floatWrap.addEventListener('click', (e) => e.stopPropagation());
+        overlay.appendChild(floatWrap);
+      }
+
+      if (floatWrap) {
+        floatWrap.innerHTML = '';
+        floatWrap.classList.remove('is-expanded');
+        if (validBanner) {
+          const popBox = document.createElement('div');
+          popBox.className = 'pc-viewer-floating-biz-pop';
+          const closeMini = document.createElement('button');
+          closeMini.type = 'button';
+          closeMini.className = 'pc-viewer-floating-biz-close';
+          closeMini.title = '명함 접기';
+          closeMini.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+          closeMini.onclick = (e) => {
+            e.stopPropagation();
+            floatWrap.classList.remove('is-expanded');
+          };
+          popBox.appendChild(closeMini);
+          popBox.appendChild(this._renderPromoBannerPillDOM(validBanner, 'floating'));
+
+          const triggerBtn = document.createElement('button');
+          triggerBtn.type = 'button';
+          triggerBtn.className = `pc-viewer-floating-biz-chip theme-${validBanner.theme || 'slate'}`;
+          const dot = document.createElement('span');
+          dot.className = 'pc-viewer-floating-biz-avatar';
+          const seed = (validBanner.badgeText || validBanner.orgText || 'P').trim();
+          dot.textContent = Array.from(seed)[0] || 'P';
+          const lbl = document.createElement('span');
+          lbl.className = 'pc-viewer-floating-biz-label';
+          lbl.textContent = validBanner.badgeText || validBanner.orgText || '담당자 명함';
+          triggerBtn.appendChild(dot);
+          triggerBtn.appendChild(lbl);
+          triggerBtn.onclick = (e) => {
+            e.stopPropagation();
+            floatWrap.classList.toggle('is-expanded');
+          };
+
+          floatWrap.appendChild(popBox);
+          floatWrap.appendChild(triggerBtn);
+          floatWrap.style.display = 'flex';
+        } else {
+          floatWrap.style.display = 'none';
         }
       }
     }
@@ -5112,7 +5356,7 @@
             // 그래프/스티커 핫스팟 위를 툭 탭한 경우는 핫스팟 고유 클릭 동작에 위임 (마우스/펜/터치 모두 setPointerCapture·preventDefault로 합성 click 타겟이 뷰포트로 바뀌므로 downTarget 기준 직접 트리거)
             const rawTapTarget = (downTargetSnap && downTargetSnap.closest) ? downTargetSnap : e.target;
             const hitHotspot = (rawTapTarget && rawTapTarget.closest)
-              ? rawTapTarget.closest('.viewer-graph-hotspot, .viewer-sticker-hotspot')
+              ? rawTapTarget.closest('.viewer-graph-hotspot, .viewer-sticker-hotspot, .viewer-audio-stroke-hotspot')
               : null;
             if (hitHotspot) {
               if ((nowUp - lastManualHotspotTapAt) > 220) {

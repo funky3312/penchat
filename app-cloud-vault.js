@@ -8008,6 +8008,7 @@
           </div>
           <div class="win-row-act-col">
             ${rollbackBtnHtml}
+            <span class="pc-cloud-view-stat-slot" data-item-id="${this._escapeHtmlStr(String(item.id || ''))}">${typeof this._getPenchatCloudRowViewBadgeHtml === 'function' ? this._getPenchatCloudRowViewBadgeHtml(item) : ''}</span>
             ${itemSizeHtml}
             ${editPlaylistBtnHtml}
             <button type="button" class="btn-cloud-edit-item" title="이름 변경">${this._getCloudVaultIconSvg('renamePencil')}</button>

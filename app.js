@@ -8445,6 +8445,7 @@
           target.closest('#liveStudentStatusOverlay') ||
           target.closest('#liveBroadcastStatusPill') ||
           target.closest('#audioSyncFloatingBar') ||
+          target.closest('#btnPenchatQuickBackToNote') ||
           target.closest('#btnAudioCenterPlayPause') ||
           target.closest('#viewerAudioEndingOverlay') ||
           target.closest('#smartNoteViewerOverlay') ||

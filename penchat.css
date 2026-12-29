@@ -939,6 +939,320 @@ body.pc-layout-landscape .pc-thumb-add-btn {
   right: 14px;
 }
 
+.pc-popover.pc-more-export-popover {
+  width: min(278px, calc(100vw - 20px));
+  padding: 6px;
+}
+
+.pc-more-split-row {
+  width: 100%;
+  min-height: 35px;
+  padding: 0 6px 0 0;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  transition: background 0.1s ease;
+}
+
+.pc-more-split-row:hover {
+  background: var(--pc-surface-hover);
+}
+
+.pc-more-split-main {
+  flex: 1;
+  min-width: 0;
+  height: 35px;
+  padding: 0 4px 0 10px;
+  border: none;
+  background: transparent;
+  color: var(--pc-text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 560;
+  letter-spacing: -0.01em;
+}
+
+.pc-more-split-row:hover .pc-pop-ico {
+  color: var(--pc-text-primary);
+}
+
+.pc-mini-scope-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--pc-surface-subtle);
+  border: 1px solid var(--pc-border-hairline);
+  flex-shrink: 0;
+}
+
+.pc-mini-scope-chip {
+  height: 21px;
+  padding: 0 7px;
+  border-radius: 4.5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--pc-text-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.pc-mini-scope-chip:hover {
+  color: var(--pc-text-primary);
+}
+
+.pc-mini-scope-chip.active {
+  background: var(--pc-gp-active-bg);
+  border-color: var(--pc-gp-active-border);
+  color: var(--pc-text-primary);
+  font-weight: 700;
+}
+
+.pc-inline-drawer-box {
+  display: none;
+  margin: 2px 4px 4px;
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--pc-surface-subtle);
+  border: 1px solid var(--pc-border-control);
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pc-inline-drawer-box.show {
+  display: flex;
+}
+
+.pc-inline-save-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pc-inline-save-input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--pc-border-control);
+  background: #ffffff;
+  color: var(--pc-text-primary);
+  font-size: 12px;
+  outline: none;
+}
+
+.pc-inline-save-input:focus {
+  border-color: #64748b;
+}
+
+.pc-inline-save-confirm {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--pc-gp-active-border);
+  background: var(--pc-gp-active-bg);
+  color: var(--pc-text-primary);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pc-inline-save-confirm:hover {
+  background: var(--pc-gp-active-hover);
+}
+
+.pc-inline-save-vault {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--pc-border-control);
+  background: #ffffff;
+  color: var(--pc-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.pc-inline-save-vault:hover {
+  background: var(--pc-surface-hover);
+  color: var(--pc-text-primary);
+}
+
+.pc-card-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 116px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--pc-text-muted);
+  flex-shrink: 0;
+}
+
+.pc-card-status-dot {
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  background: var(--pc-live-green);
+  flex-shrink: 0;
+}
+
+.pc-card-status-dot.is-off {
+  background: #94a3b8;
+}
+
+.pc-card-status-txt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-inline-preset-item {
+  width: 100%;
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--pc-text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 550;
+  cursor: pointer;
+  text-align: left;
+}
+
+.pc-inline-preset-item:hover {
+  background: #ffffff;
+  color: var(--pc-text-primary);
+}
+
+.pc-inline-preset-item.active {
+  background: #ffffff;
+  color: var(--pc-text-primary);
+  font-weight: 700;
+}
+
+.pc-inline-preset-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pc-inline-preset-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-inline-preset-check {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--pc-text-primary);
+  flex-shrink: 0;
+}
+
+.pc-inline-preset-manage {
+  width: 100%;
+  height: 27px;
+  margin-top: 2px;
+  padding: 4px 8px 0;
+  border: none;
+  border-top: 1px solid var(--pc-border-hairline);
+  background: transparent;
+  color: var(--pc-text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.pc-inline-preset-manage:hover {
+  color: var(--pc-text-primary);
+}
+
+.pc-quota-summary-box {
+  margin: 5px 2px 1px;
+  padding: 8px 10px;
+  border-radius: 8.5px;
+  background: var(--pc-surface-subtle);
+  border: 1px solid var(--pc-border-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pc-quota-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.pc-quota-plan-badge {
+  padding: 1.5px 6.5px;
+  border-radius: 5px;
+  background: var(--pc-gp-active-bg);
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  color: var(--pc-text-primary);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.pc-quota-upgrade-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--pc-text-secondary);
+  font-size: 11px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.pc-quota-upgrade-btn:hover {
+  color: var(--pc-text-primary);
+}
+
+.pc-quota-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--pc-text-muted);
+}
+
+.pc-quota-row strong {
+  font-weight: 650;
+  color: var(--pc-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
 .pc-pop-sep {
   height: 1px;
   background: var(--pc-border-hairline);
@@ -1862,4 +2176,541 @@ body.pc-studio-floating #inkFloatingToolbar[data-dock-pos="bottom"] {
   width: 32px;
   padding: 0;
   font-size: 9.5px;
+}
+
+/* ============================================================================
+   8. [2단계] 원테이크 통 녹화 '필기 터치 즉시 재생 ⇄ 완성 노트 복귀 (Tap-to-Hear)'
+   ============================================================================ */
+.viewer-audio-stroke-hotspot {
+  position: absolute;
+  pointer-events: auto;
+  border-radius: 7px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .viewer-audio-stroke-hotspot:hover {
+    background: rgba(220, 38, 38, 0.06);
+    border-color: rgba(220, 38, 38, 0.42);
+    box-shadow: 0 2px 8px rgba(220, 38, 38, 0.08);
+  }
+
+  .viewer-audio-stroke-hotspot[data-time-badge]:hover::after {
+    content: attr(data-time-badge);
+    position: absolute;
+    left: 0;
+    top: -22px;
+    padding: 2px 6.5px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.92);
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
+    z-index: 6;
+  }
+}
+
+.viewer-audio-stroke-hotspot:active {
+  background: rgba(220, 38, 38, 0.12);
+  border-color: rgba(220, 38, 38, 0.55);
+}
+
+/* 상단 [필기 터치] 위치 표시 토글 ON 상태 */
+#smartNoteViewerHotspots.highlight-audio-strokes .viewer-audio-stroke-hotspot {
+  background: rgba(220, 38, 38, 0.055);
+  border: 1.5px dashed rgba(220, 38, 38, 0.45);
+}
+
+/* 노트 첫 오픈 시 1.6초 은은한 안내 펄스 */
+@keyframes pcTapStrokeIntroPulse {
+  0% {
+    background: rgba(220, 38, 38, 0);
+    border-color: rgba(220, 38, 38, 0);
+  }
+  35% {
+    background: rgba(220, 38, 38, 0.08);
+    border-color: rgba(220, 38, 38, 0.45);
+  }
+  100% {
+    background: rgba(220, 38, 38, 0);
+    border-color: rgba(220, 38, 38, 0);
+  }
+}
+
+#smartNoteViewerHotspots.is-intro-pulse .viewer-audio-stroke-hotspot {
+  animation: pcTapStrokeIntroPulse 1.6s ease-out 1;
+}
+
+.pc-viewer-stroke-hint-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 650;
+}
+
+.pc-viewer-stroke-hint-btn.is-active {
+  background: var(--pc-gp-active-bg) !important;
+  border-color: var(--pc-gp-active-border) !important;
+  color: var(--pc-text-primary) !important;
+}
+
+/* 첫 진입 3초 자동 페이드 안내 배지 */
+.pc-tap-to-hear-hint-pill {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 64px);
+  transform: translate(-50%, 8px);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 24;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  max-width: calc(100vw - 28px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.22);
+  transition: opacity 0.24s ease, transform 0.24s ease;
+}
+
+.pc-tap-to-hear-hint-pill.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.smart-note-viewer-overlay.viewer-entry-gate-active .pc-tap-to-hear-hint-pill {
+  display: none !important;
+}
+
+/* 영상 재생 중 언제든 1탭으로 현재 페이지 완성 노트로 복귀하는 좌상단 슬림 플로팅 버튼 */
+.pc-quick-back-to-note-btn {
+  display: none;
+  position: fixed;
+  top: calc(var(--ios-top-safe-guard, 0px) + max(12px, env(safe-area-inset-top, 0px)));
+  left: max(14px, env(safe-area-inset-left, 0px));
+  z-index: 2147483610;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  background: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  pointer-events: auto !important;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+  transition: background 0.14s ease, transform 0.1s ease;
+}
+
+.pc-quick-back-to-note-btn:hover {
+  background: #e2e8f0;
+  border-color: #64748b;
+}
+
+.pc-quick-back-to-note-btn:active {
+  transform: scale(0.96);
+}
+
+body.student-audio-video-only:not(.smart-viewer-open):not(.student-live-viewer-mode) .pc-quick-back-to-note-btn {
+  display: inline-flex;
+}
+
+/* =========================================================================
+   [3단계] 디지털 명함 카드 UI (.pc-biz-card) & 클라우드 보관함 수신자 열람 배지
+   ========================================================================= */
+.pc-biz-card-modal {
+  max-width: 470px;
+}
+
+.pc-biz-live-preview-box {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 10px 12px 12px;
+  margin-bottom: 14px;
+}
+
+.pc-biz-live-preview-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  margin-bottom: 8px;
+  letter-spacing: -0.01em;
+}
+
+.pc-biz-live-preview-mount {
+  display: flex;
+  justify-content: center;
+}
+
+.promo-field-grid-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.promo-field-grid-two.promo-field-grid-cta {
+  grid-template-columns: 128px 1fr;
+}
+
+@media (max-width: 520px) {
+  .promo-field-grid-two,
+  .promo-field-grid-two.promo-field-grid-cta {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+
+.pc-biz-card {
+  --biz-accent: #0f172a;
+  --biz-accent-soft: rgba(15, 23, 42, 0.08);
+  --biz-accent-border: rgba(15, 23, 42, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  max-width: 440px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid var(--biz-accent-border);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.10);
+  color: #0f172a;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.pc-biz-card.theme-slate {
+  --biz-accent: #0f172a;
+  --biz-accent-soft: rgba(15, 23, 42, 0.09);
+  --biz-accent-border: rgba(15, 23, 42, 0.16);
+}
+
+.pc-biz-card.theme-royal {
+  --biz-accent: #2563eb;
+  --biz-accent-soft: rgba(37, 99, 235, 0.10);
+  --biz-accent-border: rgba(37, 99, 235, 0.22);
+}
+
+.pc-biz-card.theme-violet {
+  --biz-accent: #7c3aed;
+  --biz-accent-soft: rgba(124, 58, 237, 0.10);
+  --biz-accent-border: rgba(124, 58, 237, 0.22);
+}
+
+.pc-biz-card.theme-emerald {
+  --biz-accent: #059669;
+  --biz-accent-soft: rgba(5, 150, 105, 0.10);
+  --biz-accent-border: rgba(5, 150, 105, 0.22);
+}
+
+.pc-biz-card.theme-amber {
+  --biz-accent: #d97706;
+  --biz-accent-soft: rgba(217, 119, 6, 0.11);
+  --biz-accent-border: rgba(217, 119, 6, 0.24);
+}
+
+.pc-biz-card.is-sample-placeholder {
+  opacity: 0.76;
+  border-style: dashed;
+}
+
+.pc-biz-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.pc-biz-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--biz-accent);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  letter-spacing: -0.02em;
+}
+
+.pc-biz-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pc-biz-title-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.pc-biz-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.pc-biz-org {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #64748b;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 180px;
+}
+
+.pc-biz-msg {
+  font-size: 12px;
+  font-weight: 500;
+  color: #475569;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+.pc-biz-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pc-biz-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 31px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none !important;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.1s ease, filter 0.14s ease, background 0.14s ease;
+}
+
+.pc-biz-btn:active {
+  transform: scale(0.96);
+}
+
+.pc-biz-btn-tel {
+  background: #f1f5f9;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1;
+}
+
+.pc-biz-btn-tel:hover {
+  background: #e2e8f0;
+}
+
+.pc-biz-btn-cta {
+  background: var(--biz-accent);
+  color: #ffffff !important;
+  border: 1px solid transparent;
+}
+
+.pc-biz-btn-cta:hover {
+  filter: brightness(1.08);
+}
+
+@media (max-width: 440px) {
+  .pc-biz-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 9px;
+    padding: 11px 12px;
+  }
+
+  .pc-biz-actions {
+    width: 100%;
+    display: flex;
+  }
+
+  .pc-biz-btn {
+    flex: 1 1 0;
+    height: 33px;
+  }
+}
+
+/* 노트 뷰어 좌하단 슬림 플로팅 명함 칩 & 팝오버 (게이트 활성 중에는 중복 숨김) */
+.pc-viewer-floating-biz-wrap {
+  position: fixed;
+  left: max(14px, env(safe-area-inset-left, 0px));
+  bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  z-index: 42;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+#smartNoteViewerOverlay.viewer-entry-gate-active .pc-viewer-floating-biz-wrap {
+  display: none !important;
+}
+
+.pc-viewer-floating-biz-chip {
+  --biz-chip-accent: #0f172a;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 12px 0 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.13);
+  transition: background 0.14s ease, transform 0.1s ease;
+}
+
+.pc-viewer-floating-biz-chip.theme-royal { --biz-chip-accent: #2563eb; }
+.pc-viewer-floating-biz-chip.theme-violet { --biz-chip-accent: #7c3aed; }
+.pc-viewer-floating-biz-chip.theme-emerald { --biz-chip-accent: #059669; }
+.pc-viewer-floating-biz-chip.theme-amber { --biz-chip-accent: #d97706; }
+
+.pc-viewer-floating-biz-chip:hover {
+  background: #f1f5f9;
+}
+
+.pc-viewer-floating-biz-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--biz-chip-accent);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pc-viewer-floating-biz-label {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-viewer-floating-biz-pop {
+  display: none;
+  position: relative;
+  width: min(390px, calc(100vw - 28px));
+}
+
+.pc-viewer-floating-biz-wrap.is-expanded .pc-viewer-floating-biz-pop {
+  display: block;
+}
+
+.pc-viewer-floating-biz-close {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.14);
+  z-index: 2;
+}
+
+/* 클라우드 보관함 행 우측 수신자 열람 확인 배지 */
+.pc-cloud-view-stat-slot {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.pc-cloud-view-stat-slot:empty {
+  display: none;
+}
+
+.pc-cloud-view-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: filter 0.14s ease, background 0.14s ease;
+}
+
+.pc-cloud-view-badge.is-viewed {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.pc-cloud-view-badge.is-viewed:hover {
+  background: #d1fae5;
+}
+
+.pc-cloud-view-badge.is-unread {
+  background: #f1f5f9;
+  color: #64748b;
+  border: 1px solid #e2e8f0;
+}
+
+.pc-cloud-view-badge.is-unread:hover {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.pc-cloud-view-badge.is-loading {
+  background: #f8fafc;
+  color: #94a3b8;
+  border: 1px solid #e2e8f0;
+  font-weight: 600;
 }

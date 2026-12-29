@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Penchat 내보내기 · 휘발성 링크 · 디지털 명함 프로토타입</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #f4f4f5;
+      --foreground: #18181b;
+      --card: #ffffff;
+      --border: #d4d4d8;
+      --primary: #18181b;
+      --primary-foreground: #ffffff;
+      --secondary: #e4e4e7;
+      --secondary-foreground: #27272a;
+      --muted-foreground: #71717a;
+    }
+    * { box-sizing: border-box; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+    button { cursor: pointer; user-select: none; }
+    .pc-sim-desk {
+      background: #e7e7e9;
+      color: #18181b;
+      position: relative;
+      overflow: hidden;
+      border-radius: 14px;
+      border: 1px solid #d4d4d8;
+      min-height: 600px;
+    }
+    .pc-island {
+      background: #ffffff;
+      border: 1px solid #d4d4d8;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.07);
+      border-radius: 11px;
+    }
+    .pc-soft-btn {
+      background: #e2e8f0;
+      border: 1px solid #94a3b8;
+      color: #0f172a;
+      transition: all 0.14s ease;
+    }
+    .pc-soft-btn:hover { background: #cbd5e1; }
+    .pc-ghost-btn {
+      background: #ffffff;
+      border: 1px solid #e4e4e7;
+      color: #27272a;
+      transition: all 0.14s ease;
+    }
+    .pc-ghost-btn:hover { background: #f4f4f5; border-color: #d4d4d8; }
+    .pc-pop-card {
+      background: #ffffff;
+      border: 1px solid #d4d4d8;
+      border-radius: 13px;
+      box-shadow: 0 16px 38px rgba(15, 23, 42, 0.14);
+    }
+    .pc-pop-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      color: #18181b;
+      transition: background 0.12s ease;
+      text-align: left;
+    }
+    .pc-pop-row:hover { background: #f4f4f5; }
+    .pc-mini-chip {
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: 1px solid #d4d4d8;
+      background: #f8fafc;
+      color: #52525b;
+      transition: all 0.12s ease;
+    }
+    .pc-mini-chip.active {
+      background: #e2e8f0;
+      border-color: #64748b;
+      color: #0f172a;
+      font-weight: 600;
+    }
+    .pc-paper {
+      background: #ffffff;
+      border: 1px solid #d4d4d8;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
+      border-radius: 8px;
+    }
+    .pc-mini-remote {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.09);
+    }
+  </style>
+</head>
+<body class="bg-[#f4f4f5] text-[#18181b] antialiased p-4 sm:p-6 m-0">
+  <div class="max-w-5xl mx-auto space-y-3">
+    <div class="bg-white border border-zinc-300 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="tabStudio" type="button" onclick="switchView('studio')"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 text-white transition">
+          1. 내 스튜디오 (우상단 · 점 세 개 메뉴)
+        </button>
+        <button id="tabViewer" type="button" onclick="switchView('viewer')"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-200 text-zinc-800 transition">
+          2. 고객 수신 화면 (휘발성 안내 + 디지털 명함)
+        </button>
+      </div>
+      <div class="flex items-center gap-2 text-xs">
+        <span class="text-zinc-500">요금제 상태 비교:</span>
+        <div class="inline-flex rounded-lg border border-zinc-300 p-0.5 bg-zinc-100">
+          <button id="btnTierFree" type="button" onclick="setTier('free')"
+            class="px-2.5 py-1 rounded-md text-xs font-semibold bg-zinc-900 text-white">
+            Free (무료)
+          </button>
+          <button id="btnTierPro" type="button" onclick="setTier('pro')"
+            class="px-2.5 py-1 rounded-md text-xs font-semibold text-zinc-500">
+            Pro (유료)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="viewStudio" class="pc-sim-desk p-3.5 flex flex-col justify-between">
+      <div class="flex items-start justify-between gap-2 relative z-20">
+        <div class="pc-island px-2 py-1.5 flex items-center gap-1.5">
+          <button type="button" onclick="showSimToast('좌상단 [☰]: 새 보드 · 클라우드 보관함 열기 · 배경/펜 설정')"
+            class="pc-ghost-btn w-8 h-8 rounded-lg flex items-center justify-center">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+          </button>
+          <div class="w-px h-4 bg-zinc-200"></div>
+          <button type="button" onclick="showSimToast('붙여넣기 · 파일 열기(PDF/이미지) · 빈 페이지 추가')"
+            class="pc-ghost-btn h-8 px-2.5 rounded-lg flex items-center gap-1.5 text-xs font-semibold">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>자료추가</span>
+          </button>
+        </div>
+
+        <div class="pc-island px-2 py-1.5 flex items-center gap-1.5 relative">
+          <span class="px-2 py-1 rounded-md bg-zinc-100 text-zinc-700 text-xs font-semibold">1 / 3</span>
+          <div id="idleWeapons" class="flex items-center gap-1.5">
+            <button type="button" onclick="toggleRecordingSim()"
+              class="pc-ghost-btn h-8 px-2.5 rounded-lg flex items-center gap-1.5 text-xs font-semibold">
+              <span class="w-2 h-2 rounded-full bg-red-600 inline-block"></span>
+              <span>녹화</span>
+            </button>
+            <button id="btnTopLive" type="button" onclick="startLiveSim()"
+              class="pc-soft-btn h-8 px-2.5 rounded-lg flex items-center gap-1.5 text-xs font-semibold">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></svg>
+              <span>화면공유</span>
+            </button>
+          </div>
+
+          <div id="activeRecPill" class="hidden items-center gap-1.5 bg-red-50 border border-red-200 px-2.5 py-1 rounded-lg">
+            <span class="w-2 h-2 rounded-full bg-red-600 animate-pulse"></span>
+            <span class="text-xs font-mono font-bold text-red-700">00:18</span>
+            <button type="button" onclick="stopRecordingAndCopySim()"
+              class="ml-1 px-2 py-0.5 rounded bg-red-600 text-white text-xs font-semibold">중단 · 링크복사</button>
+          </div>
+
+          <div id="activeLivePill" class="hidden items-center gap-1.5 bg-slate-100 border border-slate-300 px-2.5 py-1 rounded-lg">
+            <span class="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
+            <span id="lblLiveTimerStatus" class="text-xs font-semibold text-slate-800">LIVE · 09:58 남음</span>
+            <button type="button" onclick="showBanner('실시간 화면공유 링크가 재복사되었습니다', getLiveSubText())"
+              class="px-1.5 py-0.5 rounded bg-white border border-slate-300 text-xs font-medium text-slate-700">복사</button>
+            <button type="button" onclick="stopLiveSim()"
+              class="px-1.5 py-0.5 rounded bg-slate-800 text-white text-xs font-medium">종료</button>
+          </div>
+
+          <button id="btnMoreDots" type="button" onclick="toggleMorePopover()"
+            class="pc-soft-btn w-8 h-8 rounded-lg flex items-center justify-center ring-2 ring-slate-400/50">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/><circle cx="5" cy="12" r="1.3" fill="currentColor"/></svg>
+          </button>
+
+          <button type="button" onclick="showSimToast('브라우저 전체화면 토글')"
+            class="pc-ghost-btn w-8 h-8 rounded-lg flex items-center justify-center">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+          </button>
+
+          <div id="morePopover" class="pc-pop-card absolute right-0 top-12 w-72 p-2 z-30 space-y-1">
+            <div class="rounded-lg hover:bg-zinc-100 transition p-1">
+              <div class="flex items-center justify-between gap-1">
+                <button type="button" onclick="triggerStaticLinkCopy()" class="flex items-center gap-2.5 px-1.5 py-1 flex-1 text-left">
+                  <svg class="text-zinc-600 shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                  <span class="text-xs font-semibold text-zinc-900">필기 링크 복사</span>
+                </button>
+                <div id="expiryBadgeFree" class="px-2 py-0.5 rounded bg-zinc-100 border border-zinc-200 text-xs text-zinc-600 mr-1">3일 후 소멸</div>
+                <div id="expiryChipsPro" class="hidden items-center gap-0.5 mr-0.5">
+                  <button type="button" onclick="setProExpiry(1, event)" data-exp="1" class="pc-mini-chip text-xs">1일</button>
+                  <button type="button" onclick="setProExpiry(7, event)" data-exp="7" class="pc-mini-chip active text-xs">7일</button>
+                  <button type="button" onclick="setProExpiry(30, event)" data-exp="30" class="pc-mini-chip text-xs">30일</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="rounded-lg hover:bg-zinc-100 transition p-1 flex items-center justify-between gap-1">
+              <button type="button" onclick="triggerPdfDownload()" class="flex items-center gap-2.5 px-1.5 py-1 flex-1 text-left">
+                <svg class="text-zinc-600 shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9.5 15.5 12 18 14.5 15.5"/></svg>
+                <span class="text-xs font-semibold text-zinc-900">PDF 내보내기</span>
+              </button>
+              <div class="flex items-center gap-0.5 mr-0.5">
+                <button type="button" id="pdfScopeAll" onclick="setPdfScope('all', event)" class="pc-mini-chip active text-xs">전체 3p</button>
+                <button type="button" id="pdfScopeCur" onclick="setPdfScope('cur', event)" class="pc-mini-chip text-xs">현재</button>
+              </div>
+            </div>
+
+            <div class="h-px bg-zinc-200 my-1"></div>
+
+            <button type="button" onclick="toggleInlineCloudSave()" class="pc-pop-row">
+              <span class="flex items-center gap-2.5">
+                <svg class="text-zinc-600" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+                <span class="text-xs font-semibold">클라우드에 저장</span>
+              </span>
+              <span id="lblCloudCapTag" class="text-xs text-zinc-500">12 / 100 MB</span>
+            </button>
+
+            <div id="inlineCloudSaveBox" class="hidden px-2 py-1.5 bg-zinc-50 border border-zinc-200 rounded-lg space-y-1.5">
+              <div class="flex items-center gap-1.5">
+                <input id="inpCloudTitleSim" type="text" value="견적브리핑_1230" placeholder="보관함 제목"
+                  class="flex-1 min-w-0 px-2 py-1 text-xs bg-white border border-zinc-300 rounded-md text-zinc-900 focus:outline-none" />
+                <button type="button" onclick="confirmCloudSaveSim()"
+                  class="px-2.5 py-1 rounded-md pc-soft-btn text-xs font-semibold shrink-0">저장</button>
+              </div>
+            </div>
+
+            <button type="button" onclick="triggerLocalSaveSim()" class="pc-pop-row">
+              <span class="flex items-center gap-2.5">
+                <svg class="text-zinc-600" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span class="text-xs font-semibold">내 기기에 저장</span>
+              </span>
+              <span class="px-1.5 py-0.5 rounded bg-zinc-100 border border-zinc-200 text-xs text-zinc-600">음성 포함</span>
+            </button>
+
+            <div class="h-px bg-zinc-200 my-1"></div>
+
+            <button type="button" onclick="openCardModal()" class="pc-pop-row">
+              <span class="flex items-center gap-2.5">
+                <svg class="text-zinc-600" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8" cy="11" r="2.2"/><path d="M4.5 16.5c.7-1.5 2-2.2 3.5-2.2s2.8.7 3.5 2.2"/><line x1="14" y1="9.5" x2="19" y2="9.5"/><line x1="14" y1="13.5" x2="18" y2="13.5"/></svg>
+                <span class="text-xs font-semibold">내 명함 설정</span>
+              </span>
+              <span id="lblCardStatusPill" class="flex items-center gap-1 text-xs font-medium text-zinc-600">
+                <span id="dotCardStatus" class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                <span id="txtCardStatus">김민준 팀장</span>
+              </span>
+            </button>
+
+            <div id="quotaBox" class="mt-1.5 p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span id="lblPlanBadge" class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 text-xs font-bold">Free 플랜</span>
+                <button id="btnUpgradeLink" type="button" onclick="setTier('pro'); showSimToast('Pro 요금제 상태로 전환하여 미리봅니다!')"
+                  class="text-xs font-semibold text-slate-700 underline hover:text-slate-950">Pro 무제한 전환 ↗</button>
+              </div>
+              <div id="quotaLines" class="space-y-0.5 text-xs text-slate-600">
+                <div class="flex items-center justify-between">
+                  <span>실시간 화면공유</span>
+                  <span class="font-semibold text-slate-800">1회 10분 · 일 1회 (1/1)</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span>휘발성 공유 링크</span>
+                  <span class="font-semibold text-slate-800">3일 소멸 · 오늘 4/5건</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="my-4 mx-auto w-full max-w-lg pc-paper p-5 relative">
+        <div class="flex items-center justify-between border-b border-zinc-200 pb-2.5 mb-3">
+          <div>
+            <div class="text-xs text-zinc-400 font-medium">2026 맞춤 제안서 · Page 1 / 3</div>
+            <div class="text-sm font-bold text-zinc-800">보장 리모델링 및 월 납입액 비교표</div>
+          </div>
+          <span class="px-2 py-0.5 rounded bg-zinc-100 text-zinc-600 text-xs">문서 위 필기 중</span>
+        </div>
+        <div class="space-y-2.5 text-xs text-zinc-600 relative">
+          <div class="p-2.5 rounded bg-zinc-50 border border-zinc-200 flex justify-between">
+            <span>기존안 (만기 환급형 중복 특약)</span>
+            <span class="font-semibold text-zinc-700">월 248,000원</span>
+          </div>
+          <div class="p-2.5 rounded bg-red-50/50 border-2 border-red-500 flex justify-between relative">
+            <span class="font-semibold text-zinc-900">개선안 (핵심 진단비 유지 · 불필요 특약 정리)</span>
+            <span class="font-bold text-red-600">월 139,000원 (-44%)</span>
+          </div>
+          <svg class="w-full h-14 overflow-visible" viewBox="0 0 360 46">
+            <path d="M 18 14 Q 95 4, 185 16 T 330 12" fill="none" stroke="#dc2626" stroke-width="2.3" stroke-linecap="round"/>
+            <text x="20" y="36" fill="#dc2626" font-size="12" font-weight="700">↳ 핵심 보장은 그대로 두고 매달 10.9만 원 절감됩니다!</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="pc-mini-remote w-20 p-1.5 hidden md:flex flex-col gap-1.5 absolute right-4 bottom-5 z-10 text-xs">
+        <div class="flex justify-center gap-1 py-0.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+        </div>
+        <div class="grid grid-cols-2 gap-1">
+          <div class="py-1 rounded bg-white border border-slate-200 text-center text-slate-600">↖</div>
+          <div class="py-1 rounded bg-slate-200 border border-slate-400 text-center font-bold text-slate-900">✒</div>
+        </div>
+        <div class="py-0.5 rounded bg-white border border-slate-200 text-center text-slate-700 font-medium">100%</div>
+      </div>
+
+      <div id="instantBanner" class="hidden pc-island p-3 max-w-md mx-auto w-full relative z-20 border-slate-400">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="w-6 h-6 rounded-full bg-slate-800 text-white flex items-center justify-center shrink-0">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+            <div>
+              <div id="bannerTitle" class="text-xs font-bold text-zinc-900">공유 링크가 복사되었습니다</div>
+              <div id="bannerSub" class="text-xs text-zinc-500">penchat.net/?s=s9k2m4x8 · 3일 후 자동 소멸</div>
+            </div>
+          </div>
+          <button type="button" onclick="switchView('viewer')"
+            class="px-2.5 py-1 rounded-lg pc-soft-btn text-xs font-semibold shrink-0">고객 화면 보기 →</button>
+        </div>
+      </div>
+
+      <div id="cardModal" class="hidden absolute inset-0 bg-black/35 z-40 flex items-center justify-center p-3">
+        <div class="bg-white border border-zinc-300 rounded-2xl shadow-2xl w-full max-w-md p-4 space-y-3 text-zinc-900">
+          <div class="flex items-center justify-between border-b border-zinc-200 pb-2.5">
+            <div class="flex items-center gap-2">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8" cy="11" r="2.2"/><path d="M4.5 16.5c.7-1.5 2-2.2 3.5-2.2s2.8.7 3.5 2.2"/><line x1="14" y1="9.5" x2="19" y2="9.5"/><line x1="14" y1="13.5" x2="18" y2="13.5"/></svg>
+              <span class="text-sm font-bold">내 디지털 명함 설정</span>
+              <span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 text-xs font-semibold">Pro</span>
+            </div>
+            <button type="button" onclick="closeCardModal()" class="text-zinc-400 hover:text-zinc-800 p-1">✕</button>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-xs text-slate-500 mb-1.5">고객 링크 화면 노출 미리보기</div>
+            <div class="bg-white border border-zinc-200 rounded-xl p-3 flex items-center justify-between gap-2 shadow-sm">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div id="prevAvatar" class="w-9 h-9 rounded-full bg-slate-200 border border-slate-300 text-slate-800 font-bold text-xs flex items-center justify-center shrink-0">김</div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span id="prevName" class="text-xs font-bold text-zinc-900">김민준 팀장</span>
+                    <span id="prevOrg" class="text-xs text-zinc-500">· 펜챗 자산관리센터</span>
+                  </div>
+                  <div id="prevMsg" class="text-xs text-zinc-600 truncate">궁금하신 점은 언제든 편하게 연락 주세요.</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <span class="px-2 py-1 rounded-lg bg-slate-100 border border-slate-300 text-slate-800 text-xs font-semibold">전화</span>
+                <span id="prevCta" class="px-2 py-1 rounded-lg bg-slate-800 text-white text-xs font-semibold">카톡 상담</span>
+              </div>
+            </div>
+          </div>
+          <div class="space-y-2 text-xs">
+            <label class="flex items-center justify-between p-2 rounded-lg bg-zinc-50 border border-zinc-200">
+              <span class="font-semibold text-zinc-800">공유 링크에 내 명함 함께 띄우기</span>
+              <input id="chkCardEnable" type="checkbox" checked onchange="syncCardPreview()" class="accent-slate-800 w-4 h-4" />
+            </label>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-zinc-500 mb-1">이름 · 직함</label>
+                <input id="inpCardName" type="text" value="김민준 팀장" oninput="syncCardPreview()" class="w-full px-2.5 py-1.5 border border-zinc-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block text-zinc-500 mb-1">소속 · 회사/병원/학원명</label>
+                <input id="inpCardOrg" type="text" value="펜챗 자산관리센터" oninput="syncCardPreview()" class="w-full px-2.5 py-1.5 border border-zinc-300 rounded-lg" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-zinc-500 mb-1">한 줄 인사말</label>
+              <input id="inpCardMsg" type="text" value="궁금하신 점은 언제든 편하게 연락 주세요." oninput="syncCardPreview()" class="w-full px-2.5 py-1.5 border border-zinc-300 rounded-lg" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-zinc-500 mb-1">전화번호 (선택)</label>
+                <input id="inpCardTel" type="text" value="010-2345-6789" oninput="syncCardPreview()" class="w-full px-2.5 py-1.5 border border-zinc-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block text-zinc-500 mb-1">상담 버튼명 (카톡/예약 링크)</label>
+                <input id="inpCardCta" type="text" value="카톡 상담" oninput="syncCardPreview()" class="w-full px-2.5 py-1.5 border border-zinc-300 rounded-lg" />
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <button type="button" onclick="closeCardModal()" class="px-3 py-1.5 rounded-lg border border-zinc-300 text-xs font-semibold text-zinc-700">닫기</button>
+            <button type="button" onclick="saveCardAndPreviewViewer()" class="px-3.5 py-1.5 rounded-lg pc-soft-btn text-xs font-bold">저장 후 고객 화면에서 보기 →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="viewViewer" class="hidden pc-sim-desk p-4 flex flex-col justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="pc-island px-2.5 py-1.5 flex items-center gap-2 text-xs font-semibold">
+          <span class="text-zinc-400">‹</span>
+          <span>1 / 3</span>
+          <span class="text-zinc-400">›</span>
+        </div>
+        <div class="pc-island px-3 py-1.5 flex items-center gap-1.5 text-xs">
+          <svg class="text-slate-600" width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span class="text-zinc-600">프라이빗 브리핑 ·</span>
+          <span id="viewerExpiryText" class="font-bold text-zinc-900">3일 후 자동 소멸</span>
+        </div>
+      </div>
+
+      <div class="my-3 mx-auto w-full max-w-lg pc-paper p-5 space-y-3">
+        <div class="flex items-center justify-between border-b border-zinc-200 pb-2">
+          <div class="text-sm font-bold text-zinc-800">보장 리모델링 및 월 납입액 비교표</div>
+          <span class="px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200 text-xs font-semibold">필기 터치 시 해당 설명 재생</span>
+        </div>
+        <div class="p-2.5 rounded bg-zinc-50 border border-zinc-200 flex justify-between text-xs">
+          <span>기존안 (만기 환급형 중복 특약)</span>
+          <span class="font-semibold">월 248,000원</span>
+        </div>
+        <div class="p-2.5 rounded bg-red-50/60 border-2 border-red-500 flex justify-between text-xs">
+          <span class="font-semibold text-zinc-900">개선안 (핵심 진단비 유지 · 불필요 특약 정리)</span>
+          <span class="font-bold text-red-600">월 139,000원 (-44%)</span>
+        </div>
+        <div class="text-xs font-bold text-red-600 pt-1">↳ 핵심 보장은 그대로 두고 매달 10.9만 원 절감됩니다!</div>
+        <div class="mt-2 p-2.5 rounded-xl bg-zinc-100 border border-zinc-200 flex items-center gap-3">
+          <button type="button" onclick="showSimToast('원테이크 음성 + 필기 리플레이가 재생됩니다')"
+            class="w-7 h-7 rounded-full bg-zinc-900 text-white flex items-center justify-center text-xs">▶</button>
+          <div class="flex-1 h-1.5 bg-zinc-300 rounded-full overflow-hidden">
+            <div class="w-2/3 h-full bg-zinc-800 rounded-full"></div>
+          </div>
+          <span class="text-xs font-mono text-zinc-600">00:48 / 01:12</span>
+        </div>
+      </div>
+
+      <div id="viewerBusinessCard" class="mx-auto w-full max-w-lg bg-white border border-zinc-300 rounded-2xl p-3.5 shadow-md flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="vCardAvatar" class="w-10 h-10 rounded-full bg-slate-200 border border-slate-300 text-slate-900 font-bold text-sm flex items-center justify-center shrink-0">김</div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span id="vCardName" class="text-sm font-bold text-zinc-900">김민준 팀장</span>
+              <span id="vCardOrg" class="text-xs font-medium text-zinc-500">· 펜챗 자산관리센터</span>
+            </div>
+            <div id="vCardMsg" class="text-xs text-zinc-600 mt-0.5">궁금하신 점은 언제든 편하게 연락 주세요.</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="showSimToast('휴대폰 전화 앱(010-2345-6789)으로 즉시 연결됩니다')"
+            class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-900 text-xs font-semibold flex items-center gap-1.5">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.81.31 1.6.57 2.35a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.73-1.14a2 2 0 0 1 2.11-.45c.75.26 1.54.45 2.35.57A2 2 0 0 1 22 16.92z"/></svg>
+            <span>전화 걸기</span>
+          </button>
+          <button type="button" onclick="showSimToast('설정해 둔 카카오톡 오픈채팅 / 상담 예약 페이지로 즉시 이동합니다')"
+            class="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold flex items-center gap-1.5">
+            <span id="vCardCta">카톡 상담</span>
+            <span>→</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="simToast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 bg-zinc-900 text-white px-4 py-2 rounded-full text-xs font-medium shadow-lg z-50"></div>
+  </div>
+
+  <script>
+    let currentTier = 'free';
+    let proExpiryDays = 7;
+    let pdfScope = 'all';
+    let toastTimer = null;
+
+    function showSimToast(msg) {
+      const el = document.getElementById('simToast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function switchView(view) {
+      const isStudio = view === 'studio';
+      document.getElementById('viewStudio').classList.toggle('hidden', !isStudio);
+      document.getElementById('viewViewer').classList.toggle('hidden', isStudio);
+      document.getElementById('tabStudio').className = isStudio
+        ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 text-white transition'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-200 text-zinc-800 transition';
+      document.getElementById('tabViewer').className = !isStudio
+        ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 text-white transition'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-200 text-zinc-800 transition';
+      updateExpiryLabels();
+    }
+
+    function setTier(tier) {
+      currentTier = tier;
+      const isFree = tier === 'free';
+      document.getElementById('btnTierFree').className = isFree
+        ? 'px-2.5 py-1 rounded-md text-xs font-semibold bg-zinc-900 text-white'
+        : 'px-2.5 py-1 rounded-md text-xs font-semibold text-zinc-500';
+      document.getElementById('btnTierPro').className = !isFree
+        ? 'px-2.5 py-1 rounded-md text-xs font-semibold bg-zinc-900 text-white'
+        : 'px-2.5 py-1 rounded-md text-xs font-semibold text-zinc-500';
+
+      document.getElementById('expiryBadgeFree').classList.toggle('hidden', !isFree);
+      const proChips = document.getElementById('expiryChipsPro');
+      proChips.classList.toggle('hidden', isFree);
+      proChips.classList.toggle('flex', !isFree);
+
+      document.getElementById('lblCloudCapTag').textContent = isFree ? '12 / 100 MB' : '0.4 / 5 GB';
+      document.getElementById('lblPlanBadge').textContent = isFree ? 'Free 플랜' : 'Pro 플랜 이용 중';
+      document.getElementById('btnUpgradeLink').classList.toggle('hidden', !isFree);
+
+      const qLines = document.getElementById('quotaLines');
+      qLines.innerHTML = isFree ? `
+        <div class="flex items-center justify-between">
+          <span>실시간 화면공유</span>
+          <span class="font-semibold text-slate-800">1회 10분 · 일 1회 (1/1)</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span>휘발성 공유 링크</span>
+          <span class="font-semibold text-slate-800">3일 소멸 · 오늘 4/5건</span>
+        </div>
+      ` : `
+        <div class="flex items-center justify-between">
+          <span>실시간 화면공유</span>
+          <span class="font-semibold text-slate-800">시간 · 횟수 무제한</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span>휘발성 공유 링크</span>
+          <span class="font-semibold text-slate-800">무제한 · 소멸기한(1/7/30일) 선택</span>
+        </div>
+      `;
+      const liveLbl = document.getElementById('lblLiveTimerStatus');
+      if (liveLbl) liveLbl.textContent = isFree ? 'LIVE · 09:58 남음 (무료 10분)' : 'LIVE · 1명 시청 중';
+      updateExpiryLabels();
+    }
+
+    function getActiveExpiryDays() { return currentTier === 'free' ? 3 : proExpiryDays; }
+    function updateExpiryLabels() {
+      const days = getActiveExpiryDays();
+      document.getElementById('viewerExpiryText').textContent = days === 1 ? '24시간 후 자동 소멸' : `${days}일 후 자동 소멸`;
+    }
+    function setProExpiry(days, ev) {
+      if (ev) ev.stopPropagation();
+      proExpiryDays = days;
+      document.querySelectorAll('#expiryChipsPro [data-exp]').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.getAttribute('data-exp')) === days);
+      });
+      updateExpiryLabels();
+      showSimToast(`공유 링크 자동 소멸 기한이 [${days === 1 ? '24시간' : days + '일'}]로 설정되었습니다.`);
+    }
+    function setPdfScope(scope, ev) {
+      if (ev) ev.stopPropagation();
+      pdfScope = scope;
+      document.getElementById('pdfScopeAll').classList.toggle('active', scope === 'all');
+      document.getElementById('pdfScopeCur').classList.toggle('active', scope === 'cur');
+    }
+    function toggleMorePopover() { document.getElementById('morePopover').classList.toggle('hidden'); }
+    function showBanner(title, sub) {
+      document.getElementById('bannerTitle').textContent = title;
+      document.getElementById('bannerSub').textContent = sub;
+      document.getElementById('instantBanner').classList.remove('hidden');
+    }
+    function triggerStaticLinkCopy() {
+      document.getElementById('morePopover').classList.add('hidden');
+      const d = getActiveExpiryDays();
+      showBanner('필기 노트 링크가 즉시 복사되었습니다', `penchat.net/?s=s8m2k9p1 · 전체 3페이지 · ${d === 1 ? '24시간' : d + '일'} 후 자동 소멸`);
+    }
+    function triggerPdfDownload() {
+      document.getElementById('morePopover').classList.add('hidden');
+      showSimToast(`중간 팝업 없이 [${pdfScope === 'all' ? '전체 3페이지' : '현재 1페이지'}] PDF 파일 다운로드를 즉시 시작합니다!`);
+    }
+    function toggleInlineCloudSave() { document.getElementById('inlineCloudSaveBox').classList.toggle('hidden'); }
+    function confirmCloudSaveSim() {
+      const title = document.getElementById('inpCloudTitleSim').value.trim() || '설명 노트';
+      document.getElementById('inlineCloudSaveBox').classList.add('hidden');
+      document.getElementById('morePopover').classList.add('hidden');
+      showSimToast(`☁️ 클라우드 보관함에 [${title}] 원본(문서+필기+음성)이 저장되었습니다.`);
+    }
+    function triggerLocalSaveSim() {
+      document.getElementById('morePopover').classList.add('hidden');
+      showSimToast('💾 내 기기에 [견적브리핑_1230.penchat] (문서+필기+음성 원본) 파일이 저장되었습니다.');
+    }
+    function toggleRecordingSim() {
+      document.getElementById('morePopover').classList.add('hidden');
+      document.getElementById('idleWeapons').classList.add('hidden');
+      const pill = document.getElementById('activeRecPill');
+      pill.classList.remove('hidden'); pill.classList.add('flex');
+    }
+    function stopRecordingAndCopySim() {
+      const pill = document.getElementById('activeRecPill');
+      pill.classList.add('hidden'); pill.classList.remove('flex');
+      document.getElementById('idleWeapons').classList.remove('hidden');
+      const d = getActiveExpiryDays();
+      showBanner('녹화 완료 · 공유 링크가 자동 복사되었습니다', `penchat.net/?s=s4x9v2q7 · 3페이지 원테이크 (18초) · ${d}일 후 자동 소멸`);
+    }
+    function getLiveSubText() {
+      return currentTier === 'free'
+        ? 'penchat.net/?live=lv_9x2k · 무료 플랜 10분 세션 (일 1회)'
+        : 'penchat.net/?live=lv_9x2k · Pro 무제한 실시간 세션';
+    }
+    function startLiveSim() {
+      document.getElementById('morePopover').classList.add('hidden');
+      document.getElementById('idleWeapons').classList.add('hidden');
+      const pill = document.getElementById('activeLivePill');
+      pill.classList.remove('hidden'); pill.classList.add('flex');
+      document.getElementById('lblLiveTimerStatus').textContent = currentTier === 'free' ? 'LIVE · 09:58 남음 (무료 10분)' : 'LIVE · 1명 시청 중';
+      showBanner('실시간 화면공유 시작 · 링크가 자동 복사되었습니다', getLiveSubText());
+    }
+    function stopLiveSim() {
+      const pill = document.getElementById('activeLivePill');
+      pill.classList.add('hidden'); pill.classList.remove('flex');
+      document.getElementById('idleWeapons').classList.remove('hidden');
+      showSimToast('실시간 화면공유가 종료되었습니다.');
+    }
+    function openCardModal() {
+      document.getElementById('morePopover').classList.add('hidden');
+      document.getElementById('cardModal').classList.remove('hidden');
+    }
+    function closeCardModal() { document.getElementById('cardModal').classList.add('hidden'); }
+    function syncCardPreview() {
+      const enabled = document.getElementById('chkCardEnable').checked;
+      const name = document.getElementById('inpCardName').value.trim() || '이름 미입력';
+      const org = document.getElementById('inpCardOrg').value.trim();
+      const msg = document.getElementById('inpCardMsg').value.trim();
+      const cta = document.getElementById('inpCardCta').value.trim() || '상담 문의';
+      const initial = name.charAt(0) || 'P';
+      document.getElementById('prevAvatar').textContent = initial;
+      document.getElementById('prevName').textContent = name;
+      document.getElementById('prevOrg').textContent = org ? `· ${org}` : '';
+      document.getElementById('prevMsg').textContent = msg;
+      document.getElementById('prevCta').textContent = cta;
+      document.getElementById('vCardAvatar').textContent = initial;
+      document.getElementById('vCardName').textContent = name;
+      document.getElementById('vCardOrg').textContent = org ? `· ${org}` : '';
+      document.getElementById('vCardMsg').textContent = msg;
+      document.getElementById('vCardCta').textContent = cta;
+      document.getElementById('viewerBusinessCard').classList.toggle('hidden', !enabled);
+      document.getElementById('dotCardStatus').className = enabled ? 'w-1.5 h-1.5 rounded-full bg-emerald-600' : 'w-1.5 h-1.5 rounded-full bg-zinc-400';
+      document.getElementById('txtCardStatus').textContent = enabled ? name : '꺼짐';
+    }
+    function saveCardAndPreviewViewer() {
+      syncCardPreview();
+      closeCardModal();
+      switchView('viewer');
+      showSimToast('디지털 명함이 저장되어 고객 수신 화면에 반영되었습니다!');
+    }
+  </script>
+</body>
+</html>

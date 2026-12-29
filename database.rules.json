@@ -53,6 +53,26 @@
           ".validate": "newData.hasChildren(['slot', 'sessionId', 'joinedAt', 'lastSeenAt']) && newData.child('slot').isNumber() && newData.child('sessionId').isString() && newData.child('sessionId').val().length >= 6 && newData.child('sessionId').val().length <= 80 && newData.child('joinedAt').isNumber() && newData.child('lastSeenAt').isNumber() && newData.child('lastSeenAt').val() <= now + 120000"
         }
       }
+    },
+    "share_stats": {
+      "$shortId": {
+        ".read": "$shortId.matches(/^s[a-z0-9]{10,32}$/)",
+        "views": {
+          ".write": "newData.exists() && $shortId.matches(/^s[a-z0-9]{10,32}$/)",
+          ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))"
+        },
+        "plays": {
+          ".write": "newData.exists() && $shortId.matches(/^s[a-z0-9]{10,32}$/)",
+          ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))"
+        },
+        "lastViewedAt": {
+          ".write": "newData.exists() && $shortId.matches(/^s[a-z0-9]{10,32}$/)",
+          ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 120000 && (!data.exists() || newData.val() >= data.val())"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }
