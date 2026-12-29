@@ -16059,6 +16059,7 @@
     }
 
     openToolbarIconsModal() {
+      if (this._isPenchatMode) return;
       if (this._blockActionDuringAudioRecording()) return;
       const modal = document.getElementById('modalToolbarIcons');
       if (!modal) return;

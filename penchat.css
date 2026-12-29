@@ -42,9 +42,11 @@ body.pc-studio-floating.pc-thumbs-open {
   --pc-top-total: 0px;
 }
 
-/* 1. Graphly 수학/데스크톱 전용 크롬 및 모달 내 수학 잔재 UI 비노출 */
+/* 1. Graphly 수학/데스크톱 전용 크롬 및 모달 내 수학 잔재 UI 비노출
+   - style.css의 #railDrawer .settings-clean-btn(1,1,0) 등 display:!important 규칙을 확실히 이기도록 상위 ID 스코프 병기 */
 #welcomeSplash,
 #modalFirstWidePrompt,
+#modalToolbarIcons,
 #railDock,
 #rightActionToolbar,
 #lessonPlaylistNavBar,
@@ -60,22 +62,23 @@ body.pc-studio-floating.pc-thumbs-open {
 .problem-card-header,
 .problem-card-resize-handle,
 #panelStyle .style-panel-tabs,
-#btnStyleTabGraph,
-#styleTabContentGraph,
+#sidebarRail #railDrawer #btnStyleTabGraph,
+#sidebarRail #railDrawer #styleTabContentGraph,
 #panelSettings .settings-panel-tabs,
-#settingsTabContentPc,
-#rowHideUiKeepGroup,
+#sidebarRail #railDrawer #settingsTabContentPc,
+#sidebarRail #railDrawer #rowHideUiKeepGroup,
 body:not(.pc-studio-floating) #panelSettings .setting-inline-dock-row,
-#lblSettingMagneticSnap,
+#sidebarRail #railDrawer #lblSettingMagneticSnap,
 #panelSettings .setting-axis-vis-row,
 #panelSettings label:has(#chkGuides),
 #panelSettings label:has(#chkGridNumbers),
 #panelSettings label:has(#chkAsymptotes),
+#sidebarRail #railDrawer #btnOpenToolbarIconsModal,
 #btnOpenToolbarIconsModal,
-#lblExportLayerGraph,
-#lblCloudShareOptGraph,
-#btnExportOpenMp4Converter,
-#btnOpenIntroFromGuide,
+#modalShare #lblExportLayerGraph,
+#cloudShareOptionPopover #lblCloudShareOptGraph,
+#modalShare .slim-c4-export-card #btnExportOpenMp4Converter,
+#modalGuideNotice #btnOpenIntroFromGuide,
 #shortcutCategoryTabs [data-scat="graph"],
 #shortcutCategoryTabs [data-scat="pc"] {
   display: none !important;
@@ -94,7 +97,8 @@ body.pc-studio-floating #penchatPanClutchDock {
   grid-template-columns: 1fr !important;
 }
 
-#modalShare .c4-layer-4col {
+#modalShare .c4-layer-4col,
+#cloudShareOptionPopover .cloud-share-pop-chips {
   grid-template-columns: repeat(3, 1fr) !important;
 }
 

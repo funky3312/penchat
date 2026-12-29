@@ -65,6 +65,16 @@
       this._lastPenchatBoardShareMeta = null;
       this._penchatShareStatsCache = new Map();
 
+      // 구형 Graphly 좌·우측 툴바 아이콘 숨김 설정(graphly_hidden_toolbar_tools_v1) 간섭 차단
+      this.userHiddenToolbarTools = [];
+      if (typeof document !== 'undefined' && document.documentElement) {
+        document.documentElement.removeAttribute('data-hidden-tools');
+        document.documentElement.classList.remove('help-icon-hidden');
+      }
+      if (typeof this.closeToolbarIconsModal === 'function') {
+        this.closeToolbarIconsModal();
+      }
+
       this._injectPenchatDOM();
       this._enhancePenchatMiniRemoteAndInkBar();
       this._injectPenchatViewerTapToHearDOM();
