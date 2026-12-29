@@ -6190,7 +6190,7 @@
       const filterSig = this._getExportFilterSignatureKey(effFilter);
       const base = (typeof this.getPublicShareBaseUrl === 'function')
         ? this.getPublicShareBaseUrl()
-        : 'https://funky3312.github.io/penchat/';
+        : 'https://penchat.net/';
 
       let cacheTarget = (this.myLibraryCache || []).find(x => x && x.id === item.id) || item;
 

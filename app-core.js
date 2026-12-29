@@ -8952,16 +8952,19 @@ class GraphApp {
   }
 
   // 🔗 [공개 공유·QR·뷰어 전용 베이스 URL 정화 헬퍼]
-  // - PC 데스크톱 루프백(localhost / 127.0.0.1 / [::1] / 0.0.0.0) 및 file:// 환경에서는 항상 'https://graphly.net/' 반환
+  // - PC 데스크톱 루프백(localhost / 127.0.0.1 / [::1] / 0.0.0.0), file://, 구 GitHub Pages 도메인에서는 항상 정식 'https://penchat.net/' 반환
   // - 격리 스튜디오(/pro, /pro/) 및 '/index.html' 접미사는 '/'로 정화 (테스트 서버 '/stage/' 경로는 그대로 보존)
   getPublicShareBaseUrl() {
-    const FALLBACK = 'https://funky3312.github.io/penchat/';
+    const FALLBACK = 'https://penchat.net/';
     try {
       if (typeof window === 'undefined' || !window.location) return FALLBACK;
       const proto = String(window.location.protocol || '');
       if (!/^https?:$/i.test(proto)) return FALLBACK;
       const host = String(window.location.hostname || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
       if (!host || host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' || host === '::1') {
+        return FALLBACK;
+      }
+      if (host === 'penchat.net' || host === 'www.penchat.net' || host === 'funky3312.github.io') {
         return FALLBACK;
       }
       let path = String(window.location.pathname || '/');
@@ -8981,15 +8984,16 @@ class GraphApp {
     const trimmed = rawUrl.trim();
     if (!trimmed) return '';
     try {
-      const u = new URL(trimmed, 'https://funky3312.github.io/penchat/');
+      const u = new URL(trimmed, 'https://penchat.net/');
       if (!/^https?:$/i.test(u.protocol)) {
         const hashIdx = trimmed.indexOf('#');
-        return hashIdx >= 0 ? `https://funky3312.github.io/penchat/${trimmed.slice(hashIdx)}` : 'https://funky3312.github.io/penchat/';
+        return hashIdx >= 0 ? `https://penchat.net/${trimmed.slice(hashIdx)}` : 'https://penchat.net/';
       }
       const host = String(u.hostname || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
       const isLoopback = (!host || host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' || host === '::1');
-      const origin = isLoopback ? 'https://funky3312.github.io' : u.origin;
-      let path = isLoopback ? '/penchat/' : String(u.pathname || '/');
+      const isCanonicalPenchat = (isLoopback || host === 'penchat.net' || host === 'www.penchat.net' || host === 'funky3312.github.io');
+      const origin = isCanonicalPenchat ? 'https://penchat.net' : u.origin;
+      let path = isCanonicalPenchat ? '/' : String(u.pathname || '/');
       path = path.replace(/\/index\.html$/i, '/');
       path = path.replace(/\/pro(?:\/)?$/i, '/');
       if (!path.startsWith('/')) path = '/' + path;
@@ -9010,7 +9014,9 @@ class GraphApp {
       return `${origin}${path}${keptSearch}${u.hash || ''}`;
     } catch (_) {
       return trimmed
-        .replace(/^https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::\d+)?(?:\/[^?#\s]*)?/i, 'https://funky3312.github.io/penchat/')
+        .replace(/^https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::\d+)?(?:\/[^?#\s]*)?/i, 'https://penchat.net/')
+        .replace(/^https?:\/\/(?:www\.)?penchat\.net(?:\/index\.html)?\/?/i, 'https://penchat.net/')
+        .replace(/^https?:\/\/funky3312\.github\.io\/penchat(?:\/index\.html)?\/?/i, 'https://penchat.net/')
         .replace(/(\/pro\/?)(?=(?:\?(?:s|cloud|share|student)=|\?[^#\s]*#(?:cloud|share|student)=|#(?:cloud|share|student)=))/gi, '/');
     }
   }

@@ -408,12 +408,16 @@
     }
 
     getLiveBroadcastShareBaseUrl() {
+      const FALLBACK = 'https://penchat.net/';
       try {
         if (typeof window !== 'undefined' && window.location) {
           const proto = String(window.location.protocol || '');
           const host = String(window.location.hostname || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
           const isLoopback = (!host || host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' || host === '::1');
           if (/^https?:$/i.test(proto) && !isLoopback) {
+            if (host === 'penchat.net' || host === 'www.penchat.net' || host === 'funky3312.github.io') {
+              return FALLBACK;
+            }
             let path = String(window.location.pathname || '/');
             path = path.replace(/\/index\.html$/i, '/');
             if (!path.startsWith('/')) path = '/' + path;
@@ -423,7 +427,7 @@
           }
         }
       } catch (_) { }
-      return 'https://funky3312.github.io/penchat/';
+      return FALLBACK;
     }
 
     buildPublicLiveBoardShareUrl(roomId) {

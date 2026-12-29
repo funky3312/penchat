@@ -4414,7 +4414,7 @@
             ? ((typeof this.normalizePublicShareUrl === 'function')
               ? this.normalizePublicShareUrl(window.location.href)
               : window.location.href)
-            : 'https://funky3312.github.io/penchat/';
+            : 'https://penchat.net/';
           const curUrl = this._getSmartViewerShareableUrl(this._viewerPkg) || fallbackHref;
           const inApp = (typeof this._detectInAppBrowserInfo === 'function')
             ? this._detectInAppBrowserInfo()
