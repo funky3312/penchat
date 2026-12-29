@@ -15,6 +15,7 @@
   const _origSyncAudioRecUI = GraphApp.prototype.syncAudioRecordUI;
   const _origRefreshLivePillDOM = GraphApp.prototype._refreshLiveStatusPillDOM;
   const _origEnterAudioFromViewer = GraphApp.prototype.enterAudioLectureFromViewer;
+  const _origRender = GraphApp.prototype.render;
 
   const _desc = Object.getOwnPropertyDescriptors(class PenchatStudioMixin {
 
@@ -23,6 +24,9 @@
       this._penchatInitialized = true;
       this._isPenchatMode = true;
       this._isPenchatSwipeMode = false;
+      this._isPenchatClutchHeld = false;
+      this._penchatClutchPointerIds = new Set();
+      this._penchatLastFitDirty = false;
       this._penchatManualThumbPref = null;
       this._oneTakeSession = null;
       this._penchatPreIssuedShortId = '';
@@ -58,6 +62,49 @@
         this.syncPenchatEmptyGuideUI();
         this._relayoutCanvasForPenchatChrome();
       });
+    }
+
+    render() {
+      const res = _origRender.apply(this, arguments);
+      if (this._isPenchatMode) {
+        this.syncPenchatClutchViewportUI();
+      }
+      return res;
+    }
+
+    syncPenchatClutchViewportUI() {
+      const isOffCenter = (
+        Math.abs((this.zoomLevel || 1) - 1) > 0.025 ||
+        Math.abs((this.boardZoom || 1) - 1) > 0.025 ||
+        Math.abs(this.panX || 0) > 12 ||
+        Math.abs(this.panY || 0) > 12 ||
+        Math.abs(this.boardPanX || 0) > 12 ||
+        Math.abs(this.boardPanY || 0) > 12
+      );
+      if (Boolean(this._penchatLastFitDirty) !== isOffCenter) {
+        this._penchatLastFitDirty = isOffCenter;
+        const fitBtn = document.getElementById('btnPenchatResetFit');
+        if (fitBtn) fitBtn.classList.toggle('is-visible', isOffCenter);
+      }
+    }
+
+    resetPenchatViewportFit() {
+      this.panX = 0;
+      this.panY = 0;
+      this.boardPanX = 0;
+      this.boardPanY = 0;
+      this.boardZoom = 1.0;
+      this.boardZoomOffsetX = 0;
+      this.boardZoomOffsetY = 0;
+      if (typeof this.setZoomLevel === 'function') {
+        this.setZoomLevel(1.0);
+      } else {
+        this.zoomLevel = 1.0;
+        this.targetZoom = 1.0;
+      }
+      this._inkBakeDirty = true;
+      this.render();
+      this.syncPenchatClutchViewportUI();
     }
 
     _relayoutCanvasForPenchatChrome() {
@@ -1345,6 +1392,24 @@
             </button>
           </div>
         </div>
+
+        <!-- 좌하단/우하단 엄지 클러치 도크 (누르는 동안만 이동 · 떼면 0.00초 즉시 필기) -->
+        <div id="penchatPanClutchDock">
+          <button type="button" class="pc-clutch-main-btn" id="btnPenchatPanClutch" title="누르고 있는 동안 화면 이동 · 떼면 즉시 필기 (키보드 Space / 마우스 우클릭 드래그)">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/>
+              <path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/>
+              <path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/>
+              <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>
+            </svg>
+            <span class="pc-clutch-lbl">이동</span>
+          </button>
+          <div class="pc-clutch-sub-col">
+            <span class="pc-clutch-live-hint">🤚 화면 이동 중 · 떼면 필기</span>
+            <button type="button" class="pc-clutch-fit-btn" id="btnPenchatResetFit" title="100% 정중앙 화면 맞춤">100% 맞춤</button>
+            <button type="button" class="pc-clutch-side-btn" id="btnPenchatClutchSwapSide" title="클러치 버튼 좌/우 위치 전환 (왼손/오른손)">⇄ 위치</button>
+          </div>
+        </div>
       `;
 
       while (wrap.firstElementChild) {
@@ -1626,9 +1691,116 @@
         requestAnimationFrame(() => this._relayoutCanvasForPenchatChrome());
       };
 
+      // 🤚 엄지 클러치 (Hold-to-Pan Virtual Spacebar) 바인딩
+      this._bindPenchatThumbClutch();
+
       window.addEventListener('resize', () => {
         if (this._pcResizeTimer) clearTimeout(this._pcResizeTimer);
         this._pcResizeTimer = setTimeout(() => this._relayoutCanvasForPenchatChrome(), 90);
+      });
+    }
+
+    _bindPenchatThumbClutch() {
+      const dock = document.getElementById('penchatPanClutchDock');
+      const btnClutch = document.getElementById('btnPenchatPanClutch');
+      const btnSwap = document.getElementById('btnPenchatClutchSwapSide');
+      const btnFit = document.getElementById('btnPenchatResetFit');
+      if (!dock || !btnClutch) return;
+
+      if (!this._penchatClutchPointerIds) {
+        this._penchatClutchPointerIds = new Set();
+      }
+
+      try {
+        const savedSide = window.localStorage && window.localStorage.getItem('penchat_clutch_side_v1');
+        if (savedSide === 'right') dock.classList.add('is-right');
+      } catch (_) { }
+
+      if (btnSwap) {
+        btnSwap.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const nextRight = !dock.classList.contains('is-right');
+          dock.classList.toggle('is-right', nextRight);
+          try {
+            if (window.localStorage) {
+              window.localStorage.setItem('penchat_clutch_side_v1', nextRight ? 'right' : 'left');
+            }
+          } catch (_) { }
+        };
+      }
+
+      if (btnFit) {
+        btnFit.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.resetPenchatViewportFit();
+        };
+      }
+
+      const engageClutch = (e) => {
+        if (e.cancelable !== false) e.preventDefault();
+        e.stopPropagation();
+        this._closeAllPenchatPopovers();
+        if (e.pointerId !== undefined) {
+          this._penchatClutchPointerIds.add(e.pointerId);
+          if (typeof btnClutch.setPointerCapture === 'function') {
+            try { btnClutch.setPointerCapture(e.pointerId); } catch (_) { }
+          }
+        }
+        if (!this._isPenchatClutchHeld) {
+          this._isPenchatClutchHeld = true;
+          this.isSpacePressed = true;
+          dock.classList.add('is-held');
+          document.body.classList.add('pc-clutch-pan-ready');
+          if (navigator.vibrate) {
+            try { navigator.vibrate(6); } catch (_) { }
+          }
+        }
+      };
+
+      const releaseClutchPointer = (e) => {
+        if (e && e.pointerId !== undefined) {
+          this._penchatClutchPointerIds.delete(e.pointerId);
+          if (typeof btnClutch.releasePointerCapture === 'function') {
+            try { btnClutch.releasePointerCapture(e.pointerId); } catch (_) { }
+          }
+        }
+        if (this._penchatClutchPointerIds.size === 0 && this._isPenchatClutchHeld) {
+          this._isPenchatClutchHeld = false;
+          this.isSpacePressed = false;
+          dock.classList.remove('is-held');
+          document.body.classList.remove('pc-clutch-pan-ready');
+          if (!this.isPanning && !this.isBoardPanning) {
+            document.body.classList.remove('space-pan-dragging');
+            if (typeof this.updateInkCursor === 'function') this.updateInkCursor();
+          }
+        }
+      };
+
+      const forceReleaseAllClutch = () => {
+        if (!this._isPenchatClutchHeld && (!this._penchatClutchPointerIds || this._penchatClutchPointerIds.size === 0)) {
+          return;
+        }
+        this._penchatClutchPointerIds.clear();
+        this._isPenchatClutchHeld = false;
+        this.isSpacePressed = false;
+        dock.classList.remove('is-held');
+        document.body.classList.remove('pc-clutch-pan-ready');
+        if (!this.isPanning && !this.isBoardPanning) {
+          document.body.classList.remove('space-pan-dragging');
+          if (typeof this.updateInkCursor === 'function') this.updateInkCursor();
+        }
+      };
+
+      btnClutch.addEventListener('pointerdown', engageClutch, { passive: false });
+      btnClutch.addEventListener('pointerup', releaseClutchPointer);
+      btnClutch.addEventListener('pointercancel', releaseClutchPointer);
+      btnClutch.addEventListener('lostpointercapture', releaseClutchPointer);
+      btnClutch.addEventListener('contextmenu', (e) => e.preventDefault());
+      window.addEventListener('blur', forceReleaseAllClutch);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) forceReleaseAllClutch();
       });
     }
 
@@ -1643,7 +1815,7 @@
         this._closeAllPenchatPopovers();
 
         const guide = document.getElementById('penchatEmptyGuide');
-        if (guide && !guide.classList.contains('is-hidden') && !this._isPenchatSwipeMode) {
+        if (guide && !guide.classList.contains('is-hidden') && !this._isPenchatSwipeMode && !this._isPenchatClutchHeld && !this.isSpacePressed) {
           guide.classList.add('is-hidden');
         }
 
@@ -1652,23 +1824,11 @@
         }
 
         const isDefaultZoom = (Math.abs((this.zoomLevel || 1) - 1) < 0.05) && (Math.abs((this.boardZoom || 1) - 1) < 0.05);
-        const canSingleFingerSwipe = isDefaultZoom && (
-          this._isPenchatSwipeMode ||
-          (e.pointerType === 'touch' && Boolean(this._hasDetectedStylusPen))
-        );
-
-        if (canSingleFingerSwipe && activeTouchPts.size <= 1) {
+        // 페이지 좌우 스와이프는 상단 [👆 스와이프] 도구가 명시적으로 선택된 경우에만 발동 (클러치 이동·2손가락 패닝과 충돌 0%)
+        if (this._isPenchatSwipeMode && !this._isPenchatClutchHeld && !this.isSpacePressed && isDefaultZoom && activeTouchPts.size <= 1) {
           swipeStart = { x: e.clientX, y: e.clientY, t: performance.now(), mode: '1f' };
-        } else if (activeTouchPts.size === 2 && isDefaultZoom) {
-          const pts = Array.from(activeTouchPts.values());
-          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-          swipeStart = {
-            x: (pts[0].x + pts[1].x) / 2,
-            y: (pts[0].y + pts[1].y) / 2,
-            initDist: dist,
-            t: performance.now(),
-            mode: '2f'
-          };
+        } else {
+          swipeStart = null;
         }
       }, { capture: true });
 

@@ -1443,6 +1443,9 @@
 
     _shouldIgnoreCanvasTouchPointer(e) {
       if (!e || this.isPdfModalOpen || this.isStudentAudioVideoOnlyMode) return true;
+      if (this._penchatClutchPointerIds && e.pointerId !== undefined && this._penchatClutchPointerIds.has(e.pointerId)) {
+        return true;
+      }
       if (e.type === 'pointerdown' && e._touchIgnoreChecked !== undefined) {
         return e._touchIgnoreChecked;
       }
@@ -1468,19 +1471,27 @@
       );
       const palmRejectionActive = this.isStylusPalmRejectionActive();
       // 🛡️ [아이패드/스타일러스 태블릿 표준 고정]:
-      // 판서 모드(칠판) 및 필기/정밀도구 활성 시 한 손가락/손날(touch 1점)은 100% 무시하고,
-      // 오직 두 손가락(touch 2점)으로만 화면 이동·확대/축소가 작동합니다!
-      const shouldBlockSingleTouch = Boolean(
-        palmRejectionActive && (
-          this.isGraphCovered ||
-          (this.isInkMode && this.activeInkTool !== 'select') ||
-          this.isDropLineMode ||
-          this.isTextToolMode ||
-          this.isGraphSnapMode ||
-          this.isPdfToGraphCropMode ||
-          isWithinSingleTouchPenGuard
+      // 평소 필기 중에는 한 손가락/손날(touch 1점)을 100% 무시해 순정 필기감을 완벽 보존하고,
+      // 오직 엄지 클러치([🤚] Hold-to-Pan)를 누르고 있는 동안에만 1손가락 패닝을 해방(넓은 손날 >=40px 및 펜 드래그 중 제외)!
+      const shouldBlockSingleTouch = this._isPenchatClutchHeld
+        ? Boolean(
+          this._hasDetectedStylusPen && (
+            isPenDrawingNow ||
+            ((this.isPanning || this.isBoardPanning) && this._activeDrawingPointerType === 'pen') ||
+            ((e.width || 0) >= 40 || (e.height || 0) >= 40)
+          )
         )
-      );
+        : Boolean(
+          palmRejectionActive && (
+            this.isGraphCovered ||
+            (this.isInkMode && this.activeInkTool !== 'select') ||
+            this.isDropLineMode ||
+            this.isTextToolMode ||
+            this.isGraphSnapMode ||
+            this.isPdfToGraphCropMode ||
+            isWithinSingleTouchPenGuard
+          )
+        );
 
       if (e.type === 'pointerdown') {
         if (isWithinPenGuard) {

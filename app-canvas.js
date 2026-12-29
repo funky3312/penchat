@@ -1655,6 +1655,7 @@
         return false;
       }
       if (e.button === 2) {
+        if (this._isPenchatMode) return false;
         return Boolean(
           (this.isInkMode && this.activeInkTool !== 'select') ||
           this.isDropLineMode ||
@@ -1682,7 +1683,16 @@
         this.isSpacePressed &&
         (!e || e.pointerType === 'pen' || e.pointerType === 'touch' || (e.touches && e.touches.length > 0) || e.button === 0)
       );
-      const isForceSpaceOrWheelPan = Boolean(canSpacePanWithPointer || (e && e.button === 1));
+      const isPenchatMouseRightPan = Boolean(
+        this._isPenchatMode &&
+        e &&
+        e.pointerType !== 'pen' &&
+        e.pointerType !== 'touch' &&
+        !(e.touches && e.touches.length > 0) &&
+        !(typeof this.isStylusEraserEvent === 'function' && this.isStylusEraserEvent(e)) &&
+        e.button === 2
+      );
+      const isForceSpaceOrWheelPan = Boolean(canSpacePanWithPointer || (e && e.button === 1) || isPenchatMouseRightPan);
       const isMouseNonPrimary = Boolean(
         e &&
         e.pointerType !== 'pen' &&
@@ -6177,6 +6187,9 @@
     if (window.PointerEvent) {
       window.addEventListener('pointerdown', (e) => {
         if (this.isPdfModalOpen) return;
+        if (this._penchatClutchPointerIds && e.pointerId !== undefined && this._penchatClutchPointerIds.has(e.pointerId)) {
+          return;
+        }
         // 🌟 캔버스에 손날(touch)이든 펜(pen)이든 닿는 즉시 e.preventDefault()를 실행해 Safari 기본 제스처 개입을 차단!
         if (e.target === this.canvas && e.cancelable !== false) {
           e.preventDefault();
@@ -6265,9 +6278,16 @@
           e.target.closest('#problemCardWidget, #graphCardWidget, .extra-problem-card-widget, .extra-graph-card-widget, #workspaceStickerOverlay, .workspace-sticker-item')
         );
         const isBlockedMouseDown = isBlockedMouseCanvasButton(e);
+        const isPenchatRightMouseDown = Boolean(
+          this._isPenchatMode &&
+          !isEffectivePenDown &&
+          e.pointerType !== 'touch' &&
+          !(typeof this.isStylusEraserEvent === 'function' && this.isStylusEraserEvent(e)) &&
+          e.button === 2
+        );
         const canSpaceOrWheelCapturePan = Boolean(
           !isBlockedMouseDown &&
-          (e.button === 1 || (this.isSpacePressed && (isEffectivePenDown || e.button === 0)))
+          (e.button === 1 || isPenchatRightMouseDown || (this.isSpacePressed && (isEffectivePenDown || e.button === 0)))
         );
         if (canSpaceOrWheelCapturePan && !isModal && (e.target === this.canvas || isOnCardOrStickerSurface)) {
           if (e.pointerId !== undefined) this._uiPointerIds.delete(e.pointerId);
@@ -6374,9 +6394,12 @@
           this.isPointerDownOnCanvas = true;
           this._pointerDownStart = { time: nowT, x: e.clientX, y: e.clientY };
           this._activePenHadContactSignal = false;
-          if (!this.isStylusPalmRejectionActive()) {
+          if (!this.isStylusPalmRejectionActive() || this._isPenchatClutchHeld) {
             this._activeDrawingPointerId = e.pointerId;
             this._activeDrawingPointerType = 'touch';
+            if (this._isPenchatClutchHeld || this.isSpacePressed) {
+              this._activePanPointerId = e.pointerId;
+            }
           }
           handleDown(e);
           return;
@@ -6421,6 +6444,9 @@
 
       window.addEventListener('pointermove', (e) => {
         if (this.isPdfModalOpen) return;
+        if (this._penchatClutchPointerIds && e.pointerId !== undefined && this._penchatClutchPointerIds.has(e.pointerId)) {
+          return;
+        }
         if (e.target === this.canvas && e.cancelable !== false) {
           e.preventDefault();
         }
@@ -6638,6 +6664,9 @@
             return;
           }
         }
+        if ((this.isPanning || this.isBoardPanning) && this._activeDrawingPointerId !== null && this._activeDrawingPointerId !== undefined && e.pointerId !== undefined && e.pointerId !== this._activeDrawingPointerId) {
+          return;
+        }
         if ((this.isPanning || this.isBoardPanning) && e.pointerType === 'touch' && this._activePanPointerId !== null && this._activePanPointerId !== undefined && e.pointerId !== this._activePanPointerId) {
           return;
         }
@@ -6650,6 +6679,9 @@
       }, { capture: true, passive: false });
 
       const finishPointer = (e) => {
+        if (this._penchatClutchPointerIds && e.pointerId !== undefined && this._penchatClutchPointerIds.has(e.pointerId)) {
+          return;
+        }
         const wasUiPointer = Boolean(this._uiPointerIds && e.pointerId !== undefined && this._uiPointerIds.has(e.pointerId));
         if (this._uiPointerIds && e.pointerId !== undefined) {
           this._uiPointerIds.delete(e.pointerId);
@@ -6725,6 +6757,9 @@
           if (e.pointerId !== undefined && e.pointerId !== this._activeDrawingPointerId) {
             return;
           }
+        }
+        if ((this.isPanning || this.isBoardPanning) && this._activeDrawingPointerId !== null && this._activeDrawingPointerId !== undefined && e.pointerId !== undefined && e.pointerId !== this._activeDrawingPointerId) {
+          return;
         }
         if ((this.isPanning || this.isBoardPanning) && e.pointerType === 'touch' && this._activePanPointerId !== null && this._activePanPointerId !== undefined && e.pointerId !== this._activePanPointerId) {
           return;
