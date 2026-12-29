@@ -1682,7 +1682,10 @@
       // 프로그램 및 녹화 데이터 보호를 위해 1회 연속 제한 시간(전 등급 60분) 도달 시 안전하게 자동 마감
       if (totalElapsed >= maxDurationMs && !this._isAutoStoppingByLimit) {
         this._isAutoStoppingByLimit = true;
-        this.stopAudioRecording({ silentToast: true }).then(() => {
+        const stopPromise = (this._isPenchatMode && typeof this.stopPenchatRecordingAndCopyLink === 'function')
+          ? this.stopPenchatRecordingAndCopyLink()
+          : this.stopAudioRecording({ silentToast: true });
+        Promise.resolve(stopPromise).then(() => {
           this._isAutoStoppingByLimit = false;
           this.showToast(`⏹ ${maxMinutes}분 녹화가 안전하게 자동 완료되었습니다.`);
         }).catch(() => {
