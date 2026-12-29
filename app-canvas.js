@@ -8305,9 +8305,25 @@
       // 🌟 [대표님 긴급 해결: 화면 깜빡임 100% 원천 박멸 (Zero-Flicker Architecture)] 🌟
       // PDF 통모드(페이지 모드)일 때는 종이 바깥 영역을 책상 베젤 색상으로 구분하여 PDF 용지 경계를 선명하게 표시!
       const isPdfPageDesk = Boolean(this.isGraphCovered && this.pdfPageBoardData && !this._isRenderingGraphSnapshot);
+      const isPenchatEmptyStudioDesk = Boolean(
+        !isExport &&
+        this._isPenchatMode &&
+        this.isGraphCovered &&
+        !this.pdfPageBoardData &&
+        !this._isRenderingGraphSnapshot &&
+        !this._isAudioReplayActive &&
+        !this._isStudentLiveViewerActive &&
+        this.currentThemeKey === 'white_paper' &&
+        typeof document !== 'undefined' &&
+        (() => {
+          const gEl = document.getElementById('penchatEmptyGuide');
+          return Boolean(gEl && !gEl.classList.contains('is-hidden'));
+        })()
+      );
+      const lightDeskColor = this._isPenchatMode ? '#f2f2f3' : '#e2e8f0';
       const bg = isPdfPageDesk
-        ? ((curTheme.isLight || this.isMonochromeMode) ? '#e2e8f0' : '#0b0f19')
-        : (this.isMonochromeMode ? '#ffffff' : curTheme.bg);
+        ? ((curTheme.isLight || this.isMonochromeMode) ? lightDeskColor : '#0b0f19')
+        : (isPenchatEmptyStudioDesk ? '#f2f2f3' : (this.isMonochromeMode ? '#ffffff' : curTheme.bg));
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, width, height);
     }

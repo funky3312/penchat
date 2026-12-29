@@ -769,7 +769,7 @@
       this._closeAllPenchatPopovers();
       try {
         if (!navigator.clipboard || typeof navigator.clipboard.read !== 'function') {
-          this.showToast('⚠️ 이 브라우저에서는 [Ctrl+V] 또는 길게 눌러 붙여넣기를 이용해 주세요.', { important: true });
+          this.showToast('이 브라우저에서는 [Ctrl+V] 또는 길게 눌러 붙여넣기를 이용해 주세요.', { important: true });
           return;
         }
         const items = await navigator.clipboard.read();
@@ -791,17 +791,17 @@
           this.refreshPenchatThumbnails();
           this.syncPenchatEmptyGuideUI();
         } else {
-          this.showToast('⚠️ 클립보드에 복사된 이미지가 없습니다. 스크린샷을 먼저 복사해 주세요.', { important: true });
+          this.showToast('클립보드에 복사된 이미지가 없습니다. 스크린샷을 먼저 복사해 주세요.', { important: true });
         }
       } catch (_) {
-        this.showToast('⚠️ 클립보드 읽기 권한을 허용하거나 [Ctrl+V]로 붙여넣어 주세요.', { important: true });
+        this.showToast('클립보드 읽기 권한을 허용하거나 [Ctrl+V]로 붙여넣어 주세요.', { important: true });
       }
     }
 
     async captureScreenToBoard() {
       this._closeAllPenchatPopovers();
       if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
-        this.showToast('⚠️ 모바일·태블릿에서는 스크린샷 촬영 후 [붙여넣기] 또는 [사진첩]을 이용해 주세요.', { important: true });
+        this.showToast('모바일·태블릿에서는 스크린샷 촬영 후 [붙여넣기] 또는 [이미지 선택]을 이용해 주세요.', { important: true });
         return;
       }
       try {
@@ -1008,7 +1008,7 @@
       this.showPenchatInstantLinkBanner({
         mode: 'uploading',
         url: shareUrl,
-        title: copied ? '⏳ 링크 복사 완료! 녹화 데이터를 마무리 중입니다...' : '⏳ 녹화 데이터를 업로드하고 있습니다...',
+        title: copied ? '링크 복사 완료 · 녹화 데이터를 마무리 중입니다...' : '녹화 데이터를 업로드하고 있습니다...',
         subMeta: `${shareUrl.replace(/^https?:\/\//i, '')} · 잠시만 기다려 주세요`
       });
 
@@ -1139,7 +1139,7 @@
         this.showPenchatInstantLinkBanner({
           mode: 'recorded',
           url: finalUrl,
-          title: '✓ 녹화 완료! 공유 링크가 자동 복사되었습니다',
+          title: '녹화 완료 · 공유 링크가 자동 복사되었습니다',
           subMeta: `${finalUrl.replace(/^https?:\/\//i, '')} · ${slidesRef.length}페이지 원테이크 (${durSec}초)`
         });
       } else {
@@ -1246,7 +1246,7 @@
       this.showPenchatInstantLinkBanner({
         mode: 'uploading',
         url: shareUrl,
-        title: copied ? '⏳ 링크 복사 완료! 필기 노트를 업로드 중입니다...' : '⏳ 필기 노트를 업로드 중입니다...',
+        title: copied ? '링크 복사 완료 · 필기 노트를 업로드 중입니다...' : '필기 노트를 업로드 중입니다...',
         subMeta: shareUrl.replace(/^https?:\/\//i, '')
       });
 
@@ -1265,7 +1265,7 @@
         this.showPenchatInstantLinkBanner({
           mode: 'static',
           url: finalUrl,
-          title: '✓ 필기 노트 공유 링크가 복사되었습니다!',
+          title: '필기 노트 공유 링크가 복사되었습니다',
           subMeta: `${finalUrl.replace(/^https?:\/\//i, '')} · 전체 ${cnt}페이지 고화질 벡터 노트`
         });
       } else {
@@ -1284,7 +1284,7 @@
       if (typeof this._copyTextToClipboardReliable === 'function') {
         await this._copyTextToClipboardReliable(url).catch(() => false);
       }
-      this.showToast('✅ 공유 링크가 복사되었습니다! 카톡이나 문자에 붙여넣으세요.', { important: true });
+      this.showToast('공유 링크가 복사되었습니다. 메신저나 문서에 붙여넣으세요.', { important: true });
     }
 
     // =========================================================================
@@ -1357,7 +1357,11 @@
         this.isAudioRecording ||
         this.isLiveBroadcasting
       );
+      const wasHidden = guide.classList.contains('is-hidden');
       guide.classList.toggle('is-hidden', hasContent);
+      if (wasHidden !== hasContent && typeof this.render === 'function') {
+        this.render();
+      }
     }
 
     refreshPenchatThumbnails() {
@@ -1420,17 +1424,33 @@
         }
       });
 
-      const addCamBtn = document.createElement('button');
-      addCamBtn.type = 'button';
-      addCamBtn.className = 'pc-thumb-add-btn';
-      addCamBtn.textContent = '📷 촬영+';
-      addCamBtn.onclick = () => this.triggerPenchatCameraCapture();
-      bar.appendChild(addCamBtn);
+      const isDesktopFine = Boolean(
+        typeof window !== 'undefined' &&
+        window.matchMedia &&
+        window.matchMedia('(hover: hover) and (pointer: fine)').matches &&
+        navigator.mediaDevices &&
+        typeof navigator.mediaDevices.getDisplayMedia === 'function'
+      );
+
+      const addQuickBtn = document.createElement('button');
+      addQuickBtn.type = 'button';
+      addQuickBtn.className = 'pc-thumb-add-btn';
+      if (isDesktopFine) {
+        addQuickBtn.innerHTML = '<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/></svg><span>캡처</span>';
+        addQuickBtn.title = '다른 창 · 화면 캡처 추가';
+        addQuickBtn.onclick = () => this.captureScreenToBoard();
+      } else {
+        addQuickBtn.innerHTML = '<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>촬영</span>';
+        addQuickBtn.title = '카메라로 촬영하여 새 페이지 추가';
+        addQuickBtn.onclick = () => this.triggerPenchatCameraCapture();
+      }
+      bar.appendChild(addQuickBtn);
 
       const addBlankBtn = document.createElement('button');
       addBlankBtn.type = 'button';
       addBlankBtn.className = 'pc-thumb-add-btn';
-      addBlankBtn.textContent = '+ 백지';
+      addBlankBtn.innerHTML = '<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>추가</span>';
+      addBlankBtn.title = '빈 필기 페이지 추가';
       addBlankBtn.onclick = () => {
         this._closeAllPenchatPopovers();
         if (typeof this.appendBlankCanvasToPlaylist === 'function') {
@@ -1461,7 +1481,7 @@
         const dx = (W - dw) / 2;
         const dy = (H - dh) / 2;
         paperRect = { x: dx, y: dy, w: dw, h: dh };
-        ctx.fillStyle = '#eef2f6';
+        ctx.fillStyle = '#f2f2f3';
         ctx.fillRect(0, 0, W, H);
         ctx.drawImage(srcEl, dx, dy, dw, dh);
       };
@@ -1491,11 +1511,11 @@
           const dw = 100 * scale;
           const dh = 100 * asp * scale;
           paperRect = { x: (W - dw) / 2, y: (H - dh) / 2, w: dw, h: dh };
-          ctx.fillStyle = '#eef2f6';
+          ctx.fillStyle = '#f2f2f3';
           ctx.fillRect(0, 0, W, H);
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(paperRect.x, paperRect.y, paperRect.w, paperRect.h);
-          ctx.fillStyle = '#cbd5e1';
+          ctx.fillStyle = '#d4d4d8';
           ctx.fillRect(paperRect.x + 4, paperRect.y + 5, Math.max(6, paperRect.w - 10), 2.5);
           ctx.fillRect(paperRect.x + 4, paperRect.y + 10, Math.max(6, paperRect.w - 8), 2);
           ctx.fillRect(paperRect.x + 4, paperRect.y + 15, Math.max(6, paperRect.w - 13), 2);
@@ -1569,8 +1589,8 @@
       if (mode !== 'uploading' && url) {
         const btnShare = document.createElement('button');
         btnShare.type = 'button';
-        btnShare.className = 'pc-ilb-btn is-kakao';
-        btnShare.textContent = '📤 카톡 · 공유시트 열기';
+        btnShare.className = 'pc-ilb-btn is-primary-light';
+        btnShare.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg><span>공유 · 전송하기</span>';
         btnShare.onclick = () => this.triggerPenchatNativeShare(url);
         actBox.appendChild(btnShare);
 
@@ -1578,7 +1598,7 @@
           const btnReplay = document.createElement('button');
           btnReplay.type = 'button';
           btnReplay.className = 'pc-ilb-btn';
-          btnReplay.textContent = '▶ 연속 녹화 재생해보기';
+          btnReplay.innerHTML = '<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg><span>연속 녹화 재생해보기</span>';
           btnReplay.onclick = () => {
             this.hidePenchatInstantLinkBanner();
             if (this.isLessonPlaylistActive && this.lessonPlaylistIndex !== 0) {
@@ -1592,12 +1612,12 @@
         const btnRecopy = document.createElement('button');
         btnRecopy.type = 'button';
         btnRecopy.className = 'pc-ilb-btn';
-        btnRecopy.textContent = '🔗 재복사';
+        btnRecopy.innerHTML = '<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>재복사</span>';
         btnRecopy.onclick = async () => {
           if (typeof this._copyTextToClipboardReliable === 'function') {
             await this._copyTextToClipboardReliable(url).catch(() => false);
           }
-          this.showToast('✅ 링크가 다시 복사되었습니다!', { important: true });
+          this.showToast('링크가 다시 복사되었습니다.', { important: true });
         };
         actBox.appendChild(btnRecopy);
       }
@@ -1625,18 +1645,25 @@
           <!-- [1단] 상단 메인 액션바 (가로 모드에서는 중앙에 필기바가 합류하여 단 1줄로 통합!) -->
           <div class="pc-action-bar">
             <div class="pc-top-left">
-              <button type="button" class="pc-icon-btn" id="btnPcMenu" title="메뉴 · 보관함 · 명함 설정">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="15" y2="17"/></svg>
+              <button type="button" class="pc-icon-btn" id="btnPcMenu" title="메뉴 · 보관함 · 환경 설정">
+                <svg width="17.5" height="17.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
               </button>
 
-              <button type="button" class="pc-quick-import-btn" id="btnPcCamera" title="카메라로 찍어 즉시 페이지 추가">
-                <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                <span class="pc-import-lbl">촬영</span>
-              </button>
+              <div class="pc-v-sep"></div>
 
-              <button type="button" class="pc-quick-import-btn" id="btnPcAddMedia" title="사진첩 · 붙여넣기 · 화면캡처 · PDF · 백지 추가">
-                <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <button type="button" class="pc-quick-import-btn" id="btnPcAddMedia" title="클립보드 붙여넣기 · PDF · 이미지 · 화면캡처 · 빈 페이지 추가">
+                <svg width="14.5" height="14.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 <span class="pc-import-lbl">자료추가</span>
+              </button>
+
+              <button type="button" class="pc-quick-import-btn pc-desktop-cap-only" id="btnPcScreenCapTop" title="열려 있는 다른 프로그램 · 브라우저 탭 즉시 캡처">
+                <svg width="14.5" height="14.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/></svg>
+                <span class="pc-import-lbl">화면 캡처</span>
+              </button>
+
+              <button type="button" class="pc-quick-import-btn pc-touch-cam-only" id="btnPcCamera" title="카메라로 찍어 즉시 페이지 추가">
+                <svg width="14.5" height="14.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                <span class="pc-import-lbl">촬영</span>
               </button>
             </div>
 
@@ -1645,18 +1672,18 @@
 
             <div class="pc-top-right" id="pcTopRightGroup">
               <div class="pc-weapons-idle">
-                <button type="button" class="pc-weapon-btn pc-weapon-rec" id="btnPcStartRec" title="원테이크 연속 녹화 시작 (중단 누르면 즉시 링크 복사!)">
+                <button type="button" class="pc-weapon-btn pc-weapon-rec" id="btnPcStartRec" title="원테이크 연속 녹화 시작 (중단 누르면 즉시 링크 복사)">
                   <span class="pc-rec-dot"></span>
                   <span>녹화<span class="pc-weapon-sub">전송</span></span>
                 </button>
 
                 <button type="button" class="pc-weapon-btn pc-weapon-live" id="btnPcStartLive" title="누르는 즉시 실시간 화면공유 시작 & 링크 자동 복사">
-                  <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></svg>
                   <span>실시간<span class="pc-weapon-sub"> 공유</span></span>
                 </button>
 
-                <button type="button" class="pc-icon-btn" id="btnPcMoreShare" title="필기 노트만 링크 복사 · PNG 저장 · QR">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/><circle cx="5" cy="12" r="1.5" fill="currentColor"/></svg>
+                <button type="button" class="pc-icon-btn" id="btnPcMoreShare" title="필기 링크 복사 · PNG 저장 · QR · PDF">
+                  <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/><circle cx="5" cy="12" r="1.2" fill="currentColor"/></svg>
                 </button>
               </div>
 
@@ -1678,14 +1705,17 @@
                 <span class="pc-live-dot"></span>
                 <span class="pc-live-status" id="lblPcLiveStatus">LIVE · 대기중</span>
                 <button type="button" class="pc-live-copy-btn" id="btnPcLiveCopy">
-                  <svg width="11.5" height="11.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                  <svg width="11.5" height="11.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                   <span>복사</span>
                 </button>
-                <button type="button" class="pc-live-stop-btn" id="btnPcLiveStop">✕ 종료</button>
+                <button type="button" class="pc-live-stop-btn" id="btnPcLiveStop">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  <span>종료</span>
+                </button>
               </div>
 
               <button type="button" class="pc-icon-btn" id="btnPcFullscreen" title="전체화면 전환 (브라우저 탭 · 주소창 숨기기)">
-                <svg id="icoPcFullscreen" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.05" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+                <svg id="icoPcFullscreen" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
               </button>
             </div>
           </div>
@@ -1693,55 +1723,55 @@
           <!-- [2단] 세로 모드 전용 고정 필기바 -->
           <div class="pc-ink-bar" id="pcInkBarRow2">
             <div class="pc-ink-scroll" id="pcInkScrollWrap">
-              <button type="button" class="pc-tool-btn active" data-pc-tool="pen" title="펜 (재탭 시 굵기·점선)">
-                <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+              <button type="button" class="pc-tool-btn active" data-pc-tool="pen" title="펜 (재클릭 시 굵기 · 점선)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/></svg>
                 <span class="pc-pen-color-dot" id="pcPenColorBadge" style="background:${PENCHAT_DEFAULT_COLOR};"></span>
               </button>
 
               <button type="button" class="pc-tool-btn" data-pc-tool="highlighter" title="형광펜">
-                <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11-6 6v3h3l6-6"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
               </button>
 
-              <button type="button" class="pc-tool-btn" data-pc-tool="shapes" title="도형 (직선 · 박스 · 원 · 삼각형 · 호)">
-                <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="11" height="10" rx="1.8"/><circle cx="16.5" cy="16.5" r="4.5"/></svg>
+              <button type="button" class="pc-tool-btn" data-pc-tool="shapes" title="도형 (사각형 · 원 · 직선 · 삼각형 · 호)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
               </button>
 
               <button type="button" class="pc-tool-btn is-laser" data-pc-tool="laser" title="레이저 포인터">
-                <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.5" fill="currentColor"/><circle cx="12" cy="12" r="7.5" stroke-dasharray="2.5 2.5"/><line x1="12" y1="1.5" x2="12" y2="4.5"/><line x1="12" y1="19.5" x2="12" y2="22.5"/><line x1="1.5" y1="12" x2="4.5" y2="12"/><line x1="19.5" y1="12" x2="22.5" y2="12"/></svg>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3"/><path d="M12 18v3"/><path d="M3 12h3"/><path d="M18 12h3"/></svg>
               </button>
 
               <button type="button" class="pc-tool-btn" data-pc-tool="eraser" title="획 지우개">
-                <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21Z"/><path d="m8.5 8.5 7 7"/><path d="M13 21h8"/></svg>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L13.8 2.4c.8-.8 2-.8 2.8 0L21 6.8c.8.8.8 2 0 2.8L11 19.6"/></svg>
               </button>
 
               <button type="button" class="pc-tool-btn pc-tablet-only" data-pc-tool="lasso" title="올가미 선택 이동">
-                <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M7 22a5 5 0 0 1-2-4"/><path d="M3.3 14A6.8 6.8 0 0 1 2 10c0-4.4 4.5-8 10-8s10 3.6 10 8c0 4.1-3.8 7.5-8.8 7.9"/><path d="M14 21a2 2 0 0 1-4 0c0-1.7 2-3 2-5"/></svg>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 22a5 5 0 0 1-2-4"/><path d="M7 16.93c.96.43 1.96.74 2.99.91"/><path d="M3.34 14A6.8 6.8 0 0 1 2 10c0-4.42 4.48-8 10-8s10 3.58 10 8a7.19 7.19 0 0 1-.33 2"/><path d="M5 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>
               </button>
 
               <div class="pc-v-sep"></div>
 
               <button type="button" class="pc-color-dot active" data-pc-color="#dc2626" style="background:#dc2626;" title="빨강"></button>
               <button type="button" class="pc-color-dot" data-pc-color="#2563eb" style="background:#2563eb;" title="파랑"></button>
-              <button type="button" class="pc-color-dot" data-pc-color="#1e293b" style="background:#1e293b;" title="검정"></button>
+              <button type="button" class="pc-color-dot" data-pc-color="#1e293b" style="background:#18181b;" title="검정"></button>
               <button type="button" class="pc-color-dot pc-tablet-only" data-pc-color="#16a34a" style="background:#16a34a;" title="초록"></button>
               <button type="button" class="pc-color-dot pc-tablet-only" data-pc-color="#7c3aed" style="background:#7c3aed;" title="보라"></button>
 
               <div class="pc-v-sep"></div>
 
               <button type="button" class="pc-tool-btn" id="btnPcUndo" title="실행 취소">
-                <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+                <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
               </button>
               <button type="button" class="pc-tool-btn pc-tablet-only" id="btnPcRedo" title="다시 실행">
-                <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+                <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"/></svg>
               </button>
               <button type="button" class="pc-tool-btn pc-tablet-only" id="btnPcClearInk" title="현재 페이지 필기 비우기">
-                <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
               </button>
             </div>
 
             <button type="button" class="pc-thumb-toggle-btn" id="btnPcThumbToggle" title="상단 페이지 썸네일 펼치기/접기">
               <span id="lblPcPageCounter">1 / 1</span>
-              <svg width="10.5" height="10.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+              <svg width="10.5" height="10.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
             </button>
           </div>
 
@@ -1749,74 +1779,77 @@
           <div class="pc-thumb-bar" id="penchatThumbBar"></div>
         </div>
 
-        <!-- 좌상단 [☰ 메뉴] 팝오버 -->
+        <!-- 좌상단 [☰ 메뉴] 팝오버 (100% Pure 1.75px Geometric Vector Icons) -->
         <div class="pc-popover" id="pcMainMenuPopover">
           <div class="pc-pop-title">워크스페이스 & 설정</div>
           <button type="button" class="pc-pop-item" id="btnPcMenuNewBoard">
-            <span>✨</span>
+            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg></span>
             <span>새 보드 시작<span class="pc-pop-sub">전체 슬라이드를 비우고 새로 시작</span></span>
           </button>
           <button type="button" class="pc-pop-item" id="btnPcMenuCloudVault">
-            <span>☁️</span>
-            <span>클라우드 보관함<span class="pc-pop-sub">저장된 상담 양식·노트 불러오기 & 저장</span></span>
+            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></span>
+            <span>클라우드 보관함<span class="pc-pop-sub">저장된 문서 양식·노트 불러오기 & 저장</span></span>
           </button>
+          <div class="pc-pop-sep"></div>
           <button type="button" class="pc-pop-item" id="btnPcMenuBoardStyle">
-            <span>🎨</span>
+            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
             <span>배경 · 펜 세부 스타일<span class="pc-pop-sub">노트 속지(무지·모눈·도트) 및 필기 보정</span></span>
           </button>
           <button type="button" class="pc-pop-item" id="btnPcMenuSettings">
-            <span>🪪</span>
+            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span>
             <span>환경 설정 · 계정 · 홍보배너<span class="pc-pop-sub">로그인 및 수신자 뷰어 하단 명함 설정</span></span>
           </button>
+          <div class="pc-pop-sep"></div>
           <button type="button" class="pc-pop-item" id="btnPcMenuClearPage">
-            <span>🗑️</span>
+            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>
             <span>현재 페이지 필기만 비우기<span class="pc-pop-sub">사진·문서는 유지하고 필기만 삭제</span></span>
           </button>
         </div>
 
-        <!-- 좌상단 [+ 자료추가] 팝오버 -->
-        <div class="pc-popover" id="pcAddMediaPopover" style="left: 50px;">
+        <!-- 좌상단 [+ 자료추가] 팝오버 (100% Pure 1.75px Geometric Vector Icons) -->
+        <div class="pc-popover" id="pcAddMediaPopover" style="left: 52px;">
           <div class="pc-pop-title">새 페이지로 즉시 추가</div>
-          <button type="button" class="pc-pop-item" id="btnPcPopCamera">
-            <span>📷</span>
-            <span>카메라 바로 촬영<span class="pc-pop-sub">서류 · 현장 · 차트 찍어서 바로 필기</span></span>
-          </button>
-          <button type="button" class="pc-pop-item" id="btnPcPopPhoto">
-            <span>🖼️</span>
-            <span>사진 · 스크린샷첩 선택<span class="pc-pop-sub">여러 장 선택 시 상단 썸네일에 자동 배치</span></span>
-          </button>
           <button type="button" class="pc-pop-item" id="btnPcPopPaste">
-            <span>📋</span>
+            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span>
             <span>클립보드 이미지 붙여넣기<span class="pc-pop-sub">복사한 캡처 화면 1초 삽입 (Ctrl+V)</span></span>
           </button>
-          <button type="button" class="pc-pop-item pc-tablet-only" id="btnPcPopScreenCap">
-            <span>🖥️</span>
-            <span>다른 창 · 화면 캡처<span class="pc-pop-sub">열려 있는 다른 프로그램·탭 스냅샷</span></span>
-          </button>
           <button type="button" class="pc-pop-item" id="btnPcPopPdf">
-            <span>📄</span>
-            <span>PDF 문서 불러오기<span class="pc-pop-sub">전체 페이지를 상단 썸네일로 즉시 전개</span></span>
+            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
+            <span>PDF 문서 불러오기<span class="pc-pop-sub">견적서·보고서·계약서 전체 페이지 전개</span></span>
           </button>
+          <button type="button" class="pc-pop-item" id="btnPcPopPhoto">
+            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></span>
+            <span>이미지 · 스크린샷 선택<span class="pc-pop-sub">PNG, JPG, WebP 여러 장 자동 배치</span></span>
+          </button>
+          <button type="button" class="pc-pop-item pc-desktop-cap-only" id="btnPcPopScreenCap">
+            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></span>
+            <span>다른 창 · 화면 캡처<span class="pc-pop-sub">열려 있는 브라우저 탭 · 프로그램 창</span></span>
+          </button>
+          <button type="button" class="pc-pop-item pc-touch-cam-only" id="btnPcPopCamera">
+            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>
+            <span>카메라 바로 촬영<span class="pc-pop-sub">서류 · 현장 · 자료 찍어서 바로 필기</span></span>
+          </button>
+          <div class="pc-pop-sep"></div>
           <button type="button" class="pc-pop-item" id="btnPcPopBlank">
-            <span>📝</span>
+            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg></span>
             <span>빈 필기 페이지 추가<span class="pc-pop-sub">보충 설명용 깨끗한 새 슬라이드 추가</span></span>
           </button>
         </div>
 
-        <!-- 우상단 [⋯ 보조 공유] 팝오버 -->
+        <!-- 우상단 [⋯ 보조 공유] 팝오버 (100% Pure 1.75px Geometric Vector Icons) -->
         <div class="pc-popover align-right" id="pcMoreSharePopover">
           <div class="pc-pop-title">녹화 없이 정적 공유 · 저장</div>
           <button type="button" class="pc-pop-item" id="btnPcMoreStaticLink">
-            <span>🔗</span>
-            <span>필기 노트만 링크 복사<span class="pc-pop-sub">음성 없이 전체 페이지 고화질 필기 링크</span></span>
+            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
+            <span>필기 링크 복사<span class="pc-pop-sub">음성 없이 전체 페이지 고화질 필기 링크</span></span>
           </button>
           <button type="button" class="pc-pop-item" id="btnPcMoreSavePng">
-            <span>🖼️</span>
+            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
             <span>현재 화면 이미지 저장 (PNG)<span class="pc-pop-sub">고화질 이미지 파일로 기기에 저장</span></span>
           </button>
           <button type="button" class="pc-pop-item" id="btnPcMoreExportModal">
-            <span>📱</span>
-            <span>QR코드 · PDF 내보내기<span class="pc-pop-sub">대면 스캔용 QR 및 다중 페이지 PDF 추출</span></span>
+            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg></span>
+            <span>QR · PDF 내보내기<span class="pc-pop-sub">대면 스캔용 QR 및 다중 페이지 PDF 추출</span></span>
           </button>
         </div>
 
@@ -1829,13 +1862,13 @@
           <button type="button" class="pc-pill-chip" id="btnPcToggleDashed">점선</button>
         </div>
 
-        <!-- 도형 세부 팝오버 -->
+        <!-- 도형 세부 팝오버 (100% Pure Geometric SVG Vectors) -->
         <div class="pc-sub-pill-pop" id="pcShapePopover">
-          <button type="button" class="pc-pill-chip" data-pc-shape="rect">▢ 사각형</button>
-          <button type="button" class="pc-pill-chip" data-pc-shape="circle">◯ 원</button>
-          <button type="button" class="pc-pill-chip" data-pc-shape="line">╱ 직선</button>
-          <button type="button" class="pc-pill-chip" data-pc-shape="triangle">△ 삼각형</button>
-          <button type="button" class="pc-pill-chip" data-pc-shape="arc">⌒ 호</button>
+          <button type="button" class="pc-pill-chip" data-pc-shape="rect"><svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="2"/></svg><span>사각형</span></button>
+          <button type="button" class="pc-pill-chip" data-pc-shape="circle"><svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/></svg><span>원</span></button>
+          <button type="button" class="pc-pill-chip" data-pc-shape="line"><svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="19" x2="19" y2="5"/></svg><span>직선</span></button>
+          <button type="button" class="pc-pill-chip" data-pc-shape="triangle"><svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 4 21 19 3 19"/></svg><span>삼각형</span></button>
+          <button type="button" class="pc-pill-chip" data-pc-shape="arc"><svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17a9 9 0 0 1 16 0"/></svg><span>호</span></button>
         </div>
 
         <!-- 초단축 링크 복사 완료 배너 -->
@@ -1843,67 +1876,92 @@
           <div class="pc-ilb-top">
             <div style="display:flex;align-items:center;gap:9px;min-width:0;">
               <span class="pc-ilb-check">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
               </span>
               <div style="min-width:0;">
-                <div class="pc-ilb-title" id="lblPcIlbTitle">공유 링크가 자동 복사되었습니다!</div>
+                <div class="pc-ilb-title" id="lblPcIlbTitle">공유 링크가 자동 복사되었습니다</div>
                 <div class="pc-ilb-sub" id="lblPcIlbSub">penchat.net</div>
               </div>
             </div>
-            <button type="button" class="pc-ilb-close" id="btnPcIlbClose">✕</button>
+            <button type="button" class="pc-ilb-close" id="btnPcIlbClose" aria-label="닫기">
+              <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
           </div>
           <div class="pc-ilb-actions" id="pcIlbActions"></div>
         </div>
 
-        <!-- 빈 화면 1초 시작 카드 -->
+        <!-- 빈 화면 스튜디오 시작 카드 (Stitch Achromatic Desktop Studio Design) -->
         <div id="penchatEmptyGuide">
-          <div class="pc-empty-title">사진 찍고 · 필기하고 · 녹화중단 = 즉시 링크복사!</div>
-          <div class="pc-empty-sub">자료를 올리거나 빈 화면에 바로 그리며 녹화전송·실시간 공유를 시작하세요</div>
+          <div class="pc-empty-head">
+            <div>
+              <div class="pc-empty-title">자료 불러오기</div>
+              <div class="pc-empty-sub">문서나 화면을 불러오거나 빈 화면에 바로 필기하고 녹화하세요.</div>
+            </div>
+            <span class="pc-empty-domain-tag">penchat.net</span>
+          </div>
           <div class="pc-empty-grid">
-            <button type="button" class="pc-empty-tile is-primary" id="btnEmptyCamera">
-              <span class="pc-empty-ico">📷</span>
-              <span>
-                <span class="pc-empty-name">바로 촬영</span>
-                <span class="pc-empty-desc">서류·차트·현장 즉시 촬영</span>
-              </span>
-            </button>
-            <button type="button" class="pc-empty-tile" id="btnEmptyPhoto">
-              <span class="pc-empty-ico">🖼️</span>
-              <span>
-                <span class="pc-empty-name">사진 · 스샷첩</span>
-                <span class="pc-empty-desc">여러 장 한 번에 불러오기</span>
-              </span>
-            </button>
             <button type="button" class="pc-empty-tile" id="btnEmptyPaste">
-              <span class="pc-empty-ico">📋</span>
+              <span class="pc-empty-ico">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              </span>
               <span>
-                <span class="pc-empty-name">붙여넣기</span>
-                <span class="pc-empty-desc">복사한 캡처 1초 삽입</span>
+                <span class="pc-empty-name">클립보드 붙여넣기</span>
+                <span class="pc-empty-desc">Ctrl+V · 캡처 즉시 삽입</span>
               </span>
             </button>
             <button type="button" class="pc-empty-tile" id="btnEmptyPdf">
-              <span class="pc-empty-ico">📄</span>
+              <span class="pc-empty-ico">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              </span>
               <span>
-                <span class="pc-empty-name">PDF 문서</span>
-                <span class="pc-empty-desc">견적서·보고서·계약서 열기</span>
+                <span class="pc-empty-name">PDF 문서 열기</span>
+                <span class="pc-empty-desc">견적서 · 보고서 · 계약서</span>
+              </span>
+            </button>
+            <button type="button" class="pc-empty-tile" id="btnEmptyPhoto">
+              <span class="pc-empty-ico">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              </span>
+              <span>
+                <span class="pc-empty-name">이미지 · 스크린샷</span>
+                <span class="pc-empty-desc">PNG, JPG, WebP 선택</span>
+              </span>
+            </button>
+            <button type="button" class="pc-empty-tile pc-desktop-cap-only" id="btnEmptyScreenCap">
+              <span class="pc-empty-ico">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              </span>
+              <span>
+                <span class="pc-empty-name">다른 창 화면 캡처</span>
+                <span class="pc-empty-desc">브라우저 탭 · 앱 창</span>
+              </span>
+            </button>
+            <button type="button" class="pc-empty-tile pc-touch-cam-only" id="btnEmptyCamera">
+              <span class="pc-empty-ico">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              </span>
+              <span>
+                <span class="pc-empty-name">카메라 바로 촬영</span>
+                <span class="pc-empty-desc">서류 · 현장 즉시 촬영</span>
               </span>
             </button>
           </div>
         </div>
 
-        <!-- 독립 플로팅 [필기 ⇄ 이동] 원탭 토글 버튼 (짧게 탭: 필기/이동 전환 · 꾸욱 눌러 드래그: 원하는 위치로 이동) -->
+        <!-- 독립 플로팅 [필기 ⇄ 이동] 원탭 토글 버튼 -->
         <div id="penchatPanClutchDock">
           <button type="button" class="pc-clutch-main-btn" id="btnPenchatPanClutch" aria-pressed="false" title="탭: 필기 ⇄ 화면 이동 전환 · 꾸욱 눌러 드래그: 버튼 위치 이동">
             <span class="pc-toggle-state pc-state-ink">
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
-                <path d="m15 5 4 4"/>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 19l7-7 3 3-7 7-3-3z"/>
+                <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
+                <path d="M2 2l7.586 7.586"/>
               </svg>
               <span class="pc-clutch-lbl">필기</span>
               <span class="pc-toggle-color-dot" id="pcToggleInkColorDot" style="background:${PENCHAT_DEFAULT_COLOR};"></span>
             </span>
             <span class="pc-toggle-state pc-state-pan">
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="5 9 2 12 5 15"/>
                 <polyline points="9 5 12 2 15 5"/>
                 <polyline points="15 19 12 22 9 19"/>
@@ -2001,7 +2059,10 @@
 
       // 상단 1단 버튼들
       document.getElementById('btnPcMenu').onclick = () => this._togglePenchatPopover('pcMainMenuPopover');
-      document.getElementById('btnPcCamera').onclick = () => this.triggerPenchatCameraCapture();
+      const btnTopCam = document.getElementById('btnPcCamera');
+      if (btnTopCam) btnTopCam.onclick = () => this.triggerPenchatCameraCapture();
+      const btnTopCap = document.getElementById('btnPcScreenCapTop');
+      if (btnTopCap) btnTopCap.onclick = () => this.captureScreenToBoard();
       document.getElementById('btnPcAddMedia').onclick = () => this._togglePenchatPopover('pcAddMediaPopover');
 
       document.getElementById('btnPcStartRec').onclick = () => this.startPenchatOneTakeRecording();
@@ -2028,8 +2089,8 @@
         if (actBox) {
           const btnSnap = document.createElement('button');
           btnSnap.type = 'button';
-          btnSnap.className = 'pc-ilb-btn is-kakao';
-          btnSnap.textContent = '🔗 방금 필기한 설명 노트 링크 복사';
+          btnSnap.className = 'pc-ilb-btn is-primary-light';
+          btnSnap.innerHTML = '<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>방금 필기한 설명 노트 링크 복사</span>';
           btnSnap.onclick = () => this.copyStaticPenchatNoteLink();
           actBox.appendChild(btnSnap);
         }
@@ -2134,7 +2195,10 @@
         }
       };
 
-      document.getElementById('btnEmptyCamera').onclick = () => this.triggerPenchatCameraCapture();
+      const btnEmptyCam = document.getElementById('btnEmptyCamera');
+      if (btnEmptyCam) btnEmptyCam.onclick = () => this.triggerPenchatCameraCapture();
+      const btnEmptyCap = document.getElementById('btnEmptyScreenCap');
+      if (btnEmptyCap) btnEmptyCap.onclick = () => this.captureScreenToBoard();
       document.getElementById('btnEmptyPhoto').onclick = () => this.triggerPenchatPhotoGallery();
       document.getElementById('btnEmptyPaste').onclick = () => this.pasteImageFromClipboardButton();
       document.getElementById('btnEmptyPdf').onclick = () => this.triggerPenchatPdfPicker();
@@ -2514,6 +2578,7 @@
         const guide = document.getElementById('penchatEmptyGuide');
         if (guide && !guide.classList.contains('is-hidden') && !this._isPenchatSwipeMode && !this._isPenchatPanMode && !this._isPenchatClutchHeld && !this.isSpacePressed) {
           guide.classList.add('is-hidden');
+          if (typeof this.render === 'function') this.render();
         }
 
         if (e.pointerType === 'touch') {

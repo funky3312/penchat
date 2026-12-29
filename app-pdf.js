@@ -4255,7 +4255,9 @@
           ctx.save();
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(rx, ry, rw, rh);
-          ctx.strokeStyle = isLightPending ? 'rgba(148, 163, 184, 0.55)' : 'rgba(255, 255, 255, 0.24)';
+          ctx.strokeStyle = isLightPending
+            ? (this._isPenchatMode ? 'rgba(24, 24, 27, 0.14)' : 'rgba(148, 163, 184, 0.55)')
+            : 'rgba(255, 255, 255, 0.24)';
           ctx.lineWidth = 1.2;
           ctx.strokeRect(rx, ry, rw, rh);
           ctx.restore();
@@ -4397,8 +4399,10 @@
 
       ctx.save();
       if (usePaperShadow) {
-        ctx.shadowColor = isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(0, 0, 0, 0.50)';
-        ctx.shadowBlur = isLight ? 20 : 26;
+        ctx.shadowColor = isLight
+          ? (this._isPenchatMode ? 'rgba(24, 24, 27, 0.08)' : 'rgba(15, 23, 42, 0.14)')
+          : 'rgba(0, 0, 0, 0.50)';
+        ctx.shadowBlur = isLight ? (this._isPenchatMode ? 18 : 20) : 26;
         ctx.shadowOffsetX = 0;
         ctx.shadowOffsetY = 5;
         ctx.fillStyle = '#ffffff';
