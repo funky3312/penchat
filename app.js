@@ -5466,6 +5466,18 @@
     _applyAudioWorkspaceKeyframe(kf) {
       if (!kf) return;
       this._currentAppliedAudioKeyframe = kf;
+      if (
+        (this._isAudioReplayActive || this.isStudentAudioVideoOnlyMode) &&
+        !this._isStudentLiveViewerActive &&
+        typeof kf.stageW === 'number' &&
+        kf.stageW >= 200 &&
+        typeof kf.stageH === 'number' &&
+        kf.stageH >= 140 &&
+        (Math.round(this.screenWidth || 0) !== Math.round(kf.stageW) || Math.round(this.screenHeight || 0) !== Math.round(kf.stageH)) &&
+        typeof this._syncReplayFixedStageLayout === 'function'
+      ) {
+        this._syncReplayFixedStageLayout();
+      }
       this._isApplyingAudioTimelineState = true;
       try {
         const modeChanged = (Boolean(this.isGraphCovered) !== Boolean(kf.isGraphCovered));
@@ -7999,6 +8011,20 @@
           h: Math.round(this._liveViewerStageSize.h)
         };
       }
+      if (
+        syncData === this.audioSyncData &&
+        (this._isAudioReplayActive || this.isStudentAudioVideoOnlyMode) &&
+        this._currentAppliedAudioKeyframe &&
+        typeof this._currentAppliedAudioKeyframe.stageW === 'number' &&
+        this._currentAppliedAudioKeyframe.stageW >= 200 &&
+        typeof this._currentAppliedAudioKeyframe.stageH === 'number' &&
+        this._currentAppliedAudioKeyframe.stageH >= 140
+      ) {
+        return {
+          w: Math.round(this._currentAppliedAudioKeyframe.stageW),
+          h: Math.round(this._currentAppliedAudioKeyframe.stageH)
+        };
+      }
       const initKf = (syncData && syncData.initialState) || null;
       const finalKf = (syncData && syncData.finalState) || null;
       const rawW = (syncData && syncData.stageW) || (initKf && initKf.stageW) || (finalKf && finalKf.stageW);
@@ -8230,6 +8256,9 @@
           }
           if (typeof this._syncIosTopGuardColor === 'function') this._syncIosTopGuardColor();
           this.resizeCanvas();
+          if (this._isPenchatMode && typeof this._relayoutCanvasForPenchatChrome === 'function') {
+            this._relayoutCanvasForPenchatChrome();
+          }
           if (typeof this.syncProblemCardRectFromWidget === 'function') this.syncProblemCardRectFromWidget();
           if (typeof this.syncGraphCardRectFromWidget === 'function') this.syncGraphCardRectFromWidget();
         }
@@ -8918,6 +8947,13 @@
       if (!kfB || alpha <= 0) return kfA;
       if (alpha >= 1) return kfB;
       if (Boolean(kfA.isGraphCovered) !== Boolean(kfB.isGraphCovered)) return kfA;
+      if (
+        typeof kfA.stageW === 'number' && typeof kfB.stageW === 'number' &&
+        typeof kfA.stageH === 'number' && typeof kfB.stageH === 'number' &&
+        (Math.abs(kfA.stageW - kfB.stageW) > 2 || Math.abs(kfA.stageH - kfB.stageH) > 2)
+      ) {
+        return alpha < 0.5 ? kfA : kfB;
+      }
 
       const merged = JSON.parse(JSON.stringify(kfA));
       const lerp = (a, b) => (typeof a === 'number' && typeof b === 'number') ? (a + (b - a) * alpha) : a;
@@ -10389,6 +10425,14 @@
 
       // 고정 비율 스테이지 등 녹화 당시 스테이지 크기(stageW × stageH)와 현재 스테이지 크기가 일치하는 실제 기록 커서 샘플은
       // 계단식 카메라 재투영(톱니파 진동) 및 녹화 위상차를 거치지 않고 원본 스테이지 픽셀 좌표(ev.x, ev.y)를 1:1 직결 반환!
+      let nextStageSame = true;
+      if (kfA && kfB && typeof kfA.stageW === 'number' && typeof kfA.stageH === 'number') {
+        nextStageSame = (
+          (!kfB.stageW || Math.abs(kfB.stageW - kfA.stageW) <= 2) &&
+          (!kfB.stageH || Math.abs(kfB.stageH - kfA.stageH) <= 2)
+        );
+      }
+
       if (
         !ev._isStrokeEndpoint &&
         typeof ev.x === 'number' &&
@@ -10396,20 +10440,16 @@
         Number.isFinite(ev.x) &&
         Number.isFinite(ev.y)
       ) {
-        const recStageW = (kfA && typeof kfA.stageW === 'number' && kfA.stageW >= 320)
+        const recStageW = (kfA && typeof kfA.stageW === 'number' && kfA.stageW >= 200)
           ? kfA.stageW
-          : ((this.audioSyncData && typeof this.audioSyncData.stageW === 'number' && this.audioSyncData.stageW >= 320)
+          : ((this.audioSyncData && typeof this.audioSyncData.stageW === 'number' && this.audioSyncData.stageW >= 200)
             ? this.audioSyncData.stageW
             : 0);
-        const recStageH = (kfA && typeof kfA.stageH === 'number' && kfA.stageH >= 240)
+        const recStageH = (kfA && typeof kfA.stageH === 'number' && kfA.stageH >= 140)
           ? kfA.stageH
-          : ((this.audioSyncData && typeof this.audioSyncData.stageH === 'number' && this.audioSyncData.stageH >= 240)
+          : ((this.audioSyncData && typeof this.audioSyncData.stageH === 'number' && this.audioSyncData.stageH >= 140)
             ? this.audioSyncData.stageH
             : 0);
-        const nextStageSame = !kfB || (
-          (!kfB.stageW || Math.abs(kfB.stageW - recStageW) <= 2) &&
-          (!kfB.stageH || Math.abs(kfB.stageH - recStageH) <= 2)
-        );
         if (
           recStageW > 0 &&
           recStageH > 0 &&
@@ -10427,6 +10467,7 @@
         nextEv &&
         kfA &&
         kfB &&
+        nextStageSame &&
         typeof ev.t === 'number' &&
         (nextEv.t - prevEv.t) > 0 &&
         (nextEv.t - prevEv.t) <= 450 &&
