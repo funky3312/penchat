@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="penchatGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#4338CA"/>
+    </linearGradient>
+  </defs>
+  <rect width="120" height="120" rx="26" fill="url(#penchatGrad)"/>
+  <g transform="skewX(-12) translate(11.2, -1)">
+    <path fill="#FFFFFF" fill-rule="evenodd" d="M40 27 H68 C83 27 93 36.5 93 50.5 C93 64.5 83 74 68 74 H54 V84 L40 97 V27 Z M54 40 V61 H66.5 C74 61 78.5 56.5 78.5 50.5 C78.5 44.5 74 40 66.5 40 H54 Z"/>
+  </g>
+</svg>
