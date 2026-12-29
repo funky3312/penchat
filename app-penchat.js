@@ -1216,8 +1216,31 @@
       if (this.activeInkTool === 'select' || this._isPenchatPanMode) {
         this.setActiveInkTool('pen');
       }
+      this.refreshPenchatThumbnails();
       this.syncPenchatEmptyGuideUI();
       if (typeof this.render === 'function') this.render();
+    }
+
+    appendBlankCanvasToPlaylist() {
+      this._penchatBlankBoardStarted = true;
+      this._penchatManualThumbPref = null;
+      if (typeof this.handleNewCanvasButtonClick === 'function') {
+        this.handleNewCanvasButtonClick();
+      }
+      this.isGraphCovered = true;
+      this.showAxes = false;
+      if (typeof this.updateAxesUI === 'function') {
+        this.updateAxesUI();
+      }
+      if (this.isLessonPlaylistActive && Array.isArray(this.lessonPlaylistSlides) && this.lessonPlaylistSlides[this.lessonPlaylistIndex]) {
+        this.lessonPlaylistSlides[this.lessonPlaylistIndex].showAxes = false;
+        this.lessonPlaylistSlides[this.lessonPlaylistIndex].isGraphCovered = true;
+      }
+      this.refreshPenchatThumbnails();
+      this.syncPenchatEmptyGuideUI();
+      if (typeof this.render === 'function') {
+        this.render();
+      }
     }
 
     async pasteImageFromClipboardButton() {
@@ -3990,15 +4013,7 @@
       document.getElementById('btnPcPopFile').onclick = () => this.triggerPenchatFileOpen();
       document.getElementById('btnPcPopBlank').onclick = () => {
         this._closeAllPenchatPopovers();
-        if (!this._penchatBlankBoardStarted && !this.pdfPageBoardData && (!Array.isArray(this.inkStrokes) || this.inkStrokes.length === 0) && (!this.isLessonPlaylistActive || !Array.isArray(this.lessonPlaylistSlides) || this.lessonPlaylistSlides.length <= 1)) {
-          this.startPenchatBlankBoard();
-          return;
-        }
-        if (typeof this.appendBlankCanvasToPlaylist === 'function') {
-          this.appendBlankCanvasToPlaylist();
-          this._penchatManualThumbPref = null;
-          this.refreshPenchatThumbnails();
-        }
+        this.appendBlankCanvasToPlaylist();
       };
 
       document.getElementById('btnEmptyPaste').onclick = () => this.pasteImageFromClipboardButton();

@@ -116,6 +116,15 @@ body.pc-studio-floating #penchatPanClutchDock {
   background: transparent !important;
 }
 
+#sidebarRail:not(.drawer-collapsed) {
+  z-index: 1450 !important;
+}
+
+body:has(#sidebarRail:not(.drawer-collapsed)) #penchatPanClutchDock {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
 #sidebarRail .rail-drawer {
   top: calc(var(--pc-effective-top, calc(var(--ios-top-safe-guard, 0px) + var(--pc-top-total))) + 6px) !important;
   left: max(calc(var(--pc-effective-left, 0px) + 10px), env(safe-area-inset-left, 0px)) !important;
@@ -280,6 +289,13 @@ html.shared-viewer-booting #penchatInstantLinkBanner,
 html.shared-viewer-booting #penchatPanClutchDock,
 html.shared-viewer-booting #quickPillRemote,
 html.shared-viewer-booting #inkFloatingToolbar,
+body:not(.viewer-graph-touch-mode):has(#smartNoteViewerOverlay[style*="flex"]) #penchatTopChrome,
+body:not(.viewer-graph-touch-mode):has(#smartNoteViewerOverlay[style*="flex"]) #penchatThumbBar,
+body:not(.viewer-graph-touch-mode):has(#smartNoteViewerOverlay[style*="flex"]) #penchatEmptyGuide,
+body:not(.viewer-graph-touch-mode):has(#smartNoteViewerOverlay[style*="flex"]) #penchatInstantLinkBanner,
+body:not(.viewer-graph-touch-mode):has(#smartNoteViewerOverlay[style*="flex"]) #penchatPanClutchDock,
+body:not(.viewer-graph-touch-mode):has(#smartNoteViewerOverlay[style*="flex"]) #quickPillRemote,
+body:not(.viewer-graph-touch-mode):has(#smartNoteViewerOverlay[style*="flex"]) #inkFloatingToolbar,
 body.smart-viewer-open #penchatTopChrome,
 body.smart-viewer-open #penchatThumbBar,
 body.smart-viewer-open #penchatEmptyGuide,
