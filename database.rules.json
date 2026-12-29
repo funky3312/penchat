@@ -1,0 +1,58 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "live_rooms": {
+      ".indexOn": ["meta/expireAt"],
+      "$roomId": {
+        ".read": "$roomId.matches(/^lv_[A-Za-z0-9_-]{12,64}$/)",
+        ".write": "!newData.exists() && $roomId.matches(/^lv_[A-Za-z0-9_-]{12,64}$/)",
+        "meta": {
+          ".write": "$roomId.matches(/^lv_[A-Za-z0-9_-]{12,64}$/) && (!data.exists() || (newData.hasChild('hostUid') && newData.child('hostUid').val() === data.child('hostUid').val()))",
+          ".validate": "newData.hasChildren(['status', 'hostUid', 'createdAt', 'expireAt', 'maxViewers']) && newData.child('status').isString() && (newData.child('status').val() === 'live' || newData.child('status').val() === 'ended') && newData.child('hostUid').isString() && newData.child('hostUid').val().length >= 4 && newData.child('hostUid').val().length <= 128 && newData.child('maxViewers').isNumber() && newData.child('maxViewers').val() >= 1 && newData.child('maxViewers').val() <= 30"
+        },
+        "assets": {
+          "$assetHash": {
+            ".write": "root.child('live_rooms/' + $roomId + '/meta/status').val() === 'live' && now < root.child('live_rooms/' + $roomId + '/meta/expireAt').val()",
+            ".validate": "newData.isString() && newData.val().length <= 320000"
+          }
+        },
+        "snapshot": {
+          ".write": "root.child('live_rooms/' + $roomId + '/meta/status').val() === 'live' && now < root.child('live_rooms/' + $roomId + '/meta/expireAt').val()",
+          ".validate": "newData.hasChild('seq') && newData.child('seq').isNumber() && newData.child('seq').val() >= 0",
+          "seq": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "slideUid": {
+            ".validate": "newData.isString() && newData.val().length <= 128"
+          }
+        },
+        "stream": {
+          ".write": "root.child('live_rooms/' + $roomId + '/meta/status').val() === 'live' && now < root.child('live_rooms/' + $roomId + '/meta/expireAt').val()",
+          "liveStroke": {
+            ".validate": "newData.hasChild('pts') || newData.hasChild('seq')"
+          },
+          "cursor": {
+            ".validate": "newData.hasChild('t') || newData.hasChild('mode')"
+          },
+          "dynKf": {
+            ".validate": "newData.hasChild('seq')"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "live_presence": {
+      "$roomId": {
+        ".read": "$roomId.matches(/^lv_[A-Za-z0-9_-]{12,64}$/)",
+        ".write": "!newData.exists()",
+        "$slotIdx": {
+          ".write": "!newData.exists() || ($slotIdx.matches(/^([0-9]|[12][0-9])$/) && root.child('live_rooms/' + $roomId + '/meta/status').val() === 'live' && now < root.child('live_rooms/' + $roomId + '/meta/expireAt').val() && newData.hasChildren(['slot', 'sessionId', 'joinedAt', 'lastSeenAt']) && newData.child('slot').isNumber() && (newData.child('slot').val() + '') === $slotIdx && newData.child('slot').val() >= 0 && newData.child('slot').val() < root.child('live_rooms/' + $roomId + '/meta/maxViewers').val() && (!data.exists() || data.child('sessionId').val() === newData.child('sessionId').val() || (now - data.child('lastSeenAt').val() > 90000)))",
+          ".validate": "newData.hasChildren(['slot', 'sessionId', 'joinedAt', 'lastSeenAt']) && newData.child('slot').isNumber() && newData.child('sessionId').isString() && newData.child('sessionId').val().length >= 6 && newData.child('sessionId').val().length <= 80 && newData.child('joinedAt').isNumber() && newData.child('lastSeenAt').isNumber() && newData.child('lastSeenAt').val() <= now + 120000"
+        }
+      }
+    }
+  }
+}
