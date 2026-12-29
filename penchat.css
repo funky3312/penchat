@@ -18,7 +18,7 @@ body.pc-thumbs-open {
   --pc-top-total: calc(var(--pc-header-h) + var(--pc-inkbar-h) + var(--pc-thumbbar-h));
 }
 
-/* 1. Graphly 수학/데스크톱 전용 크롬 비노출 (모달·서랍·뷰어·라이브 학생 HUD는 그대로 유지) */
+/* 1. Graphly 수학/데스크톱 전용 크롬 및 모달 내 수학 잔재 UI 비노출 */
 #welcomeSplash,
 #modalFirstWidePrompt,
 #railDock,
@@ -36,9 +36,34 @@ body.pc-thumbs-open {
 #liveBroadcastStatusPill,
 .problem-card-header,
 .problem-card-resize-handle,
+#panelStyle .style-panel-tabs,
 #btnStyleTabGraph,
-#styleTabContentGraph {
+#styleTabContentGraph,
+#panelSettings .settings-panel-tabs,
+#settingsTabContentPc,
+#panelSettings .setting-inline-dock-row,
+#lblSettingMagneticSnap,
+#panelSettings .setting-axis-vis-row,
+#panelSettings label:has(#chkGuides),
+#panelSettings label:has(#chkGridNumbers),
+#panelSettings label:has(#chkAsymptotes),
+#btnOpenToolbarIconsModal,
+#lblExportLayerGraph,
+#lblCloudShareOptGraph,
+#btnExportOpenMp4Converter,
+#btnOpenIntroFromGuide,
+#shortcutCategoryTabs [data-scat="graph"],
+#shortcutCategoryTabs [data-scat="pc"] {
   display: none !important;
+}
+
+#panelSettings .settings-compact-grid-2col,
+#panelSettings .settings-dual-open-grid {
+  grid-template-columns: 1fr !important;
+}
+
+#modalShare .c4-layer-4col {
+  grid-template-columns: repeat(3, 1fr) !important;
 }
 
 .problem-card-body {

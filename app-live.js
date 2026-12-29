@@ -358,7 +358,7 @@
         this.enterStudentLiveBroadcastViewer(entryRoomId).catch((err) => {
           console.error('[LiveViewer] boot entry error:', err);
           this._dismissStudentLiveEntryGate();
-          this._showStudentLiveStatusOverlay('ended', '실시간 화면에 연결할 수 없습니다', '네트워크 연결을 확인하거나 선생님께 새 실시간 링크를 요청해 주세요.');
+          this._showStudentLiveStatusOverlay('ended', '실시간 화면에 연결할 수 없습니다', '네트워크 연결을 확인하거나 새 실시간 공유 링크를 요청해 주세요.');
           this._releaseSharedViewerBootVeilSafe();
         });
       }
@@ -583,7 +583,7 @@
         const nowMs = Date.now();
         if (typeof this.showToast === 'function' && (nowMs - (this._hostScreenAnnotateToastShownAtMs || 0) > 2500)) {
           this._hostScreenAnnotateToastShownAtMs = nowMs;
-          this.showToast('💻 투명 스크린 판서 중에는 외부 화면이 공유되지 않아 학생 화면이 일시 대기 상태로 전환됩니다.', {
+          this.showToast('💻 외부 화면 필기 중에는 외부 화면이 공유되지 않아 수신자 화면이 일시 대기 상태로 전환됩니다.', {
             important: true,
             durationMs: 3800
           });
@@ -2702,7 +2702,7 @@
             uid: String(this.problemCardUid || pWidget._cardUid || 'prob_primary'),
             assetHash: pHash,
             aspect: r3(calcAspect),
-            titleText: String((pTitleEl && pTitleEl.textContent) || '문제').slice(0, 80),
+            titleText: String((pTitleEl && pTitleEl.textContent) || '문서').slice(0, 80),
             pageNum: Number((this.problemCardData && this.problemCardData.pageNum) || 1)
           };
         }
@@ -2737,7 +2737,7 @@
               uid,
               assetHash: eHash,
               aspect: r3(epAspect),
-              titleText: String((tEl && tEl.textContent) || '문제').slice(0, 80),
+              titleText: String((tEl && tEl.textContent) || '문서').slice(0, 80),
               cardW: r1(parseFloat(c.el.style.width) || c.el.offsetWidth || 480),
               isPdfPageCard: Boolean(c.isPdfPageCard),
               pageNum: Number(c.pdfPageNum) || 1
@@ -5144,7 +5144,7 @@
               Number(ep.cardW) || 480,
               null,
               {
-                customTitle: ep.titleText || '문제',
+                customTitle: ep.titleText || '문서',
                 isPdfPageCard: Boolean(ep.isPdfPageCard),
                 pdfPageNum: Number(ep.pageNum) || 1,
                 cardUid: ep.uid,
@@ -7400,7 +7400,7 @@
       this._showStudentLiveStatusOverlay(
         kind,
         customTitle || '실시간 화면 공유가 종료되었습니다.',
-        customDesc || '수업이 마무리되었거나 링크 유효 시간이 만료되었습니다.'
+        customDesc || '화면 공유가 종료되었거나 링크 유효 시간이 만료되었습니다.'
       );
       this._releaseSharedViewerBootVeilSafe();
     }

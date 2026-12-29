@@ -17230,7 +17230,7 @@
           ev.stopPropagation();
           this.closeInkClipsPopover();
           if (this.isScreenAnnotateMode) {
-            this.showToast('🔑 로그인 및 클립 등록은 본 칠판 복귀(ESC) 후 진행해 주세요.');
+            this.showToast('🔑 로그인 및 클립 등록은 메인 화면 복귀(ESC) 후 진행해 주세요.');
             return;
           }
           if (typeof this.promptCloudLoginForLibrary === 'function') {
@@ -17276,7 +17276,7 @@
         emptyEl.innerHTML = query
           ? '일치하는 클립이 없습니다.'
           : (this.isScreenAnnotateMode
-            ? '저장된 클립이 없습니다.<br>본 칠판에서 올가미(<strong>L</strong>)로 선택 후<br><strong>[클립]</strong>으로 등록하세요.'
+            ? '저장된 클립이 없습니다.<br>메인 화면에서 올가미(<strong>L</strong>)로 선택 후<br><strong>[클립]</strong>으로 등록하세요.'
             : '저장된 클립이 없습니다.<br>올가미(<strong>L</strong>)로 선택 후<br><strong>[클립]</strong>으로 등록하세요.');
         grid.appendChild(emptyEl);
         return;

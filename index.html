@@ -13,27 +13,27 @@
   <meta property="og:site_name" content="Penchat">
   <meta property="og:title" content="설치 없이 바로 여는 설명 노트">
   <meta property="og:description" content="필기·음성 설명과 실시간 화면을 링크 하나로">
-  <meta property="og:image" content="https://penchat.net/icon-512.png?v=20261229_06">
+  <meta property="og:image" content="https://penchat.net/icon-512.png?v=20261229_07">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="설치 없이 바로 여는 설명 노트">
   <meta name="twitter:description" content="필기·음성 설명과 실시간 화면을 링크 하나로">
-  <meta name="twitter:image" content="https://penchat.net/icon-512.png?v=20261229_06">
+  <meta name="twitter:image" content="https://penchat.net/icon-512.png?v=20261229_07">
   <meta name="color-scheme" content="only light">
   <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Penchat">
-  <link rel="manifest" href="manifest.json?v=20261229_06">
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261229_06">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=20261229_06">
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261229_06">
+  <link rel="manifest" href="manifest.json?v=20261229_07">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261229_07">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=20261229_07">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261229_07">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400..700;1,400..700&family=Gaegu:wght@700&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261229_06">
-  <link rel="stylesheet" href="penchat.css?v=20261229_06">
+  <link rel="stylesheet" href="style.css?v=20261229_07">
+  <link rel="stylesheet" href="penchat.css?v=20261229_07">
   <script>
     (function () {
       try {
@@ -93,7 +93,7 @@
     <div class="splash-card">
       <div class="splash-glow"></div>
       <div class="splash-brand">
-        <h1 class="splash-logo">Graphly.net</h1>
+        <h1 class="splash-logo">Penchat</h1>
       </div>
 
       <button id="btnStartApp" class="btn-splash-start">
@@ -133,7 +133,7 @@
               <polyline points="9 14 12 11 15 14" />
             </svg></span>
         </button>
-        <input type="file" id="pdfFileInput" accept=".pdf,.png,.jpg,.jpeg,.webp,.graphly" multiple
+        <input type="file" id="pdfFileInput" accept=".pdf,.png,.jpg,.jpeg,.webp,.penchat" multiple
           style="display: none;">
         <!-- ☁️ 2. 클라우드 보관함 (폴더 탐색기 · 클라우드 저장 & 불러오기 통합) -->
         <button class="rail-btn" id="btnCloudHub" title="클라우드 보관함">
@@ -578,7 +578,7 @@
                 </label>
 
                 <!-- 섹션 0-3: 빠른 도넛 팔레트 (0.6초 제자리 홀드 도구·색상 다이얼, 기본 ON) -->
-                <label class="setting-toggle-item is-compact-cell setting-inline-single-row" title="칠판을 펜으로 길게 눌러(0.6초) 제자리 도구·색상 팔레트를 엽니다">
+                <label class="setting-toggle-item is-compact-cell setting-inline-single-row" title="화면을 펜으로 길게 눌러(0.6초) 제자리 도구·색상 팔레트를 엽니다">
                   <span class="setting-name">빠른 도넛 팔레트</span>
                   <label class="vf-toggle-wrap">
                     <input type="checkbox" id="chkQuickDonutPalette" checked>
@@ -761,7 +761,7 @@
                     </div>
                   </div>
                   <div class="settings-auth-legal-note">
-                    로그인·가입 시 <a href="https://graphly.net/terms/" target="_blank" rel="noopener noreferrer">이용약관</a> · <a href="https://graphly.net/terms/#privacy" target="_blank" rel="noopener noreferrer">개인정보처리방침</a> 동의
+                    로그인·가입 시 <a href="https://penchat.net/terms/" target="_blank" rel="noopener noreferrer">이용약관</a> · <a href="https://penchat.net/terms/#privacy" target="_blank" rel="noopener noreferrer">개인정보처리방침</a> 동의
                   </div>
                 </div>
 
@@ -784,7 +784,7 @@
                         style="vertical-align:-2px;margin-right:4px;">
                         <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
                         <circle cx="12" cy="13" r="4" />
-                      </svg>교재 캡처 규격</span>
+                      </svg>문서 캡처 규격</span>
                     <label class="vf-toggle-wrap">
                       <input type="checkbox" id="chkVf">
                       <span class="vf-toggle-slider"></span>
@@ -839,7 +839,7 @@
                       <span class="settings-pc-only-pill">설치형 v1.2.9</span>
                     </div>
                     <div id="lblSettingsPcPromoText" class="settings-pc-promo-text">
-                      바탕화면·한글·PPT 위 스크린 판서와 빠른 캡처(F8)를 바로 사용할 수 있습니다.
+                      바탕화면·문서 위 화면 필기와 빠른 캡처(F8)를 바로 사용할 수 있습니다.
                     </div>
                     <a id="linkSettingsPcDownload" href="downloads/GraphlySetup_Windows_x64.exe?v=1.2.15"
                       download="GraphlySetup_Windows_x64.exe" class="settings-pc-download-btn">
@@ -931,10 +931,10 @@
                         style="background: #ffffff; border: 1.5px solid #94a3b8;"></span>
                       <span class="theme-name">화이트</span>
                     </button>
-                    <button type="button" class="theme-chip" data-theme="chalkboard" title="칠판 배경">
+                    <button type="button" class="theme-chip" data-theme="chalkboard" title="다크 그린 배경">
                       <span class="theme-color-preview"
                         style="background: #047857; border: 1.5px solid #10b981;"></span>
-                      <span class="theme-name">칠판</span>
+                      <span class="theme-name">다크그린</span>
                     </button>
                     <button type="button" class="theme-chip" data-theme="dark_charcoal" title="차콜 배경">
                       <span class="theme-color-preview"
@@ -2037,7 +2037,7 @@
 
       <!-- 🪢 올가미(Lasso) 선택 전용 초슬림 플로팅 미니 액션 바 (좌우반전 · 상하반전 · 복제 · 내 클립 · 삭제 — 무채색 아이콘 단독) -->
       <div id="lassoActionFloatingBar" class="lasso-action-floating-bar" style="display: none;" role="toolbar" aria-label="올가미 선택 도구">
-        <button type="button" id="btnLassoFlipH" class="lasso-action-btn" title="좌우 반전 (y축 대칭)" aria-label="좌우 반전">
+        <button type="button" id="btnLassoFlipH" class="lasso-action-btn" title="좌우 반전" aria-label="좌우 반전">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
             stroke-linecap="round" stroke-linejoin="round">
             <polygon points="3.5 6.5 9.5 12 3.5 17.5 3.5 6.5" fill="currentColor" />
@@ -2045,7 +2045,7 @@
             <line x1="12" y1="3" x2="12" y2="21" stroke-dasharray="2.5 2.5" />
           </svg>
         </button>
-        <button type="button" id="btnLassoFlipV" class="lasso-action-btn" title="상하 반전 (x축 대칭)" aria-label="상하 반전">
+        <button type="button" id="btnLassoFlipV" class="lasso-action-btn" title="상하 반전" aria-label="상하 반전">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
             stroke-linecap="round" stroke-linejoin="round">
             <polygon points="6.5 3.5 12 9.5 17.5 3.5 6.5 3.5" fill="currentColor" />
@@ -2194,7 +2194,7 @@
           <div class="ink-clip-field">
             <label for="inputSaveInkClipName">클립 이름</label>
             <input type="text" id="inputSaveInkClipName" class="ink-clip-text-input" maxlength="24"
-              placeholder="예: 정육면체, 증감표 틀" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+              placeholder="예: 서명란 표시, 확인 도장, 체크표" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
               virtualkeyboardpolicy="manual" aria-autocomplete="none" data-form-type="other" data-lpignore="true" />
           </div>
           <div class="ink-clip-field">
@@ -2643,7 +2643,7 @@
                   <button type="button" id="btnShareQuickScopeAll" class="c4-ist-btn active">전체 <span
                       id="lblShareQuickTotalNum">1</span>장</button>
                 </div>
-                <span id="lblShareSmartFilterText" class="c4-sfs-text">모든 항목 포함 (문제·그래프·필기·음성)</span>
+                <span id="lblShareSmartFilterText" class="c4-sfs-text">모든 항목 포함 (문서·필기·음성)</span>
               </div>
               <button type="button" id="btnToggleShareFilterDrawer" class="c4-sfs-expand-btn" aria-expanded="false"
                 aria-controls="shareSmartFilterDrawer">
@@ -2680,7 +2680,7 @@
                       stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
-                    <span>문제</span>
+                    <span>원본 문서</span>
                   </label>
                   <label class="vf-chip export-layer-chip active" id="lblExportLayerGraph">
                     <input type="checkbox" id="chkExportLayerGraph" checked style="display: none;">
@@ -2712,13 +2712,13 @@
                 <span class="export-step-label">단계별 저장</span>
                 <div class="export-stage-preset-group">
                   <button type="button" id="btnExportPresetStage0" class="export-stage-preset-chip" data-stage="0">①
-                    문제</button>
+                    원본 문서</button>
                   <button type="button" id="btnExportPresetStage1" class="export-stage-preset-chip" data-stage="1">1차:
-                    문제+그래프</button>
+                    원본 문서</button>
                   <button type="button" id="btnExportPresetStage2" class="export-stage-preset-chip" data-stage="2">2차:
-                    +필기 해설</button>
+                    +필기 포함</button>
                   <button type="button" id="btnExportPresetStage3" class="export-stage-preset-chip active"
-                    data-stage="3">3차: +음성 강의</button>
+                    data-stage="3">3차: +음성 설명</button>
                 </div>
               </div>
               <div class="export-filter-hint" id="lblExportFilterSummary" style="display: none;"></div>
@@ -2964,7 +2964,7 @@
           </div>
         </div>
         <span class="viewer-top-divider" aria-hidden="true"></span>
-        <span id="lblViewerTitleBadge" class="viewer-title-badge" style="display: none;">Graphly</span>
+        <span id="lblViewerTitleBadge" class="viewer-title-badge" style="display: none;">Penchat</span>
         <!-- 하위 호환 유지용 비활성 슬롯 (상단 바 배너·레거시 버튼 미노출 정책 적용) -->
         <div id="viewerHeaderPromoBannerWrap" class="smart-viewer-center-promo" style="display: none !important;"></div>
         <button type="button" id="btnViewerPlayAudioLecture_legacy" class="viewer-top-btn viewer-top-btn-audio"
@@ -3050,7 +3050,7 @@
         <canvas id="smartNoteViewerPrevInkCanvas" class="smart-viewer-ink-canvas" style="display: none;"></canvas>
       </div>
       <div id="smartNoteViewerStage" class="smart-viewer-stage">
-        <img id="smartNoteViewerImg" class="smart-viewer-img" alt="Graphly 페이지" draggable="false" />
+        <img id="smartNoteViewerImg" class="smart-viewer-img" alt="Penchat 페이지" draggable="false" />
         <canvas id="smartNoteViewerPaperCanvas" class="smart-viewer-paper-canvas" style="display: none;"></canvas>
         <canvas id="smartNoteViewerPdfHiResCanvas" class="smart-viewer-pdf-hires-canvas" style="display: none;"></canvas>
         <canvas id="smartNoteViewerInkCanvas" class="smart-viewer-ink-canvas" style="display: none;"></canvas>
@@ -3402,7 +3402,7 @@
     <button id="btnPlaylistHideBar" class="pdf-board-close-btn slim-icon-btn" style="display: none !important;"
       title="캔버스 바 접기">
     </button>
-    <button id="btnPlaylistClose" class="pdf-board-close-btn" style="display: none !important;" title="수업 캔버스 모드 종료">
+    <button id="btnPlaylistClose" class="pdf-board-close-btn" style="display: none !important;" title="다중 페이지 모드 종료">
     </button>
     <!-- 5열 바둑판 그리드 팝오버 (100개 캔버스도 한눈에 스크롤 + [+] 빈 캔버스 추가 + [선택/전체 삭제]) -->
     <div id="playlistGridPopover" class="slide-grid-popover" style="display: none;">
@@ -3501,7 +3501,7 @@
             <span id="lblResumePdfFileName"></span>
             <button type="button" id="btnOpenLocalFileFromHub"></button>
             <button type="button" id="btnImportGraphlyFile"></button>
-            <input type="file" id="inputImportGraphlyFile" accept=".graphly">
+            <input type="file" id="inputImportGraphlyFile" accept=".penchat">
             <div id="lblCloudSaveBoxTitle"></div>
             <input type="text" id="inputCloudSaveTags">
             <button type="button" id="btnExportGraphlyFile"></button>
@@ -3549,7 +3549,7 @@
           </svg>
           <span>업로드</span>
         </button>
-        <input type="file" id="inputCloudUploadLocalFiles" accept=".graphly" multiple style="display: none;">
+        <input type="file" id="inputCloudUploadLocalFiles" accept=".penchat" multiple style="display: none;">
         <button type="button" id="btnCloudOpenPlaylistBuilder" class="win-explorer-cmd-btn win-explorer-playlist-btn" title="여러 노트를 원본 그대로 연결해 플레이리스트로 저장·공유">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85"
             stroke-linecap="round" stroke-linejoin="round">
@@ -3724,7 +3724,7 @@
               stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="20 6 9 17 4 12" />
             </svg>
-            <span>문제</span>
+            <span>원본 문서</span>
           </label>
           <label class="cloud-share-layer-chip active" id="lblCloudShareOptGraph">
             <input type="checkbox" id="chkCloudShareOptGraph" checked style="display: none;">
@@ -3892,7 +3892,7 @@
             </svg>
           </div>
           <div class="pricing-header-titles">
-            <div id="lblProPricingModalTitle" class="pricing-header-title">Graphly 이용권 안내</div>
+            <div id="lblProPricingModalTitle" class="pricing-header-title">Penchat 이용권 안내</div>
           </div>
         </div>
         <button type="button" id="btnCloseProPricingModal" class="pricing-header-close-btn" aria-label="닫기"
@@ -3920,7 +3920,7 @@
                   <span class="pricing-tier-unit">/ 평생 무료</span>
                 </div>
                 <div class="pricing-cycle-slot is-free-desc-slot">
-                  <p class="pricing-tier-desc">그래프 · 필기 · 녹화 기본 무료</p>
+                  <p class="pricing-tier-desc">문서 · 필기 · 녹화 기본 무료</p>
                 </div>
               </div>
 
@@ -3950,7 +3950,7 @@
                     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path>
                   </svg>
-                  <span>내 그래프 · 내 클립 <strong id="lblPlanFreeGraphs">각 3개</strong> <span
+                  <span>자주 쓰는 내 클립 <strong id="lblPlanFreeGraphs">3개</strong> <span
                       class="feat-sub-note">(로그인)</span></span>
                 </li>
                 <li>
@@ -4049,7 +4049,7 @@
                     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path>
                   </svg>
-                  <span>내 그래프 · 내 클립 <strong id="lblPlanProGraphs">각 30개</strong></span>
+                  <span>자주 쓰는 내 클립 <strong id="lblPlanProGraphs">30개</strong></span>
                 </li>
                 <li>
                   <svg class="pricing-feat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -4143,7 +4143,7 @@
                     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path>
                   </svg>
-                  <span>내 그래프 · 내 클립 <strong id="lblPlanPremiumGraphs">각 100개</strong></span>
+                  <span>자주 쓰는 내 클립 <strong id="lblPlanPremiumGraphs">100개</strong></span>
                 </li>
                 <li>
                   <svg class="pricing-feat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -4195,8 +4195,8 @@
             <span>* 프로그램 및 녹화 안정성을 위해 1회 연속 녹화는 60분으로 제한됩니다. (종료 후 이어서 녹화 가능)</span>
           </div>
           <a id="btnPricingB2bKakaoInquiry" href="https://pf.kakao.com/_qNxgNX/chat" target="_blank"
-            rel="noopener noreferrer" class="pricing-b2b-inquiry-bar" title="카카오톡 채널로 학원 · 학교 · 기업 단체 도입 문의하기"
-            aria-label="학원 학교 기업 단체 도입 문의 (카카오톡 연결)">
+            rel="noopener noreferrer" class="pricing-b2b-inquiry-bar" title="카카오톡 채널로 기업 · 영업팀 · 교육기관 단체 도입 문의하기"
+            aria-label="기업 영업팀 교육기관 단체 도입 문의 (카카오톡 연결)">
             <span class="b2b-bar-title-group">
               <span class="b2b-kakao-mini-dot" aria-hidden="true">
                 <svg width="11.5" height="11.5" viewBox="0 0 24 24" fill="none">
@@ -4204,7 +4204,7 @@
                   <path d="M7.2 16.2L6.0 20.3C5.9 20.7 6.3 20.9 6.7 20.6L10.5 17.6Z" fill="#3C1E1E" />
                 </svg>
               </span>
-              <span class="b2b-bar-title">학원 · 학교 · 기업 단체 도입 문의</span>
+              <span class="b2b-bar-title">기업 · 영업팀 · 교육기관 단체 도입 문의</span>
               <svg class="b2b-ext-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <line x1="7" y1="17" x2="17" y2="7"></line>
@@ -4277,10 +4277,10 @@
             </svg>
             <span>7일 이내 미사용 100% 환불</span>
             <span class="pricing-legal-sep" aria-hidden="true">·</span>
-            <a href="https://graphly.net/terms/" target="_blank" rel="noopener noreferrer"
+            <a href="https://penchat.net/terms/" target="_blank" rel="noopener noreferrer"
               class="pricing-legal-link" title="결제 진행 시 서비스 이용약관 및 환불규정에 동의한 것으로 간주됩니다.">이용약관</a>
             <span class="pricing-legal-sep" aria-hidden="true">·</span>
-            <a href="https://graphly.net/terms/#privacy" target="_blank" rel="noopener noreferrer"
+            <a href="https://penchat.net/terms/#privacy" target="_blank" rel="noopener noreferrer"
               class="pricing-legal-link" title="개인정보처리방침 보기 (새 창)">개인정보처리방침</a>
           </div>
           <div class="pricing-legal-right">
@@ -4879,7 +4879,7 @@
 
   <div id="liveStudentScreenPauseBanner" class="live-student-screen-pause-banner" style="display: none;" role="status" aria-live="polite">
     <span class="live-student-pause-dot" aria-hidden="true"></span>
-    <span class="live-student-pause-text" id="lblLiveStudentScreenPauseText">선생님이 외부 화면(스크린 판서)을 설명 중입니다 · 화면 복귀 시 자동 재개</span>
+    <span class="live-student-pause-text" id="lblLiveStudentScreenPauseText">외부 화면을 확인 중입니다 · 보드 복귀 시 자동 재개됩니다</span>
   </div>
 
   <!-- 📱 [모바일(스마트폰) 전용 첫 화면 전체화면 입장 게이트 — 패드·PC·전자칠판 자동 비노출] -->
@@ -4904,7 +4904,7 @@
         </svg>
       </div>
       <h2 class="live-student-status-title" id="lblLiveStudentOverlayTitle">실시간 화면 연결 중...</h2>
-      <p class="live-student-status-desc" id="lblLiveStudentOverlayDesc">선생님의 실시간 화면을 불러오고 있습니다.</p>
+      <p class="live-student-status-desc" id="lblLiveStudentOverlayDesc">실시간 공유 화면을 불러오고 있습니다.</p>
     </div>
   </div>
 
@@ -4923,18 +4923,18 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" defer></script>
-  <script src="engine.js?v=20261229_06"></script>
-  <script src="app-core.js?v=20261229_06"></script>
-  <script src="app-ink.js?v=20261229_06"></script>
-  <script src="app-pdf.js?v=20261229_06"></script>
-  <script src="app-cards.js?v=20261229_06"></script>
-  <script src="app-cloud.js?v=20261229_06"></script>
-  <script src="app-cloud-vault.js?v=20261229_06"></script>
-  <script src="app-viewer.js?v=20261229_06"></script>
-  <script src="app-canvas.js?v=20261229_06"></script>
-  <script src="app.js?v=20261229_06"></script>
-  <script src="app-live.js?v=20261229_06"></script>
-  <script src="app-penchat.js?v=20261229_06"></script>
+  <script src="engine.js?v=20261229_07"></script>
+  <script src="app-core.js?v=20261229_07"></script>
+  <script src="app-ink.js?v=20261229_07"></script>
+  <script src="app-pdf.js?v=20261229_07"></script>
+  <script src="app-cards.js?v=20261229_07"></script>
+  <script src="app-cloud.js?v=20261229_07"></script>
+  <script src="app-cloud-vault.js?v=20261229_07"></script>
+  <script src="app-viewer.js?v=20261229_07"></script>
+  <script src="app-canvas.js?v=20261229_07"></script>
+  <script src="app.js?v=20261229_07"></script>
+  <script src="app-live.js?v=20261229_07"></script>
+  <script src="app-penchat.js?v=20261229_07"></script>
 
   <!-- [📐 수학 시각화 도구 선택 모달 (하위 호환 숨김 유지용 DOM — 좌측 서랍 #panelToolkit으로 일원화됨)] -->
   <div id="modalMathToolkitLauncher" class="n-axis-studio-backdrop math-toolkit-backdrop" style="display: none;">
@@ -5872,7 +5872,7 @@
             <span class="qguide-tab-num">2</span><span>파일 불러오기</span>
           </button>
           <button type="button" class="qguide-tab-btn" data-idx="2" role="tab" aria-selected="false">
-            <span class="qguide-tab-num">3</span><span>그래프 그리기</span>
+            <span class="qguide-tab-num">3</span><span>필기하기</span>
           </button>
           <button type="button" class="qguide-tab-btn" data-idx="3" role="tab" aria-selected="false">
             <span class="qguide-tab-num">4</span><span>녹화하기</span>

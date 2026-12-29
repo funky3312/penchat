@@ -4072,7 +4072,7 @@
             pdfCropRef: (rawCropRef && typeof rawCropRef === 'object') ? { ...rawCropRef } : null,
             aspect: isPrimary ? (this.problemCardAspect || 0.65) : 0.65,
             cardW: parseFloat(widget.style.width) || 480,
-            titleText: titleEl ? titleEl.textContent : '문제',
+            titleText: titleEl ? titleEl.textContent : '문서',
             isPdfPageCard: Boolean(!isPrimary && cardRef && cardRef.isPdfPageCard),
             pdfPageNum: isPrimary
               ? ((this.problemCardData && this.problemCardData.pageNum) || 1)
@@ -4636,7 +4636,7 @@
         problemInkStrokes: Array.isArray(this.problemInkStrokes) ? JSON.parse(JSON.stringify(this.problemInkStrokes)) : [],
         problemCardStickers: Array.isArray(this.problemCardStickers) ? JSON.parse(JSON.stringify(this.problemCardStickers)) : [],
         imgSrc: (pImgEl && pImgEl.getAttribute('src')) ? pImgEl.src : '',
-        titleText: pTitleEl ? pTitleEl.textContent : '문제',
+        titleText: pTitleEl ? pTitleEl.textContent : '문서',
         zIndex: pWidget ? (pWidget.style.zIndex || '') : ''
       };
       this._replaySavedLivePrimaryProb = primaryProb;
@@ -4666,7 +4666,7 @@
           uid: c.cardUid || c.el._cardUid || null,
           dataUrl: (imgEl && imgEl.getAttribute('src')) ? imgEl.src : '',
           cardW: parseFloat(c.el.style.width) || 480,
-          titleText: tEl ? tEl.textContent : '문제',
+          titleText: tEl ? tEl.textContent : '문서',
           baseX: c.baseX,
           baseY: c.baseY,
           pdfAnchor: (c.el._pdfAnchor || c.pdfAnchor) ? { ...(c.el._pdfAnchor || c.pdfAnchor) } : null,
@@ -4741,7 +4741,7 @@
           dataUrl: primaryProb.imgSrc || primaryProb.problemCardData.imgUrl || '',
           pdfCropRef: primaryProb.problemCardData.pdfCropRef || null,
           aspect: primaryProb.problemCardAspect || 0.65,
-          titleText: primaryProb.titleText || '문제',
+          titleText: primaryProb.titleText || '문서',
           pdfPageNum: primaryProb.problemCardData.pageNum || 1,
           cardStrokes: primaryProb.problemInkStrokes
         };
@@ -5275,7 +5275,7 @@
                 {
                   customX: typeof st.baseX === 'number' ? st.baseX : 104,
                   customY: typeof st.baseY === 'number' ? st.baseY : 50,
-                  customTitle: pAsset.titleText || '문제',
+                  customTitle: pAsset.titleText || '문서',
                   startMinimized: Boolean(st.min),
                   isPdfPageCard: Boolean(pAsset.isPdfPageCard),
                   pdfPageNum: pAsset.pdfPageNum || 1,
@@ -13528,7 +13528,7 @@
           if (postLoadSlide && postLoadSlide.audioSyncData && postLoadSlide.audioSyncData._isLazyAudioStub && typeof this.showImportantAlertModal === 'function') {
             this.showImportantAlertModal({
               title: '영상 불러오기 실패',
-              descHtml: '네트워크 연결이 불안정하여 해설 영상 데이터를 불러오지 못했습니다.<br>연결 상태를 확인한 뒤 다시 시도해 주세요.',
+              descHtml: '네트워크 연결이 불안정하여 설명 영상 데이터를 불러오지 못했습니다.<br>연결 상태를 확인한 뒤 다시 시도해 주세요.',
               isDanger: true
             });
           }
@@ -13638,7 +13638,7 @@
             category: 'ink',
             categoryLabel: '필기 · 펜 도구',
             name: '선택 / 이동 도구',
-            desc: '그래프·카드·객체 이동 및 조작으로 전환',
+            desc: '문서·객체 이동 및 화면 조작으로 전환',
             defaultKey: 'V',
             buttonIds: ['btnInkSelect', 'btnPillSelect'],
             baseTitle: '선택 / 이동'
@@ -13859,8 +13859,8 @@
             id: 'card_stamp_active',
             category: 'graph',
             categoryLabel: '그래프 · 수학 도구',
-            name: '캔버스에 고정',
-            desc: '선택한 그래프 창 또는 문제 카드를 캔버스에 고정',
+            name: '보드에 고정',
+            desc: '선택한 문서 카드를 보드에 고정',
             defaultKey: 'S'
           },
           {
@@ -13960,15 +13960,15 @@
             category: 'system',
             categoryLabel: '편집 · 녹화 · 시스템',
             name: '선택 항목 삭제',
-            desc: '선택된 그래프 곡선, 올가미 필기, 텍스트 라벨 삭제',
+            desc: '선택된 올가미 필기 및 텍스트 라벨 삭제',
             defaultKey: 'Delete'
           },
           {
             id: 'sys_copy_image',
             category: 'system',
             categoryLabel: '편집 · 녹화 · 시스템',
-            name: '그래프 이미지 복사',
-            desc: '선택한 그래프 창의 순수 그래프만 고화질 이미지로 복사',
+            name: '현재 화면 이미지 복사',
+            desc: '현재 보드 화면을 고화질 이미지로 복사',
             defaultKey: 'Ctrl+C'
           },
           {
@@ -13976,7 +13976,7 @@
             category: 'system',
             categoryLabel: '편집 · 녹화 · 시스템',
             name: '영상 녹화 시작 / 일시정지',
-            desc: '음성·필기·그래프 동기화 녹화 시작 또는 일시정지/재개',
+            desc: '음성·필기 동기화 녹화 시작 또는 일시정지/재개',
             defaultKey: '',
             buttonIds: ['btnAudioRecordToggle', 'btnAudioPauseRecord'],
             baseTitle: '녹화 시작 / 일시정지'
@@ -14463,7 +14463,7 @@
             if (this._recordingShortcutActionId === '__pc_screen_annotate__') {
               this._recordingShortcutActionId = null;
               this.setShortcutModalBanner(
-                '[스크린 판서 시작 / 종료] 단축키 입력을 취소했습니다.',
+                '[외부 화면 필기 시작 / 종료] 단축키 입력을 취소했습니다.',
                 'normal'
               );
               this.renderShortcutSettingsModalList();
@@ -14472,7 +14472,7 @@
             if (this._recordingShortcutActionId === '__pc_screen_toggle_ink__') {
               this._recordingShortcutActionId = null;
               this.setShortcutModalBanner(
-                '[스크린 판서: 필기 ⇄ 배경 조작] 단축키 입력을 취소했습니다.',
+                '[외부 화면 필기: 필기 ⇄ 배경 조작] 단축키 입력을 취소했습니다.',
                 'normal'
               );
               this.renderShortcutSettingsModalList();
@@ -14955,7 +14955,7 @@
           all: '전체 표시 (아이콘 + 필기바)',
           inkbar: '필기바만 표시'
         };
-        this.showToast(`🖥️ 스크린 판서 화면: ${modeLabels[cleanMode]}`);
+        this.showToast(`🖥️ 외부 화면 필기: ${modeLabels[cleanMode]}`);
       }
     }
 
@@ -15013,9 +15013,9 @@
         if (iconEnter) iconEnter.style.display = this.isScreenAnnotateMode ? 'none' : '';
         if (iconExit) iconExit.style.display = this.isScreenAnnotateMode ? '' : 'none';
         if (this.isScreenAnnotateMode) {
-          btnSa.title = saKeyDisp ? `스크린 판서 종료 (ESC / ${saKeyDisp})` : '스크린 판서 종료 (ESC)';
+          btnSa.title = saKeyDisp ? `외부 화면 필기 종료 (ESC / ${saKeyDisp})` : '외부 화면 필기 종료 (ESC)';
         } else {
-          btnSa.title = saKeyDisp ? `스크린 판서 (${saKeyDisp})` : '스크린 판서';
+          btnSa.title = saKeyDisp ? `외부 화면 필기 (${saKeyDisp})` : '외부 화면 필기';
         }
       }
 
@@ -15027,7 +15027,7 @@
           !this.isAllUIHidden
         );
         btnExitSa.style.display = showSoloExit ? 'flex' : 'none';
-        btnExitSa.title = saKeyDisp ? `스크린 판서 종료 (ESC / ${saKeyDisp})` : '스크린 판서 종료 (ESC)';
+        btnExitSa.title = saKeyDisp ? `외부 화면 필기 종료 (ESC / ${saKeyDisp})` : '외부 화면 필기 종료 (ESC)';
       }
     }
 
@@ -15053,13 +15053,13 @@
           promoCard.style.display = 'flex';
           if (envMode === 'mobile-tablet' || isMacHost) {
             if (promoText) {
-              promoText.textContent = 'Windows PC에서 graphly.net에 접속해 설치하시면 아래 기능을 모두 사용할 수 있습니다.';
+              promoText.textContent = 'Windows PC에서 penchat.net에 접속해 설치하시면 아래 기능을 모두 사용할 수 있습니다.';
             }
             if (dlLink) dlLink.style.display = 'none';
             if (promoSubHint) promoSubHint.style.display = 'none';
           } else {
             if (promoText) {
-              promoText.textContent = '바탕화면·한글·PPT 위 스크린 판서와 빠른 캡처(F8)를 바로 사용할 수 있습니다.';
+              promoText.textContent = '바탕화면·문서 위 화면 필기와 빠른 캡처(F8)를 바로 사용할 수 있습니다.';
             }
             if (dlLink) dlLink.style.display = 'inline-flex';
             if (promoSubHint) promoSubHint.style.display = 'block';
@@ -15136,14 +15136,14 @@
         : null;
       if (!dBridge) {
         if (typeof this.showToast === 'function') {
-          this.showToast('💻 스크린 판서는 Graphly PC 버전 전용 기능입니다.', { important: true });
+          this.showToast('💻 외부 화면 필기는 PC 설치 버전 전용 기능입니다.', { important: true });
         }
         return false;
       }
 
       if (this.isAudioRecording) {
         if (typeof this.showToast === 'function') {
-          this.showToast('⚠️ 음성 노트 녹화 중에는 스크린 판서를 켤 수 없습니다.');
+          this.showToast('⚠️ 녹화 중에는 외부 화면 필기를 켤 수 없습니다.');
         }
         return false;
       }
@@ -15466,12 +15466,12 @@
       if (cleanKey && this._draftPcScreenHotkey && this._draftPcScreenHotkey.toUpperCase() === cleanKey.toUpperCase()) {
         this._draftPcScreenHotkey = '';
         this._pcScreenHotkeyDirty = true;
-        clearedOther = '스크린 판서 시작 / 종료';
+        clearedOther = '외부 화면 필기 시작 / 종료';
       }
       if (cleanKey && this._draftPcScreenToggleHotkey && this._draftPcScreenToggleHotkey.toUpperCase() === cleanKey.toUpperCase()) {
         this._draftPcScreenToggleHotkey = '';
         this._pcScreenToggleHotkeyDirty = true;
-        clearedOther = clearedOther || '스크린 판서: 필기 ⇄ 배경 조작';
+        clearedOther = clearedOther || '외부 화면 필기: 필기 ⇄ 배경 조작';
       }
 
       this._draftPcCapture.hotkey = cleanKey;
@@ -15512,7 +15512,7 @@
       if (cleanKey && this._draftPcScreenToggleHotkey && this._draftPcScreenToggleHotkey.toUpperCase() === cleanKey.toUpperCase()) {
         this._draftPcScreenToggleHotkey = '';
         this._pcScreenToggleHotkeyDirty = true;
-        clearedOther = clearedOther || '스크린 판서: 필기 ⇄ 배경 조작';
+        clearedOther = clearedOther || '외부 화면 필기: 필기 ⇄ 배경 조작';
       }
       if (cleanKey && this._draftShortcuts) {
         this.getShortcutDefinitions().forEach(def => {
@@ -15531,17 +15531,17 @@
 
       if (clearedOther) {
         this.setShortcutModalBanner(
-          `기존 <strong>${clearedOther}</strong> 단축키가 해제되고 <strong>스크린 판서 시작 / 종료</strong>에 <strong>${this.formatShortcutKeyForDisplay(cleanKey)}</strong> 키가 지정되었습니다.`,
+          `기존 <strong>${clearedOther}</strong> 단축키가 해제되고 <strong>외부 화면 필기 시작 / 종료</strong>에 <strong>${this.formatShortcutKeyForDisplay(cleanKey)}</strong> 키가 지정되었습니다.`,
           'warning'
         );
       } else if (cleanKey) {
         this.setShortcutModalBanner(
-          `<strong>스크린 판서 시작 / 종료</strong> 단축키가 <strong>${this.formatShortcutKeyForDisplay(cleanKey)}</strong> 키로 지정되었습니다.`,
+          `<strong>외부 화면 필기 시작 / 종료</strong> 단축키가 <strong>${this.formatShortcutKeyForDisplay(cleanKey)}</strong> 키로 지정되었습니다.`,
           'normal'
         );
       } else {
         this.setShortcutModalBanner(
-          '<strong>스크린 판서 시작 / 종료</strong> 단축키가 해제되었습니다.',
+          '<strong>외부 화면 필기 시작 / 종료</strong> 단축키가 해제되었습니다.',
           'normal'
         );
       }
@@ -15561,7 +15561,7 @@
       if (cleanKey && this._draftPcScreenHotkey && this._draftPcScreenHotkey.toUpperCase() === cleanKey.toUpperCase()) {
         this._draftPcScreenHotkey = '';
         this._pcScreenHotkeyDirty = true;
-        clearedOther = clearedOther || '스크린 판서 시작 / 종료';
+        clearedOther = clearedOther || '외부 화면 필기 시작 / 종료';
       }
       if (cleanKey && this._draftShortcuts) {
         this.getShortcutDefinitions().forEach(def => {
@@ -15580,17 +15580,17 @@
 
       if (clearedOther) {
         this.setShortcutModalBanner(
-          `기존 <strong>${clearedOther}</strong> 단축키가 해제되고 <strong>스크린 판서: 필기 ⇄ 배경 조작</strong>에 <strong>${this.formatShortcutKeyForDisplay(cleanKey)}</strong> 키가 지정되었습니다.`,
+          `기존 <strong>${clearedOther}</strong> 단축키가 해제되고 <strong>외부 화면 필기: 필기 ⇄ 배경 조작</strong>에 <strong>${this.formatShortcutKeyForDisplay(cleanKey)}</strong> 키가 지정되었습니다.`,
           'warning'
         );
       } else if (cleanKey) {
         this.setShortcutModalBanner(
-          `<strong>스크린 판서: 필기 ⇄ 배경 조작</strong> 단축키가 <strong>${this.formatShortcutKeyForDisplay(cleanKey)}</strong> 키로 지정되었습니다.`,
+          `<strong>외부 화면 필기: 필기 ⇄ 배경 조작</strong> 단축키가 <strong>${this.formatShortcutKeyForDisplay(cleanKey)}</strong> 키로 지정되었습니다.`,
           'normal'
         );
       } else {
         this.setShortcutModalBanner(
-          '<strong>스크린 판서: 필기 ⇄ 배경 조작</strong> 단축키가 해제되었습니다.',
+          '<strong>외부 화면 필기: 필기 ⇄ 배경 조작</strong> 단축키가 해제되었습니다.',
           'normal'
         );
       }
@@ -15610,7 +15610,7 @@
           { token: 'btnRailUsageGuide', side: 'left', domId: 'btnRailUsageGuide', label: '사용법 안내', shortcutIds: [] },
           // 우측 바 (#rightActionToolbar) — #btnInkMode(필기) 고정
           { token: 'btnFullscreen', side: 'right', domId: 'btnFullscreen', svgSelector: '#iconFullscreenEnter svg', label: '전체화면', shortcutIds: ['sys_fullscreen_toggle'] },
-          { token: 'btnScreenAnnotate', side: 'right', domId: 'btnScreenAnnotate', svgSelector: '#iconScreenAnnotateEnter svg', label: '스크린 판서', shortcutIds: ['__pc_screen_annotate__'], pcOnly: true },
+          { token: 'btnScreenAnnotate', side: 'right', domId: 'btnScreenAnnotate', svgSelector: '#iconScreenAnnotateEnter svg', label: '외부 화면 필기', shortcutIds: ['__pc_screen_annotate__'], pcOnly: true },
           { token: 'btnHideAllUI', side: 'right', domId: 'btnHideAllUI', label: '메뉴 숨기기', shortcutIds: ['sys_toggle_hide_ui'] },
           { token: 'btnQuickOpenViewer', side: 'right', domId: 'btnQuickOpenViewer', label: '뷰어 미리보기', shortcutIds: ['viewer_open_preview'] },
           { token: 'wrapQuickExport', side: 'right', domId: 'btnExport', label: '내보내기', shortcutIds: ['sys_open_export'] },
@@ -16440,25 +16440,25 @@
         },
         {
           id: 'pc_screen_annotate',
-          name: '스크린 판서 시작 / 종료',
-          desc: '바탕화면·문서·영상 위에 투명 판서 · ESC로도 종료 · (기본값: F9)',
+          name: '외부 화면 필기 시작 / 종료',
+          desc: '바탕화면·문서·영상 위에 투명 필기 · ESC로도 종료 · (기본값: F9)',
           defaultKey: 'F9',
           curKey: curSaHotkey,
           curDisp: curSaDisp,
           recId: '__pc_screen_annotate__',
           editable: isDesktopApp,
-          keywords: '스크린 판서 투명 화면 필기 오버레이 pc 버전 전용 f9 esc'
+          keywords: '외부 화면 필기 투명 오버레이 pc 버전 전용 f9 esc'
         },
         {
           id: 'pc_screen_toggle_ink',
-          name: '스크린 판서: 필기 ⇄ 배경 조작',
-          desc: '스크린 판서 중 필기 모드와 배경 조작 모드 전환 · (기본값: F10)',
+          name: '외부 화면 필기: 필기 ⇄ 배경 조작',
+          desc: '외부 화면 필기 중 필기 모드와 배경 조작 모드 전환 · (기본값: F10)',
           defaultKey: 'F10',
           curKey: curToggleHotkey,
           curDisp: curToggleDisp,
           recId: '__pc_screen_toggle_ink__',
           editable: isDesktopApp,
-          keywords: '스크린 판서 필기 펜 배경 조작 선택 이동 전환 토글 복귀 pc 버전 전용 f10'
+          keywords: '외부 화면 필기 펜 배경 조작 선택 이동 전환 토글 복귀 pc 버전 전용 f10'
         }
       ];
 
@@ -16494,10 +16494,10 @@
         promoText.className = 'shortcut-pc-promo-text';
 
         if (envMode === 'mobile-tablet' || isMacHost) {
-          promoText.textContent = 'Windows PC에서 graphly.net에 접속해 Graphly PC 버전을 설치하시면 아래 단축키 기능을 모두 사용할 수 있습니다.';
+          promoText.textContent = 'Windows PC에서 penchat.net에 접속해 Penchat PC 버전을 설치하시면 아래 단축키 기능을 모두 사용할 수 있습니다.';
           promoBar.appendChild(promoText);
         } else {
-          promoText.textContent = 'Graphly PC 버전을 설치하시면 바탕화면·한글·PPT 위 스크린 판서와 빠른 캡처(F8)를 바로 사용할 수 있습니다.';
+          promoText.textContent = 'Penchat PC 버전을 설치하시면 바탕화면·문서 위 외부 화면 필기와 빠른 캡처(F8)를 바로 사용할 수 있습니다.';
           const dlLink = document.createElement('a');
           dlLink.href = 'downloads/GraphlySetup_Windows_x64.exe?v=1.2.15';
           dlLink.setAttribute('download', 'GraphlySetup_Windows_x64.exe');
@@ -16657,6 +16657,7 @@
       const defs = (activeCat === 'pc')
         ? []
         : this.getShortcutDefinitions().filter(def => {
+            if (this._isPenchatMode && def.category === 'graph') return false;
             if (activeCat !== 'all' && def.category !== activeCat) return false;
             if (query) {
               const curKeyDisp = this.formatShortcutKeyForDisplay(draft[def.id] || '').toLowerCase();
@@ -16668,7 +16669,7 @@
             return true;
           });
 
-      const pcSectionEl = this._buildPcExclusiveShortcutSection(activeCat, query);
+      const pcSectionEl = this._isPenchatMode ? null : this._buildPcExclusiveShortcutSection(activeCat, query);
 
       listEl.innerHTML = '';
 
@@ -16880,7 +16881,7 @@
       // 3. [사용법 & 공지사항 ➔ 단축키 안내] 탭의 단축키 목록도 실시간 동기화
       const guideGrid = document.getElementById('guideShortcutDynamicGrid');
       if (guideGrid) {
-        const assignedDefs = defs.filter(d => String(eff[d.id] || '').trim().length > 0);
+        const assignedDefs = defs.filter(d => (!this._isPenchatMode || d.category !== 'graph') && String(eff[d.id] || '').trim().length > 0);
         guideGrid.innerHTML = '';
         assignedDefs.forEach(def => {
           const item = document.createElement('div');
@@ -16900,7 +16901,7 @@
         const staticGuides = [
           { k: 'Space + 드래그', d: '캔버스 화면 이동 (Pan) · 마우스 휠 클릭 드래그도 동일' },
           { k: '마우스 휠 / 두 손가락 핀치', d: '화면 확대 · 축소 (Zoom)' },
-          { k: 'Ctrl + V', d: '클립보드 캡처 이미지를 문제 카드로 즉시 붙여넣기' },
+          { k: 'Ctrl + V', d: '클립보드 캡처 이미지를 새 페이지로 즉시 붙여넣기' },
           { k: '선 긋고 0.4초 정지', d: '반듯한 직선 / 수평 밑줄로 자동 보정 (Draw & Hold)' }
         ];
         staticGuides.forEach(sg => {

@@ -1790,7 +1790,7 @@
               <span class="pc-empty-ico">📄</span>
               <span>
                 <span class="pc-empty-name">PDF 문서</span>
-                <span class="pc-empty-desc">견적서·약관·교재 열기</span>
+                <span class="pc-empty-desc">견적서·보고서·계약서 열기</span>
               </span>
             </button>
           </div>
@@ -1934,7 +1934,7 @@
           const btnSnap = document.createElement('button');
           btnSnap.type = 'button';
           btnSnap.className = 'pc-ilb-btn is-kakao';
-          btnSnap.textContent = '🔗 상담 판서본 다시보기 링크 복사';
+          btnSnap.textContent = '🔗 방금 필기한 설명 노트 링크 복사';
           btnSnap.onclick = () => this.copyStaticPenchatNoteLink();
           actBox.appendChild(btnSnap);
         }

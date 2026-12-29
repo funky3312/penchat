@@ -7,7 +7,7 @@
     // ============================================================================
     // 🔗 [학생용/강사용 판서 페이지 + #1,#2 그래프 카드 + 전체 슬라이드 통째 클라우드 링크 생성/복원]
     // ============================================================================
-    _getActiveSlidesForExport(fallbackTitle = '공유된 수업 노트') {
+    _getActiveSlidesForExport(fallbackTitle = '공유된 설명 노트') {
       const ensurePdfDataUrls = (slides) => {
         if (!Array.isArray(slides)) return slides;
         slides.forEach(s => {
@@ -557,7 +557,7 @@
       return { pages, indices: pages.map((p) => p - 1), hasInput: true, hasInvalidToken };
     }
 
-    _getFilteredSlidesForExport(fallbackTitle = '공유된 수업 노트', scope = 'current', filterOpts = null) {
+    _getFilteredSlidesForExport(fallbackTitle = '공유된 설명 노트', scope = 'current', filterOpts = null) {
       const effScope = scope || this.exportScope || 'current';
       const effFilter = filterOpts || this.exportFilter || { includeProblem: true, includeGraph: true, includeInk: true, includeAudio: true };
       let slides = [];
@@ -2095,24 +2095,24 @@
 
     _getSmartViewerShareTitle(pkg = this._viewerPkg) {
       const rawTitle = (pkg && typeof pkg.title === 'string') ? pkg.title.trim() : '';
-      const isGenericTitle = !rawTitle || /^(?:공유\s*(?:수업|노트)|공유된\s*(?:수업\s*)?노트)/.test(rawTitle);
+      const isGenericTitle = !rawTitle || /^(?:공유\s*(?:수업|설명|노트)|공유된\s*(?:(?:수업|설명)\s*)?노트)/.test(rawTitle);
       let baseTitle = rawTitle;
       if (isGenericTitle && pkg && Array.isArray(pkg.playlistSlides) && pkg.playlistSlides.length > 0) {
         const curIdx = Math.max(0, Math.min(pkg.playlistSlides.length - 1, this._viewerSlideIdx || 0));
         const slideTitle = String((pkg.playlistSlides[curIdx] && pkg.playlistSlides[curIdx].slideTitle) || '').trim();
-        if (slideTitle && !/^(?:공유된?\s*(?:수업\s*)?노트|수업\s*노트|노트)$/.test(slideTitle)) {
+        if (slideTitle && !/^(?:공유된?\s*(?:(?:수업|설명)\s*)?노트|(?:수업|설명)\s*노트|노트)$/.test(slideTitle)) {
           baseTitle = pkg.playlistSlides.length > 1
             ? `${slideTitle} 외 ${pkg.playlistSlides.length - 1}장`
             : slideTitle;
         }
       }
-      if (!baseTitle) baseTitle = 'Graphly 노트';
+      if (!baseTitle) baseTitle = 'Penchat 설명 노트';
 
       const validBanner = this._getValidViewerPromoBanner(pkg);
       if (validBanner && validBanner.badgeText) {
         return `[${validBanner.badgeText}] ${baseTitle}`.slice(0, 70);
       }
-      return /^Graphly/i.test(baseTitle) ? baseTitle.slice(0, 70) : `Graphly · ${baseTitle}`.slice(0, 70);
+      return /^Penchat/i.test(baseTitle) ? baseTitle.slice(0, 70) : `Penchat · ${baseTitle}`.slice(0, 70);
     }
 
     _execCommandCopyTextFallback(val) {
@@ -2293,7 +2293,7 @@
           triggerBtn._needsSyncRetryCopy = false;
           this._flashViewerShareCopiedFeedback(triggerBtn, defaultLabel, copiedLabel);
         }
-        this.showToast('🔗 수업 노트 링크가 복사되었습니다! 친구에게 붙여넣어 공유해 보세요.');
+        this.showToast('🔗 설명 노트 링크가 복사되었습니다! 원하는 곳에 붙여넣어 전달하세요.');
       } else {
         if (triggerBtn) triggerBtn._needsSyncRetryCopy = true;
         this.showToast('⚠️ 자동 복사가 제한되었습니다. 공유 버튼을 한 번 더 눌러 복사해 주세요.');
@@ -4290,7 +4290,7 @@
           }
           const img = document.getElementById('smartNoteViewerImg');
           if (!img || !img.src) return;
-          const pngFileName = `Graphly_Note_${this._viewerSlideIdx + 1}_${Date.now()}.png`;
+          const pngFileName = `Penchat_Note_${this._viewerSlideIdx + 1}_${Date.now()}.png`;
           const env = (typeof this._detectInAppBrowserInfo === 'function') ? this._detectInAppBrowserInfo() : null;
           if (env && env.isInApp && env.isIOS) {
             try {
@@ -5593,7 +5593,7 @@
           if (initSlideCheck && initSlideCheck.audioSyncData && initSlideCheck.audioSyncData._isLazyAudioStub && typeof this.showImportantAlertModal === 'function') {
             this.showImportantAlertModal({
               title: '영상 불러오기 실패',
-              descHtml: '네트워크 연결이 불안정하여 해설 영상 데이터를 불러오지 못했습니다.<br>연결 상태를 확인한 뒤 다시 시도해 주세요.',
+              descHtml: '네트워크 연결이 불안정하여 설명 영상 데이터를 불러오지 못했습니다.<br>연결 상태를 확인한 뒤 다시 시도해 주세요.',
               isDanger: true
             });
           }
@@ -9030,7 +9030,7 @@
         const shouldDisableBtn = !hasSlideAudio || Boolean(this._isEnteringAudioLecture);
         btnWatchVideo.disabled = shouldDisableBtn;
         btnWatchVideo.setAttribute('aria-disabled', shouldDisableBtn ? 'true' : 'false');
-        btnWatchVideo.title = hasSlideAudio ? '해설 영상 보기' : '해설 영상 없음';
+        btnWatchVideo.title = hasSlideAudio ? '설명 영상 보기' : '설명 영상 없음';
       }
       const btnShareLink = document.getElementById('btnViewerShareLink');
       if (btnShareLink) {
@@ -10768,20 +10768,16 @@
       return new Promise((resolve) => {
         this._dismissExistingCloudDupResolveModal();
 
-        const fullTitleText = isGraphOnlyWithoutInk ? '문제와 그래프 가져오기' : '문제와 필기 가져오기';
-        const fullSubText = isGraphOnlyWithoutInk
-          ? '선생님이 세팅한 그래프와 문제를 함께 가져와 조작·풀이합니다'
-          : '기존 풀이와 그래프를 가져와 첨삭하거나 이어서 편집합니다';
+        const fullTitleText = '문서와 필기 함께 가져오기';
+        const fullSubText = '기존 필기와 메모를 유지한 채 내 보드에서 이어서 첨삭·편집합니다';
         const probBtnDisabledAttr = hasProblemLayer ? '' : ' disabled aria-disabled="true"';
         const probBtnDisabledCls = hasProblemLayer ? '' : ' is-disabled';
         const probTitleText = hasProblemLayer
-          ? (isGraphOnlyWithoutInk ? '문제만 가져오기 (그래프 제외)' : '문제만 가져오기')
-          : '문제만 가져오기 (문제 이미지 없음)';
+          ? '원본 문서만 가져오기 (필기 제외)'
+          : '원본 문서만 가져오기 (문서 이미지 없음)';
         const probSubText = hasProblemLayer
-          ? (isGraphOnlyWithoutInk
-            ? '세팅된 그래프 없이 순수 문제 이미지만 가져와 직접 풀어봅니다'
-            : '필기·그래프 없이 순수 문제만 가져와 직접 풀어봅니다')
-          : '이 노트에는 분리된 문제 이미지나 PDF 배경이 없습니다';
+          ? '필기 없이 깨끗한 원본 문서만 가져와 새로 작성합니다'
+          : '이 노트에는 분리된 문서 이미지나 PDF 배경이 없습니다';
 
         const backdrop = document.createElement('div');
         backdrop.id = 'modalCloudDupResolve';
@@ -11103,7 +11099,7 @@
       if (this.isLessonPlaylistActive && Array.isArray(this.lessonPlaylistSlides) && this.lessonPlaylistSlides.length > 0) {
         this.saveCurrentSlideIntoPlaylist();
       }
-      const rawSlides = this._getActiveSlidesForExport('내 풀이');
+      const rawSlides = this._getActiveSlidesForExport('내 첨삭 노트');
       if (!rawSlides || !rawSlides.length) return;
 
       const activeIdx = (this.isLessonPlaylistActive && typeof this.lessonPlaylistIndex === 'number')
@@ -11322,10 +11318,8 @@
           if (typeof this.showToast === 'function') {
             this.showToast(
               chosenImportMode === 'problem_only'
-                ? '📝 문제만 내 캔버스로 가져왔습니다.'
-                : (isGraphOnlyWithoutInk
-                  ? '📐 문제와 그래프를 내 캔버스로 가져왔습니다.'
-                  : '✏️ 문제와 필기를 내 캔버스로 가져왔습니다.')
+                ? '📄 원본 문서만 내 보드로 가져왔습니다.'
+                : '✏️ 문서와 필기를 내 보드로 가져왔습니다.'
             );
           }
           return;
@@ -12097,7 +12091,7 @@
           accumPages += sc;
           preDraftEntries.push({
             originLibraryId: String(it.id),
-            title: String(it.title || '수업 노트'),
+            title: String(it.title || '설명 노트'),
             folder: String(it.folder || ''),
             slideCount: sc,
             hasAudio: this._itemLikelyHasAudio(it),
@@ -12131,7 +12125,7 @@
           const isTrashed = this._isCloudItemTrashed(liveIt);
           return {
             originLibraryId: String(liveIt.id),
-            title: String(liveIt.title || ref.title || '수업 노트'),
+            title: String(liveIt.title || ref.title || '설명 노트'),
             folder: String(isTrashed ? (liveIt.originalFolder || liveIt.folder || '') : (liveIt.folder || '')),
             slideCount: Math.max(1, Number(liveIt.slideCount) || Number(ref.slideCount) || 1),
             hasAudio: this._itemLikelyHasAudio(liveIt) || Boolean(ref.hasAudio),
@@ -12338,7 +12332,7 @@
         }
         draft.push({
           originLibraryId: targetId,
-          title: String(noteItem.title || '수업 노트'),
+          title: String(noteItem.title || '설명 노트'),
           folder: String(noteItem.folder || ''),
           slideCount: sc,
           hasAudio: this._itemLikelyHasAudio(noteItem),
@@ -12371,7 +12365,7 @@
         }
         draft.push({
           originLibraryId: String(it.id),
-          title: String(it.title || '수업 노트'),
+          title: String(it.title || '설명 노트'),
           folder: String(it.folder || ''),
           slideCount: sc,
           hasAudio: this._itemLikelyHasAudio(it),
@@ -12439,7 +12433,7 @@
           ? `<span class="pl-picker-crumb">${this._escapeHtmlStr(this._cleanCloudFolderPathLabel(noteFolder).replace(/\//g, ' / '))}</span>`
           : '';
         const audHtml = hasAud
-          ? `<span class="pl-meta-pill" title="음성 해설 포함"><svg width="10.5" height="10.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg><span>음성</span></span>`
+          ? `<span class="pl-meta-pill" title="음성 설명 포함"><svg width="10.5" height="10.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg><span>음성</span></span>`
           : '';
 
         const row = document.createElement('div');
@@ -12632,7 +12626,7 @@
         const meta = (srcItem.vaultLayerMeta && typeof srcItem.vaultLayerMeta === 'object') ? srcItem.vaultLayerMeta : {};
         return {
           originLibraryId: String(srcItem.id),
-          title: String(srcItem.title || '수업 노트'),
+          title: String(srcItem.title || '설명 노트'),
           folder: String(srcItem.folder || ''),
           slideCount: Math.max(1, Number(srcItem.slideCount) || 1),
           hasAudio: Boolean(meta.au ? meta.au.exists !== false : this._itemLikelyHasAudio(srcItem)),
@@ -12670,7 +12664,7 @@
           const allowSnap = Boolean(isFullVisual && r.hasSnapLayer !== false && vr.snapKey);
           return {
             originLibraryId: String(r.originLibraryId || ''),
-            title: String(r.title || '문항'),
+            title: String(r.title || '페이지'),
             slideCount: Math.max(1, Number(r.slideCount) || 1),
             vaultRefs: {
               skeletonKey: vr.skeletonKey,
@@ -13287,7 +13281,7 @@
     _resolveRefPlaylistSlideDisplayTitle(rawSlideTitle, sourceNoteTitle, localIdx = 0, entrySlideCount = 1, fallbackGlobalIdx = 0) {
       const src = String(sourceNoteTitle || '').trim();
       const raw = String(rawSlideTitle || '').trim();
-      const isGenericSrc = !src || /^(?:문항|수업\s*노트|노트|공유\s*노트)$/.test(src);
+      const isGenericSrc = !src || /^(?:문항|페이지|(?:수업|설명)\s*노트|노트|공유\s*노트)$/.test(src);
       if (!isGenericSrc) {
         if (entrySlideCount <= 1) {
           return src;
@@ -13298,7 +13292,7 @@
         return `${src} (${localIdx + 1})`;
       }
       if (raw) return raw;
-      return `문항 ${fallbackGlobalIdx + 1}`;
+      return `페이지 ${fallbackGlobalIdx + 1}`;
     }
 
     async _resolveRefPlaylistLibraryItemFull(playlistItem, skipLocalCache = false) {
@@ -13500,7 +13494,7 @@
 
         runtimeEntries.push({
           entryIdx,
-          title: ref.title || '문항',
+          title: ref.title || '페이지',
           vaultRefs: vr,
           entryFilter,
           skeletonData: { ...sk, slides: sk.slides.slice(0, allowedCount) },

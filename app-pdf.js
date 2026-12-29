@@ -97,7 +97,7 @@
           this._filePickerOpenedAt = performance.now();
           restoreDefaultCursorForFilePicker();
           if (typeof this._syncGraphlyFileInputAcceptForDevice === 'function') {
-            this._syncGraphlyFileInputAcceptForDevice(fileInput, '.pdf,.png,.jpg,.jpeg,.webp,.graphly');
+            this._syncGraphlyFileInputAcceptForDevice(fileInput, '.pdf,.png,.jpg,.jpeg,.webp,.penchat');
           }
           fileInput.value = '';
           fileInput.click();
@@ -169,7 +169,7 @@
           const graphlyFile = imageFiles.length === 0
             ? rawFiles.find(f => f && (typeof this._isGraphlyFileName === 'function'
               ? this._isGraphlyFileName(f.name)
-              : (f.name && /\.graphly$/i.test(f.name.trim()))))
+              : (f.name && /\.penchat$/i.test(f.name.trim()))))
             : null;
 
           // 0) .graphly 전용 수업 파일: 미저장 편집 보호창에서 [취소] 시 열려 있던 모달(클라우드/PDF)이 닫히지 않도록 선(先) 처리
@@ -226,7 +226,7 @@
             return;
           }
 
-          this.showToast('⚠️ PDF, 이미지 또는 Graphly 파일(.graphly)만 열 수 있습니다.');
+          this.showToast('⚠️ PDF, 이미지 또는 Penchat 파일(.penchat)만 열 수 있습니다.');
         };
       }
 
@@ -429,7 +429,7 @@
             return;
           }
           if (!pdfFile && !hasImage) {
-            this.showToast('⚠️ PDF, 이미지 또는 Graphly 파일(.graphly)만 열 수 있습니다.');
+            this.showToast('⚠️ PDF, 이미지 또는 Penchat 파일(.penchat)만 열 수 있습니다.');
           }
         }
       });
@@ -442,7 +442,7 @@
     }
 
     loadSamplePdf() {
-      this.showToast('⏳ 2025 수능 수학 샘플 시험지를 여는 중입니다...');
+      this.showToast('⏳ 샘플 문서를 여는 중입니다...');
       try {
         const b64 = 'JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA1OTUgODQyXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIgL0YyIDYgMCBSID4+ID4+ID4+CmVuZG9iago0IDAgb2JqCjw8IC9MZW5ndGggMjA4OCA+PgpzdHJlYW0KCnEKMC45IDAuOSAwLjkgcmcKMC41IHcKMzAgODA1IDUzNSAwLjUgcmUgZgozMCAzNSA1MzUgMC41IHJlIGYKUQoKQlQKL0YxIDE1IFRmCjAuMSAwLjEgMC4xIHJnCjMwIDgxNSBUZAooMjAyNSBDb2xsZWdlIFNjaG9sYXN0aWMgQWJpbGl0eSBUZXN0IC0gTWF0aGVtYXRpY3MgKE1vY2sgRXhhbSkpIFRqCkVUCgpCVAovRjEgMTAgVGYKMC4zIDAuMyAwLjMgcmcKNTEwIDgxNSBUZAooUGFnZSAxIC8gMSkgVGoKRVQKCnEKMC44IDAuOCAwLjggcmcKMC41IHcKMjk3IDUwIDAuNSA3MzAgcmUgZgpRCgolIExlZnQgQ29sdW1uOiBQcm9ibGVtIDE0CkJUCi9GMiAxMyBUZgowIDAgMCByZwozNSA3NzAgVGQKKFtQcm9ibGVtIDE0XSBDdWJpYyBGdW5jdGlvbiAmIFJhdGlvIEd1aWRlKSBUagpFVAoKQlQKL0YxIDEwLjUgVGYKMC4xNSAwLjE1IDAuMTUgcmcKMzUgNzQ1IFRkCihMZXQgZih4KSA9IHheMyAtIDN4IGJlIGEgY3ViaWMgZnVuY3Rpb24uKSBUagpFVAoKQlQKL0YxIDEwLjUgVGYKMzUgNzI1IFRkCihGaW5kIHRoZSBsb2NhbCBtYXhpbXVtLCBsb2NhbCBtaW5pbXVtLCBhbmQgaW5mbGVjdGlvbiBwb2ludHMuKSBUagpFVAoKQlQKL0YxIDEwLjUgVGYKMzUgNzA1IFRkCihEZXRlcm1pbmUgdGhlIG51bWJlciBvZiByZWFsIHJvb3RzIG9mIGVxdWF0aW9uIGYoeCkgPSB0LikgVGoKRVQKCkJUCi9GMSAxMCBUZgowLjI1IDAuMjUgMC4yNSByZwozNSA2NzAgVGQKKCgxKSBMb2NhbCBtYXhpbXVtIGF0IHggPSAtMSwgeSA9IDIpIFRqCkVUCgpCVAovRjEgMTAgVGYKMzUgNjUwIFRkCigoMikgTG9jYWwgbWluaW11bSBhdCB4ID0gMSwgeSA9IC0yKSBUagpFVAoKQlQKL0YxIDEwIFRmCjM1IDYzMCBUZAooKDMpIFN5bW1ldHJ5IGNlbnRlciAoaW5mbGVjdGlvbikgYXQgKDAsIDApKSBUagpFVAoKQlQKL0YxIDEwIFRmCjM1IDYxMCBUZAooKDQpIDI6MSBhbmQgMTpzcXJ0KDMpIHJhdGlvIHByb3BlcnRpZXMgaG9sZCBzdHJpY3RseS4pIFRqCkVUCgolIFJpZ2h0IENvbHVtbjogUHJvYmxlbSAyMiAoS2lsbGVyKQpCVAovRjIgMTMgVGYKMCAwIDAgcmcKMzE1IDc3MCBUZAooW1Byb2JsZW0gMjJdIFF1YXJ0aWMgRnVuY3Rpb24gJiBTeW1tZXRyeSkgVGoKRVQKCkJUCi9GMSAxMC41IFRmCjAuMTUgMC4xNSAwLjE1IHJnCjMxNSA3NDUgVGQKKExldCBnKHgpID0geF40IC0gMnheMiBiZSBhIHN5bW1ldHJpYyBXLXNoYXBlIHF1YXJ0aWMuKSBUagpFVAoKQlQKL0YxIDEwLjUgVGYKMzE1IDcyNSBUZAooRGV0ZXJtaW5lIHRoZSB2YWx1ZXMgb2YgdCBmb3Igd2hpY2ggfGcoeCkgLSB0fCBpcykgVGoKRVQKCkJUCi9GMSAxMC41IFRmCjMxNSA3MDUgVGQKKGRpZmZlcmVudGlhYmxlIGZvciBhbGwgcmVhbCBudW1iZXJzIGV4Y2VwdCBhdCBleGFjdGx5IDIgcG9pbnRzLikgVGoKRVQKCkJUCi9GMSAxMCBUZgowLjI1IDAuMjUgMC4yNSByZwozMTUgNjcwIFRkCigoQSkgSGVpZ2h0IGRpZmZlcmVuY2U6IERlbHRhIHkgPSBhICogcF40KSBUagpFVAoKQlQKL0YxIDEwIFRmCjMxNSA2NTAgVGQKKChCKSAxOnNxcnQoMikgcmF0aW8gZ3VpZGUgYmV0d2VlbiBleHRyZW1hIGFuZCByb290cy4pIFRqCkVUCgpCVAovRjEgMTAgVGYKMzE1IDYzMCBUZAooKEMpIEhvcml6b250YWwgdGFuZ2VudCBzbmFwIGFuZCAzRCBoYW5kbGUgY29udHJvbHMuKSBUagpFVAoKJSBEZWNvcmF0aXZlIEJveCBmb3IgUHJvYmxlbSAxNApxCjAuOTYgMC45NyAwLjk5IHJnCjAuNSAwLjYgMC44IFJHCjEgdwozNSA0ODAgMjM1IDEwMCByZSBCClEKCkJUCi9GMiAxMSBUZgowLjEgMC4zIDAuNiByZwo0NSA1NjAgVGQKKFtIaW50IENhcmQ6IEdyYXBoIE1hc3RlciBDcm9wXSkgVGoKRVQKCkJUCi9GMSA5LjUgVGYKMC4yIDAuMiAwLjIgcmcKNDUgNTM1IFRkCihEcmFnIGEgYm94IGFyb3VuZCB0aGlzIHByb2JsZW0gY2FyZCB0byBjcm9wISkgVGoKRVQKCkJUCi9GMSA5LjUgVGYKNDUgNTE1IFRkCihJdCB3aWxsIGltbWVkaWF0ZWx5IHBpbiB0byB0aGUgdG9wLWxlZnQgYmxhY2tib2FyZC4pIFRqCkVUCgpCVAovRjEgOS41IFRmCjQ1IDQ5NSBUZAooMS1zZWNvbmQgY3JvcCAmIGluZmluaXRlIGJsYWNrYm9hcmQgcGVuIHRlYWNoaW5nISkgVGoKRVQKCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PCAvVHlwZSAvRm9udCAvU3VidHlwZSAvVHlwZTEgL0Jhc2VGb250IC9IZWx2ZXRpY2EgPj4KZW5kb2JqCjYgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhLUJvbGQgPj4KZW5kb2JqCnhyZWYKMCA3CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDU4IDAwMDAwIG4gCjAwMDAwMDAxMTUgMDAwMDAgbiAKMDAwMDAwMDI1MSAwMDAwMCBuIAowMDAwMDAyMzkxIDAwMDAwIG4gCjAwMDAwMDI0NjEgMDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA3IC9Sb290IDEgMCBSID4+CnN0YXJ0eHJlZgoyNTM2CiUlRU9GCg==';
         const binaryStr = atob(b64);
@@ -451,7 +451,7 @@
         for (let i = 0; i < len; i++) {
           bytes[i] = binaryStr.charCodeAt(i);
         }
-        return this.loadPdfFromArrayBuffer(bytes.buffer, '2025_수능_수학_모의고사.pdf');
+        return this.loadPdfFromArrayBuffer(bytes.buffer, '샘플_문서.pdf');
       } catch (err) {
         console.error('샘플 PDF 파싱 실패:', err);
         const fileInput = document.getElementById('pdfFileInput');
@@ -493,7 +493,7 @@
           : (this._activeLessonPdfDocUid ? String(this._activeLessonPdfDocUid) : '');
         const meta = {
           pdfDocUid: docUid,
-          fileName: this.pdfFileName || '교재.pdf',
+          fileName: this.pdfFileName || '문서.pdf',
           currentPage: this.pdfCurrentPage || 1,
           scrollTop: typeof this.savedPdfScrollTop === 'number' ? this.savedPdfScrollTop : 0,
           scrollLeft: typeof this.savedPdfScrollLeft === 'number' ? this.savedPdfScrollLeft : 0,
@@ -555,7 +555,7 @@
               const tx = db.transaction('last_pdf', 'readwrite');
               tx.objectStore('last_pdf').put({
                 bytes: uint8Bytes,
-                fileName: fileName || '교재.pdf',
+                fileName: fileName || '문서.pdf',
                 currentPage: this.pdfCurrentPage || 1,
                 scrollTop: this.savedPdfScrollTop || 0,
                 scrollLeft: this.savedPdfScrollLeft || 0,
@@ -2829,8 +2829,8 @@
         }, { passive: true, capture: true });
       }
       pill.textContent = (this.lessonTeachingMode === 'page')
-        ? '페이지 추가는 우상단 [+] · 새 파일은 초기화 후 열기'
-        : '문제 추가는 우상단 [+] · 새 파일은 초기화 후 열기';
+        ? '페이지 추가는 상단 [+ 자료추가] · 새 파일은 초기화 후 열기'
+        : '자료 추가는 상단 [+ 자료추가] · 새 파일은 초기화 후 열기';
       const rect = btnImport.getBoundingClientRect();
       pill.style.left = `${Math.round(rect.right + 10)}px`;
       pill.style.top = `${Math.round(rect.top + rect.height * 0.5)}px`;
@@ -2952,11 +2952,11 @@
         }
         this.togglePdfCropMode(false, { silentToast: true });
         this.showToast(addedCount > 0
-          ? '✋ 이동 상태: 다음 문제로 옮긴 뒤 [연속 캡처 (X)]를 눌러 계속 추가하세요'
+          ? '✋ 이동 상태: 다음 영역으로 옮긴 뒤 [연속 캡처 (X)]를 눌러 계속 추가하세요'
           : '✋ 연속 캡처 꺼짐: 드래그하여 PDF 화면을 이동할 수 있습니다');
       } else {
         this.togglePdfCropMode(true, { silentToast: true });
-        this.showToast('📑 문제 영역을 드래그하면 다음 슬라이드로 자동 추가됩니다');
+        this.showToast('📑 원하는 영역을 드래그하면 다음 페이지로 자동 추가됩니다');
       }
     }
 
@@ -3203,9 +3203,9 @@
       this.render();
 
       if (recs.length === 1) {
-        this.showToast(`✂️ p.${firstRec.pageNum} 문제가 고정되었습니다! 문제 위나 빈 캔버스 어디든 바로 필기하세요.`);
+        this.showToast(`✂️ p.${firstRec.pageNum} 영역이 배치되었습니다! 문서 위나 여백 어디든 바로 필기하세요.`);
       } else {
-        this.showToast(`📑 ${recs.length}개 문제를 슬라이드로 추가했습니다! [${targetIdx + 1}번 캔버스]부터 바로 수업하세요.`);
+        this.showToast(`📑 ${recs.length}개 영역을 페이지로 추가했습니다! [${targetIdx + 1}번 페이지]부터 바로 설명을 시작하세요.`);
       }
     }
 
@@ -3443,7 +3443,7 @@
           }
         }
         if (!this.pdfDoc && this._cachedPdfBytes && this._cachedPdfBytes.byteLength > 0) {
-          await this.loadPdfFromArrayBuffer(this._cachedPdfBytes, this.pdfFileName || '교재.pdf', { preserveScroll: true, skipIdbSave: true });
+          await this.loadPdfFromArrayBuffer(this._cachedPdfBytes, this.pdfFileName || '문서.pdf', { preserveScroll: true, skipIdbSave: true });
           this.closePdfModal();
         }
       }
@@ -6899,7 +6899,7 @@
       const statusText = document.getElementById('pdfCropStatusText');
       if (statusText) {
         if (this.isPdfCropModeActive) {
-          statusText.innerHTML = '<b>문제 영역을 네모로 드래그하세요</b>';
+          statusText.innerHTML = '<b>원하는 문서 영역을 네모로 드래그하세요</b>';
         } else {
           statusText.innerHTML = '';
         }
@@ -6911,13 +6911,13 @@
         if (forceVal === null) {
           if (this.isPdfCropModeActive) {
             this.showToast(this._isPdfBatchCropMode
-              ? '📑 연속 캡처: 문제 영역을 드래그하면 슬라이드로 자동 추가됩니다'
-              : '✂️ 영역 캡처 켜짐: 원하는 문제 영역을 네모로 드래그하세요 (연속 추가는 옆 [연속 캡처])');
+              ? '📑 연속 캡처: 문서 영역을 드래그하면 페이지로 자동 추가됩니다'
+              : '✂️ 영역 캡처 켜짐: 원하는 문서 영역을 네모로 드래그하세요 (연속 추가는 옆 [연속 캡처])');
           } else {
             this.showToast('✋ 영역 캡처 꺼짐: 드래그하여 PDF 화면을 이동할 수 있습니다');
           }
         } else if (this.isPdfCropModeActive) {
-          this.showToast('✂️ 문제 영역을 네모로 드래그하세요');
+          this.showToast('✂️ 원하는 문서 영역을 네모로 드래그하세요');
         }
       }
 
@@ -8287,9 +8287,9 @@
 
               const totalBatch = this._pdfBatchSessionRecords.length;
               if (totalBatch === 1) {
-                this.showToast(`✓ #${insertedSlideNum} 슬라이드 추가됨! 이동 후 [연속 캡처 (X)]로 다음 문제를 추가하세요`);
+                this.showToast(`✓ #${insertedSlideNum} 페이지 추가됨! 이동 후 [연속 캡처 (X)]로 다음 영역을 추가하세요`);
               } else {
-                this.showToast(`✓ #${insertedSlideNum} 슬라이드 추가됨 (연속 ${totalBatch}개 · Enter로 캔버스 이동)`);
+                this.showToast(`✓ #${insertedSlideNum} 페이지 추가됨 (연속 ${totalBatch}개 · Enter로 보드 이동)`);
               }
               return;
             }
@@ -8364,11 +8364,11 @@
                 this._injectPostSlideDeleteUndoEntry(
                   preSingleCropSnap,
                   appendToCurrent
-                    ? '↺ 현재 캔버스에 추가한 문제를 취소했습니다'
-                    : '↺ 추가한 캡처 문제를 취소했습니다',
+                    ? '↺ 현재 페이지에 추가한 영역을 취소했습니다'
+                    : '↺ 추가한 캡처 영역을 취소했습니다',
                   appendToCurrent
-                    ? '↻ 현재 캔버스에 문제 다시 추가됨'
-                    : '↻ 캡처 문제 다시 추가됨'
+                    ? '↻ 현재 페이지에 영역 다시 추가됨'
+                    : '↻ 캡처 영역 다시 추가됨'
                 );
               }
               this.syncLessonPlaylistNavBarUI();
@@ -8380,8 +8380,8 @@
               if (appendToCurrent && preSingleCropSnap && typeof this._injectPostSlideDeleteUndoEntry === 'function') {
                 this._injectPostSlideDeleteUndoEntry(
                   preSingleCropSnap,
-                  '↺ 현재 캔버스에 추가한 문제를 취소했습니다',
-                  '↻ 현재 캔버스에 문제 다시 추가됨'
+                  '↺ 현재 페이지에 추가한 영역을 취소했습니다',
+                  '↻ 현재 페이지에 영역 다시 추가됨'
                 );
               }
               this.syncLessonPlaylistNavBarUI();
@@ -8407,7 +8407,7 @@
             }
             this.setActiveInkTool('pen');
             this.render();
-            this.showToast(`✂️ p.${pageNum} 문제가 고정되었습니다! 문제 위나 빈 캔버스 어디든 바로 필기하세요.`);
+            this.showToast(`✂️ p.${pageNum} 영역이 배치되었습니다! 문서 위나 여백 어디든 바로 필기하세요.`);
           }
         }
       };

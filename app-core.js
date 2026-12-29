@@ -376,7 +376,7 @@ class GraphApp {
 
     // [🎨 칠판 / 바탕색 테마 엔진: 기본 초록 칠판]
     this.canvasThemes = {
-      chalkboard: { name: '초록 칠판', bg: '#003333', axis: '#ffffff', grid: 'rgba(255, 255, 255, 0.16)', vfBorder: 'rgba(255, 255, 255, 0.15)', isLight: false },
+      chalkboard: { name: '다크 그린', bg: '#003333', axis: '#ffffff', grid: 'rgba(255, 255, 255, 0.16)', vfBorder: 'rgba(255, 255, 255, 0.15)', isLight: false },
       dark_charcoal: { name: '다크 차콜', bg: '#1e272e', axis: '#ffffff', grid: 'rgba(255, 255, 255, 0.10)', vfBorder: 'rgba(255, 255, 255, 0.12)', isLight: false },
       white_paper: { name: '화이트 페이퍼', bg: '#ffffff', axis: '#2d3436', grid: 'rgba(0, 0, 0, 0.085)', vfBorder: 'rgba(0, 0, 0, 0.18)', isLight: true },
       deep_black: { name: '딥 블랙', bg: '#080808', axis: '#ffffff', grid: 'rgba(255, 255, 255, 0.08)', vfBorder: 'rgba(255, 255, 255, 0.12)', isLight: false },
@@ -1412,7 +1412,7 @@ class GraphApp {
         ? this._sanitizeCardImageUrl(pc.imgSrc || '')
         : (pc.imgSrc || '');
       if (pImg) pImg.src = safePcImgSrc;
-      if (pTitle) pTitle.textContent = pc.titleText || '문제';
+      if (pTitle) pTitle.textContent = pc.titleText || '문서';
       if (pToggle) pToggle.textContent = pc.toggleText || '▾';
       pWidget.classList.toggle('minimized', Boolean(pc.minimized));
       pWidget.classList.remove('card-ink-active');
@@ -5525,7 +5525,7 @@ class GraphApp {
     if (this.showVirtualStylus) {
       this.showToast('🖊️ 펜 포인터 표시 켜짐 (액정타블렛·PC 권장)');
     } else {
-      this.showToast('🖊️ 펜 포인터 표시 꺼짐 (아이패드·전자칠판 권장)');
+      this.showToast('🖊️ 펜 포인터 표시 꺼짐 (아이패드·태블릿 권장)');
     }
   }
 
@@ -9212,7 +9212,7 @@ class GraphApp {
 
     const ensureValidExportScopeBeforeAction = () => {
       if (this.exportScope !== 'range') return true;
-      const allSlidesNow = this._getActiveSlidesForExport('수업 노트');
+      const allSlidesNow = this._getActiveSlidesForExport('설명 노트');
       const total = Math.max(1, allSlidesNow.length);
       const strictRes = evaluateStrictShareRange(this.exportRangeSpec || '', total);
       if (!strictRes.hasInput || strictRes.invalidSyntax || strictRes.isIncomplete || strictRes.outOfRange || strictRes.pages.length === 0) {
@@ -9253,7 +9253,7 @@ class GraphApp {
           targetBtn._fxResetTimer = null;
         }
         if (targetLbl === lblModalSavePng) {
-          const allSlidesNow = this._getActiveSlidesForExport('수업 노트');
+          const allSlidesNow = this._getActiveSlidesForExport('설명 노트');
           const effCntNow = resolveEffectiveSlideCountNow(allSlidesNow);
           targetLbl.textContent = effCntNow > 1 ? `PDF 저장 (${effCntNow}장)` : 'PDF 저장';
         } else {
@@ -9267,7 +9267,7 @@ class GraphApp {
     this.triggerExportBtnSuccess = triggerExportBtnSuccess;
 
     const syncFilterUI = () => {
-      const allSlides = this._getActiveSlidesForExport('수업 노트');
+      const allSlides = this._getActiveSlidesForExport('설명 노트');
       const totalCnt = allSlides.length;
       if (lblTotalCount) lblTotalCount.textContent = `(${totalCnt})`;
       if (lblQuickTotalNum) lblQuickTotalNum.textContent = String(totalCnt);
@@ -9343,8 +9343,8 @@ class GraphApp {
       if (btnStage3) btnStage3.classList.toggle('active', isStage3);
 
       const parts = [];
-      if (incP) parts.push('문제');
-      if (incG) parts.push('그래프');
+      if (incP) parts.push('문서');
+      if (!this._isPenchatMode && incG) parts.push('그래프');
       if (incI) parts.push('필기');
       if (incA) parts.push('음성');
       const effSlideCnt = resolveEffectiveSlideCountNow(allSlides);
@@ -9363,7 +9363,7 @@ class GraphApp {
         lblSummary.textContent = `${scopeText}의 [${parts.join(' + ')}] 영역만 깔끔한 직사각형으로 자동 스캔하여 내보냅니다.`;
       }
 
-      const isAllLayersSelected = Boolean(incP && incG && incI && incA);
+      const isAllLayersSelected = Boolean(incP && (this._isPenchatMode || incG) && incI && incA);
       const trimmedRangeSpec = String(this.exportRangeSpec || '').trim();
       const isCustomRangeSelected = Boolean(totalCnt > 1 && this.exportScope === 'range' && trimmedRangeSpec);
       const isFilterCustomized = Boolean(!isAllLayersSelected || isCustomRangeSelected);
@@ -9377,7 +9377,7 @@ class GraphApp {
         const layerLabel = isAllLayersSelected ? '모든 항목 포함' : `${parts.join('+')}만`;
         if (totalCnt <= 1) {
           lblSmartFilterText.textContent = isAllLayersSelected
-            ? '모든 항목 포함 (문제·그래프·필기·음성)'
+            ? '모든 항목 포함 (문서·필기·음성)'
             : `포함: ${layerLabel}`;
         } else {
           lblSmartFilterText.textContent = isCustomRangeSelected
@@ -9592,7 +9592,7 @@ class GraphApp {
       });
       inpScopeRange.addEventListener('blur', () => {
         if (!String(inpScopeRange.value || '').trim() && this.exportScope === 'range') {
-          const allNow = this._getActiveSlidesForExport('수업 노트');
+          const allNow = this._getActiveSlidesForExport('설명 노트');
           this.exportScope = (allNow && allNow.length > 1) ? 'all' : 'current';
           syncFilterAndInvalidateCache();
         } else {
@@ -9605,7 +9605,7 @@ class GraphApp {
         if (val.trim()) {
           this.exportScope = 'range';
         } else {
-          const allNow = this._getActiveSlidesForExport('수업 노트');
+          const allNow = this._getActiveSlidesForExport('설명 노트');
           this.exportScope = (allNow && allNow.length > 1) ? 'all' : 'current';
         }
         syncFilterAndInvalidateCache();
@@ -9619,7 +9619,7 @@ class GraphApp {
           e.preventDefault();
           inpScopeRange.value = '';
           this.exportRangeSpec = '';
-          const allNow = this._getActiveSlidesForExport('수업 노트');
+          const allNow = this._getActiveSlidesForExport('설명 노트');
           this.exportScope = (allNow && allNow.length > 1) ? 'all' : 'current';
           syncFilterAndInvalidateCache();
           inpScopeRange.blur();
@@ -9680,7 +9680,7 @@ class GraphApp {
     if (btnModalSavePng) {
       btnModalSavePng.onclick = async () => {
         if (!ensureValidExportScopeBeforeAction()) return;
-        const allSlides = this._getActiveSlidesForExport('수업 노트');
+        const allSlides = this._getActiveSlidesForExport('설명 노트');
         const effCnt = resolveEffectiveSlideCountNow(allSlides);
         const origLabel = effCnt > 1 ? `PDF 저장 (${effCnt}장)` : 'PDF 저장';
         await this.downloadExportImages(this.exportScope, this.exportFilter);
@@ -9711,7 +9711,7 @@ class GraphApp {
         );
         const needsWorkspaceBackup = Boolean(isFiltered || isPartialSingleScopeOnPlaylist);
         if (needsWorkspaceBackup) {
-          const rawBackupSlides = this._getActiveSlidesForExport('수업 노트');
+          const rawBackupSlides = this._getActiveSlidesForExport('설명 노트');
           this._localEditBackupBeforeFilteredPreview = {
             isPlaylist: Boolean(this.isLessonPlaylistActive),
             index: this.lessonPlaylistIndex || 0,
@@ -9765,7 +9765,7 @@ class GraphApp {
       if (defaultScope === 'all' || defaultScope === 'current') {
         this.exportScope = defaultScope;
       } else {
-        const allSlides = this._getActiveSlidesForExport('수업 노트');
+        const allSlides = this._getActiveSlidesForExport('설명 노트');
         this.exportScope = (allSlides && allSlides.length > 1) ? 'all' : 'current';
       }
       // 내보내기 창을 열 때는 항상 4개 항목 전체 선택(통합 마스터본)을 기본값으로 초기화
@@ -9789,7 +9789,7 @@ class GraphApp {
         };
       }
       if (this.exportScope === 'range' && !String(this.exportRangeSpec || '').trim()) {
-        const allSlides = this._getActiveSlidesForExport('수업 노트');
+        const allSlides = this._getActiveSlidesForExport('설명 노트');
         this.exportScope = (allSlides && allSlides.length > 1) ? 'all' : 'current';
       }
       if (inpScopeRange && inpScopeRange.value !== String(this.exportRangeSpec || '')) {
@@ -9988,7 +9988,7 @@ class GraphApp {
         renderQr(finalUrl);
         const dataUrl = qrCanvas.toDataURL('image/png');
         const link = document.createElement('a');
-        link.download = `Graphly_QR_${Date.now()}.png`;
+        link.download = `Penchat_QR_${Date.now()}.png`;
         link.href = dataUrl;
         link.click();
         if (typeof this.refreshShareTierNoticeUI === 'function') this.refreshShareTierNoticeUI();
@@ -10160,7 +10160,7 @@ class GraphApp {
             const inpCloudTitle = document.getElementById('inputCloudSaveTitle');
             if (inpCloudTitle) inpCloudTitle.value = typedTitle;
           }
-          const fallbackSlideTitle = typedTitle || '수업 노트';
+          const fallbackSlideTitle = typedTitle || '설명 노트';
           const slides = this._getFilteredSlidesForExport(fallbackSlideTitle, this.exportScope, effectiveFilter);
           const title = typedTitle || (typeof this._allocateNextLocalAutoDateTimeTitle === 'function'
             ? this._allocateNextLocalAutoDateTimeTitle()

@@ -1613,7 +1613,7 @@
             return;
           }
           if (typeof this._syncGraphlyFileInputAcceptForDevice === 'function') {
-            this._syncGraphlyFileInputAcceptForDevice(inpUploadLocalFiles, '.graphly');
+            this._syncGraphlyFileInputAcceptForDevice(inpUploadLocalFiles, '.penchat');
           }
           inpUploadLocalFiles.value = '';
           inpUploadLocalFiles.click();
@@ -1827,64 +1827,19 @@
       // 📌 [코드 내장형 공지 · 업데이트 노트 데이터] — 신규 패치 시 배열 상단에 객체만 추가하면 자동 반영
       const GRAPHLY_NOTICE_ITEMS = [
         {
-          id: '20261123_desktop_v120',
+          id: '20261229_penchat_v200',
           pinned: true,
           defaultOpen: true,
-          tag: 'PC 버전',
-          title: 'Graphly Windows 설치형 안내 (v1.2.9)',
+          tag: '정식 오픈',
+          title: 'Penchat v2.0 정식 서비스 오픈 안내',
           date: '2026. 12',
-          descHtml: '주소창 없이 넓은 화면으로 판서하고, 외부 문서 위 투명 판서와 빠른 캡처를 사용할 수 있습니다.',
+          descHtml: '견적서 · 보고서 · 계약서 · 첨삭 자료 위에 그리며 원테이크 연속 녹화 및 실시간 화면공유 링크를 0초 만에 전달하는 Penchat이 정식 오픈되었습니다.',
           bulletsHtml: [
-            '<strong class="guide-em">투명 스크린 판서 (F9):</strong> 한글·PDF·영상 위에 바로 필기하며, 바탕화면 <strong class="guide-em">Graphly Screen</strong> 아이콘으로 단독 실행할 수 있습니다.',
-            '<strong class="guide-em">빠른 영역 캡처 (F8):</strong> 외부 화면의 문제를 드래그해 즉시 캔버스로 가져옵니다.'
+            '<strong class="guide-em">원테이크 다중 페이지 녹화:</strong> 여러 페이지를 자유롭게 오가며 설명하고 [중단 · 링크복사]를 누르는 즉시 링크가 복사됩니다.',
+            '<strong class="guide-em">통화 중 무음 실시간 공유:</strong> 전화 상담을 끊지 않고 링크 하나로 고객 화면에 실시간 필기와 레이저 포인터를 생중계합니다.',
+            '<strong class="guide-em">초경량 무설치 뷰어:</strong> 상대방은 앱 설치 없이 0.2초 만에 고화질 문서와 음성 설명을 열람하고 필기 획을 눌러 해당 설명을 바로 들을 수 있습니다.'
           ],
-          hasDesktopDownload: true
-        },
-        {
-          id: '20261130_update_v286',
-          pinned: false,
-          defaultOpen: false,
-          tag: '업데이트',
-          title: '클라우드 보관함 개편 · PDF 최적화 · 숙제 자동 보관',
-          date: '2026. 11. 30',
-          bulletsHtml: [
-            '<strong class="guide-em">클라우드 탐색기:</strong> 폴더 생성·이동·사본 복사 및 최신순·이름순 정렬을 지원합니다.',
-            '<strong class="guide-em">대용량 PDF · 메모리 최적화:</strong> 다중 페이지 즉시 삽입 및 태블릿 메모리 안정성을 개선했습니다.',
-            '<strong class="guide-em">내보내기(Ctrl+S) · 숙제 보관:</strong> Ctrl+S로 내보내기 창이 열리며, 공유 링크별 학생 풀이가 7일간 자동 유지됩니다.',
-            '<strong class="guide-em">PC 버전 v1.2.8:</strong> <strong class="guide-em">Graphly Screen</strong> 단독 바로가기 분리 및 멀티모니터 위치 기억을 지원합니다.'
-          ]
-        },
-        {
-          id: '20261124_update_v220',
-          pinned: false,
-          defaultOpen: false,
-          tag: '업데이트',
-          title: '도형 5종 · 내 클립 보관함 · PDF 연속 캡처 추가',
-          date: '2026. 11. 24',
-          bulletsHtml: [
-            '<strong class="guide-em">도형 5종 작도:</strong> 필기바·리모컨 및 단축키(Q·B·W·F·R)로 직선·호·원·사각형·삼각형을 그립니다.',
-            '<strong class="guide-em">내 클립 (K):</strong> 자주 쓰는 도형·표를 올가미로 저장해 두고 초성 검색으로 바로 불러옵니다.',
-            '<strong class="guide-em">PDF 연속 캡처 (X):</strong> PDF 창에서 여러 문항을 연속 드래그해 슬라이드로 한 번에 추가합니다.',
-            '<strong class="guide-em">녹화 안정성 강화:</strong> 기존 녹화 덮어쓰기 확인 및 마이크 상태 안내 모달이 추가되었습니다.'
-          ]
-        },
-        {
-          id: '20261120_tablet_browser',
-          pinned: false,
-          defaultOpen: false,
-          tag: '권장 환경',
-          title: '웹 버전 펜 타블렛 권장 브라우저 안내',
-          date: '2026. 11. 20',
-          descHtml: '웹에서 펜 타블렛(와콤 등) 사용 시 펜 반응이 빠르고 포인터가 유지되는 <strong class="guide-em">Microsoft Edge</strong>를 권장합니다. (PC 설치 파일 다운로드는 Chrome 권장)'
-        },
-        {
-          id: '20261101_grand_open',
-          pinned: false,
-          defaultOpen: false,
-          tag: '안내',
-          title: 'Graphly 정식 서비스 오픈 안내',
-          date: '2026. 11',
-          descHtml: '그래프 시각화 · 전자칠판 필기 · PDF 교재 · 해설 녹화 올인원 스튜디오 Graphly 정식 서비스가 시작되었습니다.'
+          hasDesktopDownload: false
         }
       ];
 
@@ -2153,7 +2108,7 @@
             this._restoreDefaultCursorForFilePicker();
           }
           if (typeof this._syncGraphlyFileInputAcceptForDevice === 'function') {
-            this._syncGraphlyFileInputAcceptForDevice(inpImportFile, '.graphly');
+            this._syncGraphlyFileInputAcceptForDevice(inpImportFile, '.penchat');
           }
           inpImportFile.value = '';
           inpImportFile.click();
@@ -2196,7 +2151,7 @@
               const dropOverlay = document.getElementById('pdfDropOverlay');
               if (dropOverlay) dropOverlay.style.display = 'none';
             }
-            if (typeof this._blockActionDuringAudioRecording === 'function' && this._blockActionDuringAudioRecording('⚠️ 녹화 중에는 다른 수업 파일을 열 수 없습니다. 녹화를 종료한 뒤 열어 주세요.')) {
+            if (typeof this._blockActionDuringAudioRecording === 'function' && this._blockActionDuringAudioRecording('⚠️ 녹화 중에는 다른 노트 파일을 열 수 없습니다. 녹화를 종료한 뒤 열어 주세요.')) {
               return;
             }
             this.importGraphlyDeckFile(graphlyFile);
@@ -3077,7 +3032,7 @@
 
     // 같은 폴더 안에서 사용 가능한 다음 번호 이름 생성 — 예: "파일명 (2)", "파일명 (3)"
     _getNextAvailableCloudTitle(baseTitle, folderPath = '', excludeId = null) {
-      const cleanBase = String(baseTitle || '수업 노트').trim().replace(/\s*\(\d+\)$/, '').trim() || '수업 노트';
+      const cleanBase = String(baseTitle || '설명 노트').trim().replace(/\s*\(\d+\)$/, '').trim() || '설명 노트';
       if (!this._findDuplicateCloudItem(cleanBase, folderPath, excludeId)) {
         return cleanBase;
       }
@@ -3313,7 +3268,7 @@
         delete it.deletedAt;
         delete it.originalFolder;
         it.folder = canonFolder;
-        const desiredTitle = String(it.title || '수업 노트').trim() || '수업 노트';
+        const desiredTitle = String(it.title || '설명 노트').trim() || '설명 노트';
         if (this._findDuplicateCloudItem(desiredTitle, canonFolder, it.id)) {
           it.title = this._getNextAvailableCloudTitle(desiredTitle, canonFolder, it.id);
         } else {
@@ -3609,8 +3564,8 @@
         this._dismissExistingCloudDupResolveModal();
         const f = filterOpts || {};
         const layerDefs = [
-          { key: 'includeProblem', label: '문제' },
-          { key: 'includeGraph', label: '그래프' },
+          { key: 'includeProblem', label: '원본 문서' },
+          ...(this._isPenchatMode ? [] : [{ key: 'includeGraph', label: '그래프' }]),
           { key: 'includeInk', label: '필기' },
           { key: 'includeAudio', label: '음성' }
         ];
@@ -4073,13 +4028,13 @@
         );
         const isDeck = slides.length > 1 || Boolean((resolvedSrc && resolvedSrc.isPlaylist) || sourceItem.isPlaylist);
         const summaryText = (resolvedSrc && resolvedSrc.summary) || sourceItem.summary || (isDeck
-          ? `📚 ${slides.length}문항 통째 수업 · ${this._buildSlideSummaryBadge(slides[0])}`
+          ? `📄 ${slides.length}페이지 전체 노트 · ${this._buildSlideSummaryBadge(slides[0])}`
           : this._buildSlideSummaryBadge(slides[0]));
 
         const mergedItemObj = {
           id: dupTarget.id,
           title: finalTitle,
-          tags: sourceItem.tags || dupTarget.tags || (isDeck ? '#통째수업' : '#수학그래프'),
+          tags: sourceItem.tags || dupTarget.tags || (isDeck ? '#설명노트' : '#문서브리핑'),
           folder: finalFolder,
           summary: summaryText,
           isPlaylist: isDeck,
@@ -4283,7 +4238,7 @@
         if (typeof this._pinSlidePdfDocUidsToBatchSet === 'function') {
           this._pinSlidePdfDocUidsToBatchSet(slides);
         }
-        const title = (customTitle && String(customTitle).trim()) || resolved.title || 'Graphly_Note';
+        const title = (customTitle && String(customTitle).trim()) || resolved.title || 'Penchat_Note';
         const tags = resolved.tags || '#노트';
         const fullFilter = { includeProblem: true, includeGraph: true, includeInk: true, includeAudio: true };
         return await this.exportGraphlyDeckFile(title, tags, slides, fullFilter);
@@ -4315,7 +4270,7 @@
       let lastSavedPack = null;
       for (let idx = 0; idx < selectedFiles.length; idx++) {
         const it = selectedFiles[idx];
-        const baseTitle = String((it && it.title) || `Graphly_Note_${idx + 1}`).trim() || `Graphly_Note_${idx + 1}`;
+        const baseTitle = String((it && it.title) || `Penchat_Note_${idx + 1}`).trim() || `Penchat_Note_${idx + 1}`;
         let uniqueTitle = baseTitle;
         let seq = 2;
         while (usedLowerNames.has(uniqueTitle.toLowerCase())) {
@@ -4414,8 +4369,8 @@
                   const cloneSlide = fileClones[sIdx];
                   if (!cloneSlide.slideTitle) {
                     cloneSlide.slideTitle = fileClones.length > 1
-                      ? `${resolved.title || '문항'} (${sIdx + 1})`
-                      : (resolved.title || `문항 ${combinedSlides.length + 1}`);
+                      ? `${resolved.title || '페이지'} (${sIdx + 1})`
+                      : (resolved.title || `페이지 ${combinedSlides.length + 1}`);
                   }
                   combinedSlides.push(cloneSlide);
                 }
@@ -4429,13 +4384,13 @@
                 }
                 const cloneSlide = this._fastCloneSlideValue(resolved.slideData);
                 this._isolateDeckSlideUidsAndAudioJumps([cloneSlide], usedMergeSlideUids, usedMergeSessionIds, false);
-                cloneSlide.slideTitle = resolved.title || cloneSlide.slideTitle || `문항 ${combinedSlides.length + 1}`;
+                cloneSlide.slideTitle = resolved.title || cloneSlide.slideTitle || `페이지 ${combinedSlides.length + 1}`;
                 combinedSlides.push(cloneSlide);
               }
               if (exceededMaxLimit) break;
             }
             if (exceededMaxLimit) {
-              this.showToast(`⚠️ 한 번에 최대 ${maxSlides}문항까지만 열 수 있습니다. 선택 파일 수를 줄여 주세요.`);
+              this.showToast(`⚠️ 한 번에 최대 ${maxSlides}페이지까지만 열 수 있습니다. 선택 파일 수를 줄여 주세요.`);
               return;
             }
             if (hasVaultLayerFailure || !combinedSlides.length) {
@@ -4996,7 +4951,7 @@
           destFolder,
           sameAsSourceFolder,
           action: 'copy',
-          finalTitle: String(it.title || '수업 노트').trim() || '수업 노트'
+          finalTitle: String(it.title || '설명 노트').trim() || '설명 노트'
         };
       });
 
@@ -5011,7 +4966,7 @@
       }
 
       const computeNextSimTitle = (baseTitle, destF) => {
-        const cleanBase = String(baseTitle || '수업 노트').trim().replace(/\s*\(\d+\)$/, '').trim() || '수업 노트';
+        const cleanBase = String(baseTitle || '설명 노트').trim().replace(/\s*\(\d+\)$/, '').trim() || '설명 노트';
         if (!simMap.has(simKey(destF, cleanBase))) return cleanBase;
         let n = 2;
         while (n < 1000) {
@@ -5073,7 +5028,7 @@
           }
         } else {
           plan.action = 'copy';
-          plan.finalTitle = String(plan.item.title || '수업 노트').trim() || '수업 노트';
+          plan.finalTitle = String(plan.item.title || '설명 노트').trim() || '설명 노트';
           simMap.set(k, { title: plan.finalTitle, folder: plan.destFolder });
         }
       }
@@ -5146,7 +5101,7 @@
 
           const isDeck = slides.length > 1 || Boolean(resolvedSrc.isPlaylist || srcItem.isPlaylist);
           const summaryText = resolvedSrc.summary || srcItem.summary || (isDeck
-            ? `📚 ${slides.length}문항 통째 수업 · ${this._buildSlideSummaryBadge(slides[0])}`
+            ? `📄 ${slides.length}페이지 전체 노트 · ${this._buildSlideSummaryBadge(slides[0])}`
             : this._buildSlideSummaryBadge(slides[0]));
           const newItemId = 'lib_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
           const canonDestFolder = plan.destFolder
@@ -5157,7 +5112,7 @@
           const newItemObj = {
             id: newItemId,
             title: plan.finalTitle,
-            tags: srcItem.tags || resolvedSrc.tags || (isDeck ? '#통째수업' : '#수학그래프'),
+            tags: srcItem.tags || resolvedSrc.tags || (isDeck ? '#설명노트' : '#문서브리핑'),
             folder: canonDestFolder,
             summary: summaryText,
             isPlaylist: isDeck,
@@ -5306,7 +5261,7 @@
       }
 
       const computeNextSimTitle = (baseTitle, destF) => {
-        const cleanBase = String(baseTitle || '수업 노트').trim().replace(/\s*\(\d+\)$/, '').trim() || '수업 노트';
+        const cleanBase = String(baseTitle || '설명 노트').trim().replace(/\s*\(\d+\)$/, '').trim() || '설명 노트';
         if (!simMap.has(simKey(destF, cleanBase))) return cleanBase;
         let n = 2;
         while (n < 1000) {
@@ -7982,7 +7937,7 @@
         : (isSuccess
           ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
           : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>');
-      const resolvedTitle = title || (isLoading ? '결제 승인 확인 중...' : (isSuccess ? `Graphly ${isPremium ? 'Premium' : 'Pro'} 결제가 완료되었습니다` : '결제 안내'));
+      const resolvedTitle = title || (isLoading ? '결제 승인 확인 중...' : (isSuccess ? `Penchat ${isPremium ? 'Premium' : 'Pro'} 결제가 완료되었습니다` : '결제 안내'));
       const numAmt = Number(amount) || 0;
       const formattedAmt = numAmt > 0 ? `${numAmt.toLocaleString('ko-KR')}원 (VAT 포함)` : '';
       let formattedExp = '';
@@ -7998,8 +7953,8 @@
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
       }[ch]));
       const benefitHighlightText = isPremium
-        ? '클라우드 20GB · 내 그래프·클립 각 100개 · 영구 링크 · 홍보배너 활성화'
-        : '클라우드 5GB · 내 그래프·클립 각 30개 · 무제한 공유(7일) 활성화';
+        ? '클라우드 20GB · 내 클립 100개 · 영구 링크 · 홍보배너 활성화'
+        : '클라우드 5GB · 내 클립 30개 · 무제한 공유(7일) 활성화';
       const resolvedButtonLabel = buttonText || '확인';
 
       backdrop.innerHTML = `
@@ -8301,7 +8256,7 @@
                 amount: numAmount,
                 uid: targetOwnerUid,
                 planCode: resolvedPlanCode,
-                planName: planName || 'Graphly 이용권',
+                planName: planName || 'Penchat 이용권',
                 idToken: bearerToken
               })
             });
@@ -8441,9 +8396,9 @@
             this.showTossPaymentResultModal({
               status: 'success',
               tier: activatedTier,
-              title: `Graphly ${activatedTier === 'premium' ? 'Premium' : 'Pro'} 결제가 완료되었습니다`,
+              title: `Penchat ${activatedTier === 'premium' ? 'Premium' : 'Pro'} 결제가 완료되었습니다`,
               message: `결제가 최종 승인되어 모든 ${activatedTier === 'premium' ? 'Premium' : 'Pro'} 기능이 즉시 활성화되었습니다.`,
-              planName: (data && data.planName) || planName || `Graphly ${activatedTier === 'premium' ? 'Premium' : 'Pro'} 이용권`,
+              planName: (data && data.planName) || planName || `Penchat ${activatedTier === 'premium' ? 'Premium' : 'Pro'} 이용권`,
               amount: (data && data.amount) || numAmount,
               expiresAt: (activatedTier === 'premium' ? nextMeta.premiumExpiresAt : nextMeta.proExpiresAt) || nextMeta.expiresAt
             });
@@ -8546,7 +8501,7 @@
         if (typeof window !== 'undefined' && window.location && window.location.search.includes('paymentStatus=success')) {
           const pendingUid = localStorage.getItem('graphly_pending_payment_uid') || (this.cloudUser && this.cloudUser.uid) || '';
           const pendingPlanCode = localStorage.getItem('graphly_pending_payment_plan_code') || '';
-          const pendingPlanName = localStorage.getItem('graphly_pending_payment_plan') || 'Graphly 이용권';
+          const pendingPlanName = localStorage.getItem('graphly_pending_payment_plan') || 'Penchat 이용권';
           const pendingIdToken = localStorage.getItem('graphly_pending_payment_id_token') || '';
           const params = new URLSearchParams(window.location.search);
           const paidPaymentKey = params.get('paymentKey') || '';
@@ -11088,11 +11043,11 @@
           document.body.appendChild(backdrop);
         }
         const titleText = isRecording
-          ? '현재 강의 녹화가 진행 중입니다'
+          ? '현재 설명 녹화가 진행 중입니다'
           : '로그아웃하시겠습니까?';
         const descText = isRecording
-          ? '지금 로그아웃하면 녹화 중인 음성과 판서 내용이 모두 초기화됩니다. 정말 로그아웃하시겠습니까?'
-          : '로그아웃하면 현재 화면의 판서·슬라이드 내용이 초기화됩니다. 저장하지 않은 작업이 있다면 먼저 보관함에 저장해 주세요.';
+          ? '지금 로그아웃하면 녹화 중인 음성과 필기 내용이 모두 초기화됩니다. 정말 로그아웃하시겠습니까?'
+          : '로그아웃하면 현재 화면의 필기·페이지 내용이 초기화됩니다. 저장하지 않은 작업이 있다면 먼저 보관함에 저장해 주세요.';
 
         backdrop.innerHTML = `
           <div class="smart-modal-card pricing-login-notice-card" role="alertdialog" aria-modal="true" aria-labelledby="lblCloudLogoutConfirmTitle">
@@ -11605,8 +11560,8 @@
         : (isSelectedYearly ? 'PRO_1Y' : 'PRO_1M');
       const selectedAmount = tier === 'premium' ? premPrice : proPrice;
       const selectedName = tier === 'premium'
-        ? (isSelectedYearly ? 'Graphly Premium 1년 이용권 (365일)' : 'Graphly Premium 1개월 이용권 (30일)')
-        : (isSelectedYearly ? 'Graphly Pro 1년 이용권 (365일)' : 'Graphly Pro 1개월 이용권 (30일)');
+        ? (isSelectedYearly ? 'Penchat Premium 1년 이용권 (365일)' : 'Penchat Premium 1개월 이용권 (30일)')
+        : (isSelectedYearly ? 'Penchat Pro 1년 이용권 (365일)' : 'Penchat Pro 1개월 이용권 (30일)');
 
       this._selectedProPlan = {
         code: selectedCode,
@@ -11640,7 +11595,7 @@
         if (el) el.textContent = txt;
       };
       setTxt('lblPlanFreeCloud', this.formatBytesHuman(cfg.freeMaxCloudBytes));
-      setTxt('lblPlanFreeGraphs', `각 ${cfg.freeMaxCustomGraphs}개`);
+      setTxt('lblPlanFreeGraphs', `${cfg.freeMaxCustomGraphs}개`);
       setTxt('lblPlanFreeRec', `${Math.round((cfg.freeMaxRecordMs || 3600000) / 60000)}분`);
       setTxt('lblPlanFreeShare', `1일 ${cfg.freeShareDailyLimit || 5}개 · ${cfg.freeShareExpiryDays || 3}일 만료`);
       setTxt('lblPlanFreeLive', `1일 ${cfg.freeLiveDailyLimit || 1}회 · ${cfg.freeLiveDurationMin || 10}분`);
@@ -11648,7 +11603,7 @@
       setTxt('lblPlanProPrice', `${proPrice.toLocaleString('ko-KR')}원`);
       setTxt('lblPlanProCycleUnit', proUnitText);
       setTxt('lblPlanProCloud', this.formatBytesHuman(cfg.proMaxCloudBytes));
-      setTxt('lblPlanProGraphs', `각 ${cfg.proMaxCustomGraphs}개`);
+      setTxt('lblPlanProGraphs', `${cfg.proMaxCustomGraphs}개`);
       setTxt('lblPlanProRec', `${Math.round((cfg.proMaxRecordMs || 3600000) / 60000)}분`);
       setTxt('lblPlanProShareDays', `${cfg.proShareExpiryDays || 7}일 만료`);
       setTxt('lblPlanProLive', `${cfg.proLiveMaxViewers || 3}명`);
@@ -11658,7 +11613,7 @@
       setTxt('lblPlanPremiumPrice', `${premPrice.toLocaleString('ko-KR')}원`);
       setTxt('lblPlanPremiumCycleUnit', premUnitText);
       setTxt('lblPlanPremiumCloud', this.formatBytesHuman(cfg.premiumMaxCloudBytes));
-      setTxt('lblPlanPremiumGraphs', `각 ${cfg.premiumMaxCustomGraphs}개`);
+      setTxt('lblPlanPremiumGraphs', `${cfg.premiumMaxCustomGraphs}개`);
       setTxt('lblPlanPremiumRec', `${Math.round((cfg.premiumMaxRecordMs || 3600000) / 60000)}분`);
       setTxt('lblPlanPremiumShare', '영구 링크');
       setTxt('lblPlanPremiumLive', `${cfg.premiumLiveMaxViewers || 5}명`);
@@ -11799,15 +11754,15 @@
       const cfg = this.getSubscriptionQuotaConfig();
       const plan = this._selectedProPlan || {
         code: 'PRO_1M',
-        name: 'Graphly Pro 1개월 이용권 (30일)',
+        name: 'Penchat Pro 1개월 이용권 (30일)',
         amount: Number(cfg.proMonthlyPrice) || 4900
       };
       const planCode = this._inferPlanCodeFromOrder('', plan.amount, plan.code);
       const planMap = {
-        PRO_1M: { amount: Number(cfg.proMonthlyPrice) || 4900, name: 'Graphly Pro 1개월 이용권 (30일)' },
-        PRO_1Y: { amount: Number(cfg.proYearlyPrice) || 49000, name: 'Graphly Pro 1년 이용권 (365일)' },
-        PREMIUM_1M: { amount: Number(cfg.premiumMonthlyPrice) || 9900, name: 'Graphly Premium 1개월 이용권 (30일)' },
-        PREMIUM_1Y: { amount: Number(cfg.premiumYearlyPrice) || 99000, name: 'Graphly Premium 1년 이용권 (365일)' }
+        PRO_1M: { amount: Number(cfg.proMonthlyPrice) || 4900, name: 'Penchat Pro 1개월 이용권 (30일)' },
+        PRO_1Y: { amount: Number(cfg.proYearlyPrice) || 49000, name: 'Penchat Pro 1년 이용권 (365일)' },
+        PREMIUM_1M: { amount: Number(cfg.premiumMonthlyPrice) || 9900, name: 'Penchat Premium 1개월 이용권 (30일)' },
+        PREMIUM_1Y: { amount: Number(cfg.premiumYearlyPrice) || 99000, name: 'Penchat Premium 1년 이용권 (365일)' }
       };
       const chosen = planMap[planCode] || planMap.PRO_1M;
       const planAmount = chosen.amount;
@@ -11865,14 +11820,14 @@
         this._setAccountAuthInlineStatus(msg, isError);
       };
       if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') {
-        const fileMsg = '로컬 파일(file://)에서는 Google OAuth가 제한됩니다. graphly.net 또는 아이디 로그인을 이용해 주세요.';
+        const fileMsg = '로컬 파일(file://)에서는 Google OAuth가 제한됩니다. penchat.net 또는 아이디 로그인을 이용해 주세요.';
         showAccountInlineNotice(fileMsg, true);
         this.showToast(fileMsg);
         return;
       }
       const inAppInfo = this._detectInAppBrowserInfo();
       if (inAppInfo.isInApp) {
-        const curUrl = (typeof window !== 'undefined' && window.location) ? window.location.href : 'https://graphly.net';
+        const curUrl = (typeof window !== 'undefined' && window.location) ? window.location.href : 'https://penchat.net';
         const boxEmailLogin = document.getElementById('cloudEmailLoginBox');
         if (boxEmailLogin) {
           boxEmailLogin.style.display = 'flex';
@@ -13353,7 +13308,7 @@
               dataUrl: (imgEl && imgEl.getAttribute('src')) ? imgEl.src : '',
               pdfCropRef: (c.pdfCropRef || c.el._pdfCropRef) ? { ...(c.pdfCropRef || c.el._pdfCropRef) } : null,
               cardW: parseFloat(c.el.style.width) || 460,
-              titleText: titleEl ? titleEl.textContent : '문제',
+              titleText: titleEl ? titleEl.textContent : '문서',
               baseX: c.baseX,
               baseY: c.baseY,
               zIndex: c.el.style.zIndex || '',
@@ -13424,7 +13379,7 @@
       const slideObj = {
         version: '2.0',
         slideUid: resolvedSlideUid,
-        slideTitle: title || (hasPrimaryProblem && pTitle ? pTitle.textContent : '문항'),
+        slideTitle: title || (hasPrimaryProblem && pTitle ? pTitle.textContent : '페이지'),
         timestamp: Date.now(),
         historyJson: this._getCompactHistoryObject(),
         isGraphCovered: Boolean(this.isGraphCovered),
@@ -13490,7 +13445,7 @@
           imgSrc: savedLiveProb
             ? (savedLiveProb.imgSrc || (effProbData && effProbData.imgUrl) || '')
             : ((pImg && pImg.getAttribute('src')) ? pImg.src : (effProbData && effProbData.imgUrl ? effProbData.imgUrl : '')),
-          titleText: savedLiveProb ? (savedLiveProb.titleText || '문제') : (pTitle ? pTitle.textContent : '문제'),
+          titleText: savedLiveProb ? (savedLiveProb.titleText || '문서') : (pTitle ? pTitle.textContent : '문서'),
           toggleText: pToggle ? pToggle.textContent : '▾',
           minimized: pWidget.classList.contains('minimized'),
           pipLocked: pWidget.classList.contains('pip-locked-mode'),
@@ -13739,7 +13694,7 @@
             pImg.src = safePcImgSrc;
           }
         }
-        if (pTitle) pTitle.textContent = pc.titleText || '문제';
+        if (pTitle) pTitle.textContent = pc.titleText || '문서';
         if (pToggle) pToggle.textContent = pc.toggleText || (pc.minimized ? '▸' : '▾');
         pWidget.classList.toggle('minimized', Boolean(pc.minimized));
         pWidget.classList.add('pip-locked-mode');
@@ -13785,7 +13740,7 @@
           this.spawnExtraProblemCard(effEpUrl, ep.pdfPageNum || 1, ep.cardW || 460, null, {
             customX: ep.baseX,
             customY: ep.baseY,
-            customTitle: ep.titleText || '문제',
+            customTitle: ep.titleText || '문서',
             startMinimized: ep.isMin,
             isPdfPageCard: ep.isPdfPageCard,
             pdfPageNum: ep.pdfPageNum,
@@ -14233,11 +14188,11 @@
       }
       const gCards = (slideData.primaryGraphCard ? 1 : 0) + (Array.isArray(slideData.extraGraphs) ? slideData.extraGraphs.length : 0);
       const pCards = (slideData.primaryProblemCard ? 1 : 0) + (Array.isArray(slideData.extraProblems) ? slideData.extraProblems.length : 0);
-      if (slideData.audioSyncData && slideData.audioSyncData.durationMs > 0) parts.push('🎙️음성강의');
-      if (pCards > 0) parts.push(`문제카드 ${pCards}개`);
+      if (slideData.audioSyncData && slideData.audioSyncData.durationMs > 0) parts.push('🎙️음성설명');
+      if (pCards > 0) parts.push(`문서 ${pCards}개`);
       if (gCards > 0) parts.push(`보관그래프 #${gCards}`);
       if (gCount > 0) parts.push(`함수 ${gCount}개`);
-      if (parts.length === 0) parts.push('판서 노트');
+      if (parts.length === 0) parts.push('필기 노트');
       return parts.join(' · ');
     }
   }.prototype);

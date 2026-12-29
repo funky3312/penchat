@@ -12614,8 +12614,8 @@
     }
 
     this.showToast(this.useViewfinder
-      ? '📷 교재 캡처 프레임 켜짐 (모서리를 드래그하여 조절하세요)'
-      : '📷 교재 캡처 프레임 숨김 (전체 화면 캡처 모드)');
+      ? '📷 문서 캡처 프레임 켜짐 (모서리를 드래그하여 조절하세요)'
+      : '📷 문서 캡처 프레임 숨김 (전체 화면 캡처 모드)');
     this.render();
   }
 
@@ -15940,7 +15940,7 @@
           const highDpiBlob = await this.injectDpiToBlob(rawBlob, exp.dpi);
           const _d = new Date();
           const _ts = `${String(_d.getFullYear()).slice(-2)}${String(_d.getMonth() + 1).padStart(2, '0')}${String(_d.getDate()).padStart(2, '0')}_${String(_d.getHours()).padStart(2, '0')}${String(_d.getMinutes()).padStart(2, '0')}`;
-          const pngFileName = customFileName || `Graphly_${_ts}.png`;
+          const pngFileName = customFileName || `Penchat_${_ts}.png`;
           if (typeof this._deliverBlobDownloadSafe === 'function') {
             const dlRes = await this._deliverBlobDownloadSafe(highDpiBlob, pngFileName, 'image/png');
             resolve(Boolean(dlRes && dlRes.ok));
@@ -17418,7 +17418,7 @@
         if (typeof this._syncSmartViewerThemeForSlide === 'function' && slides[activeViewerIdx]) {
           this._syncSmartViewerThemeForSlide(slides[activeViewerIdx]);
         }
-        const pdfFileName = `Graphly_Note_${slides.length}p_${Date.now()}.pdf`;
+        const pdfFileName = `Penchat_Note_${slides.length}p_${Date.now()}.pdf`;
         if (typeof this._deliverBlobDownloadSafe === 'function') {
           const dlRes = await this._deliverBlobDownloadSafe(hybridBlob, pdfFileName, 'application/pdf');
           if (dlRes && dlRes.ok) {
@@ -17544,7 +17544,7 @@
       if (pageItems.length === 0) return false;
       const pdfBlob = this.buildMultiPagePdfBlobFromCanvases(pageItems);
       if (!pdfBlob) return false;
-      const pdfFileName = `Graphly_Note_${pageItems.length}p_${Date.now()}.pdf`;
+      const pdfFileName = `Penchat_Note_${pageItems.length}p_${Date.now()}.pdf`;
       if (typeof this._deliverBlobDownloadSafe === 'function') {
         const dlRes = await this._deliverBlobDownloadSafe(pdfBlob, pdfFileName, 'application/pdf');
         if (dlRes && dlRes.ok) {
@@ -17586,7 +17586,7 @@
     }
     const effScope = scope || this.exportScope || 'current';
     const effFilter = filterOpts || this.exportFilter || { includeProblem: true, includeGraph: true, includeInk: true };
-    const targetSlides = this._getFilteredSlidesForExport('수업 노트', effScope, effFilter);
+    const targetSlides = this._getFilteredSlidesForExport('설명 노트', effScope, effFilter);
     const scopeLabel = (effScope === 'range')
       ? '선택 캔버스'
       : (effScope === 'all' && targetSlides.length > 1 ? '전체 캔버스' : '현재 캔버스');
@@ -17595,7 +17595,7 @@
       try {
         const hybridBlob = await this.buildHybridVectorPdfBlobFromSlides(targetSlides, effFilter);
         if (hybridBlob && hybridBlob.size > 64) {
-          const pdfFileName = `Graphly_Note_${targetSlides.length}p_${Date.now()}.pdf`;
+          const pdfFileName = `Penchat_Note_${targetSlides.length}p_${Date.now()}.pdf`;
           if (typeof this._deliverBlobDownloadSafe === 'function') {
             const dlRes = await this._deliverBlobDownloadSafe(hybridBlob, pdfFileName, 'application/pdf');
             if (dlRes && dlRes.ok) {
@@ -17649,7 +17649,7 @@
         }
         const pdfBlob = this.buildMultiPagePdfBlobFromCanvases(pageItems);
         if (pdfBlob) {
-          const pdfFileName = `Graphly_Note_${targetSlides.length}p_${Date.now()}.pdf`;
+          const pdfFileName = `Penchat_Note_${targetSlides.length}p_${Date.now()}.pdf`;
           if (typeof this._deliverBlobDownloadSafe === 'function') {
             const dlRes = await this._deliverBlobDownloadSafe(pdfBlob, pdfFileName, 'application/pdf');
             if (dlRes && dlRes.ok) {

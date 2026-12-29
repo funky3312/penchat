@@ -1581,7 +1581,7 @@
         const reader = new FileReader();
         reader.onload = async (evt) => {
           const rawUrl = typeof evt.target.result === 'string' ? evt.target.result : '';
-          const rawBase = (file._customClipboardLabel || file.name || '이미지 문제').replace(/\.[^/.]+$/, '');
+          const rawBase = (file._customClipboardLabel || file.name || '이미지 자료').replace(/\.[^/.]+$/, '');
           const cleanName = (rawBase.toLowerCase() === 'image' ? '클립보드 캡처' : rawBase);
           if (!rawUrl) {
             resolve(null);
@@ -1878,10 +1878,10 @@
 
       if (loadedItems.length === 1) {
         this.showToast(hasExisting
-          ? `⏭️ 새 캔버스에 이미지 문제 [${loadedItems[0].name}]을(를) 열었습니다!`
-          : `📁 이미지 문제 [${loadedItems[0].name}]을(를) 칠판에 등록했습니다!`);
+          ? `📄 새 페이지에 [${loadedItems[0].name}] 이미지를 배치했습니다!`
+          : `📄 [${loadedItems[0].name}] 이미지를 보드에 배치했습니다!`);
       } else {
-        this.showToast(`📚 ${loadedItems.length}개의 이미지 문제를 캔버스당 1문제씩(펼친 상태) 등록했습니다! 우상단 [<] [>] 버튼으로 넘기며 수업하세요.`);
+        this.showToast(`📄 ${loadedItems.length}장의 이미지를 페이지별로 배치했습니다!`);
       }
     }
 
@@ -1997,8 +1997,8 @@
       const titleText = (options && options.customTitle)
         ? options.customTitle
         : ((typeof pageNum === 'number')
-          ? `문제 #${caseIdx} (p.${pageNum})`
-          : (String(pageNum).includes('클립보드') ? `문제 #${caseIdx} (클립보드)` : `문제 #${caseIdx} (${pageNum})`));
+          ? `문서 #${caseIdx} (p.${pageNum})`
+          : (String(pageNum).includes('클립보드') ? `문서 #${caseIdx} (클립보드)` : `문서 #${caseIdx} (${pageNum})`));
 
       const el = document.createElement('div');
       el.className = `problem-card-widget extra-problem-card-widget${isPdfPageCard ? ' pdf-page-mini-card' : ''}`;
@@ -2498,7 +2498,7 @@
       const btnClose = el.querySelector('.btn-extra-close');
       if (btnClose) {
         btnClose.onclick = () => {
-          this._pushWorkspaceUndoSnapshot('↺ 닫은 문제 카드가 복원되었습니다', '↻ 문제 카드 닫기 다시 실행됨');
+          this._pushWorkspaceUndoSnapshot('↺ 닫은 문서 카드가 복원되었습니다', '↻ 문서 카드 닫기 다시 실행됨');
           if (this.isAudioRecording && typeof this._archiveCardAssetForAudioRecording === 'function') {
             this._archiveCardAssetForAudioRecording('prob', cardItem);
           }
@@ -2513,7 +2513,7 @@
           if ((this.isAudioRecording || this.isLiveBroadcasting)) {
             this._recordAudioWorkspaceStateIfNeeded(true);
           }
-          this.showToast('🗑️ 문제 카드를 닫았습니다 (되돌리기 ↺로 복원 가능)');
+          this.showToast('🗑️ 문서 카드를 닫았습니다 (되돌리기 ↺로 복원 가능)');
         };
       }
 
@@ -2528,7 +2528,7 @@
         }
         this.render();
         const totalProblems = 1 + this.extraProblemCards.length;
-        this.showToast(`📋 ${totalProblems}번째 문제 카드가 추가되었습니다!`);
+        this.showToast(`📋 ${totalProblems}번째 문서 카드가 추가되었습니다!`);
       }
       return cardItem;
     }
@@ -2596,9 +2596,9 @@
       if (img && safePrimaryUrl) img.src = safePrimaryUrl;
       if (title) {
         if (typeof pageNum === 'number') {
-          title.textContent = `문제 (p.${pageNum})`;
+          title.textContent = `문서 (p.${pageNum})`;
         } else {
-          title.textContent = `문제 (${pageNum})`;
+          title.textContent = `문서 (${pageNum})`;
         }
       }
 
@@ -3467,9 +3467,9 @@
       // 4. 문제 카드 닫기
       if (btnClose) {
         btnClose.onclick = () => {
-          this._pushWorkspaceUndoSnapshot('↺ 닫은 문제 카드가 복원되었습니다', '↻ 문제 카드 닫기 다시 실행됨');
+          this._pushWorkspaceUndoSnapshot('↺ 닫은 문서 카드가 복원되었습니다', '↻ 문서 카드 닫기 다시 실행됨');
           this.closeProblemCard();
-          this.showToast('🗑️ 문제 카드를 닫았습니다 (되돌리기 ↺로 복원 가능)');
+          this.showToast('🗑️ 문서 카드를 닫았습니다 (되돌리기 ↺로 복원 가능)');
         };
       }
 
@@ -3547,7 +3547,7 @@
       if (icon) icon.textContent = nextMin ? '▸' : '▾';
       this.updateProblemCardPosition();
       this.syncProblemCardRectFromWidget();
-      this.showToast(nextMin ? '📖 문제 카드를 접었습니다.' : '📑 문제 카드를 다시 펼쳤습니다.');
+      this.showToast(nextMin ? '📖 문서 카드를 접었습니다.' : '📑 문서 카드를 다시 펼쳤습니다.');
       this.render();
     }
 
@@ -12291,7 +12291,7 @@
         (isPrimary && this.isProblemCardMinimized) ||
         (!isPrimary && cardRef.isMin)
       ) {
-        this.showToast('ℹ️ 접힌 문제 카드를 먼저 펼친 뒤 스탬프를 찍어주세요.', { important: true });
+        this.showToast('ℹ️ 접힌 문서 카드를 먼저 펼친 뒤 스탬프를 찍어주세요.', { important: true });
         return null;
       }
 
@@ -12322,7 +12322,7 @@
         } catch (_) { }
       }
       if (!resolvedDataUrl) {
-        this.showToast('⚠️ 스탬프로 찍을 문제 이미지가 아직 준비되지 않았습니다.');
+        this.showToast('⚠️ 스탬프로 찍을 문서 이미지가 아직 준비되지 않았습니다.');
         return null;
       }
 
@@ -12392,8 +12392,8 @@
 
       // 🌟 [원클릭 Undo 보장]: 스탬프 추가 + 문제 카드 창 닫기를 단 하나의 workspace_snapshot으로 묶어 [↺] 1번에 박제 취소 + 창 원상 복구!
       this._pushWorkspaceUndoSnapshot(
-        '↺ 문제 박제가 취소되고 문제 창이 복원되었습니다',
-        '↻ 문제 스탬프 박제 다시 실행됨'
+        '↺ 문서 고정이 취소되고 문서 창이 복원되었습니다',
+        '↻ 문서 고정 다시 실행됨'
       );
 
       const isPdfBoard = Boolean(this.pdfPageBoardData);
@@ -12536,7 +12536,7 @@
         this._recordAudioWorkspaceStateIfNeeded(true);
       }
 
-      this.showToast('📌 문제가 캔버스에 고정되었습니다.');
+      this.showToast('📌 문서가 보드에 고정되었습니다.');
       return stampStroke;
     }
 
@@ -13317,14 +13317,14 @@
           const blob = await getHighDpiPngBlob();
           const url = URL.createObjectURL(blob);
           const link = document.createElement('a');
-          link.download = `Graphly_그래프삽도_${Date.now()}.png`;
+          link.download = `Penchat_이미지_${Date.now()}.png`;
           link.href = url;
           link.click();
           setTimeout(() => URL.revokeObjectURL(url), 1000);
-          this.showToast('💾 클립보드 권한이 제한되어 그래프 PNG 파일로 저장되었습니다.');
+          this.showToast('💾 클립보드 권한이 제한되어 PNG 이미지 파일로 저장되었습니다.');
         } catch (err) {
           console.error(err);
-          this.showToast('⚠️ 그래프 복사 중 오류가 발생했습니다.');
+          this.showToast('⚠️ 이미지 복사 중 오류가 발생했습니다.');
         }
       };
 

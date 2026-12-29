@@ -353,7 +353,7 @@
           itemId,
           ownerUid: String(this.cloudUser.uid),
           ownerEmail: String(this.cloudUser.email || ''),
-          title: String((snapshotMetaSource && snapshotMetaSource.title) || overwriteTarget.title || '수업 노트').trim(),
+          title: String((snapshotMetaSource && snapshotMetaSource.title) || overwriteTarget.title || '설명 노트').trim(),
           folder: String((snapshotMetaSource && snapshotMetaSource.folder) || overwriteTarget.folder || '').trim(),
           tags: String((snapshotMetaSource && snapshotMetaSource.tags) || overwriteTarget.tags || '').trim(),
           slideCount,
@@ -406,7 +406,7 @@
           if (typeof this._pinSlidePdfDocUidsToBatchSet === 'function') {
             this._pinSlidePdfDocUidsToBatchSet(slides);
           }
-          const dlTitle = `${entry.title || restoredObj.title || 'Graphly_Note'}_이전버전`;
+          const dlTitle = `${entry.title || restoredObj.title || 'Penchat_Note'}_이전버전`;
           const fullFilter = { includeProblem: true, includeGraph: true, includeInk: true, includeAudio: true };
           await this.exportGraphlyDeckFile(dlTitle, restoredObj.tags || '#노트', slides, fullFilter);
         });
@@ -427,19 +427,19 @@
         const destFolder = liveTarget
           ? String((this._isCloudItemTrashed(liveTarget) ? (liveTarget.originalFolder || '') : liveTarget.folder) || '').trim()
           : String(entry.folder || '').trim();
-        let finalTitle = String((liveTarget && liveTarget.title) || entry.title || restoredObj.title || '수업 노트').trim() || '수업 노트';
+        let finalTitle = String((liveTarget && liveTarget.title) || entry.title || restoredObj.title || '설명 노트').trim() || '설명 노트';
         if (!liveTarget && this._findDuplicateCloudItem(finalTitle, destFolder, entry.itemId)) {
           finalTitle = this._getNextAvailableCloudTitle(finalTitle, destFolder, entry.itemId);
         }
         const isDeck = slides.length > 1 || Boolean(restoredObj.isPlaylist);
         const summaryText = restoredObj.summary || (isDeck
-          ? `📚 ${slides.length}문항 통째 수업 · ${this._buildSlideSummaryBadge(slides[0])}`
+          ? `📄 ${slides.length}페이지 전체 노트 · ${this._buildSlideSummaryBadge(slides[0])}`
           : this._buildSlideSummaryBadge(slides[0]));
 
         const itemObj = {
           id: liveTarget ? liveTarget.id : String(entry.itemId),
           title: finalTitle,
-          tags: (liveTarget && liveTarget.tags) || restoredObj.tags || entry.tags || (isDeck ? '#통째수업' : '#수학그래프'),
+          tags: (liveTarget && liveTarget.tags) || restoredObj.tags || entry.tags || (isDeck ? '#설명노트' : '#문서브리핑'),
           folder: destFolder,
           summary: summaryText,
           isPlaylist: isDeck,
@@ -487,8 +487,8 @@
         if (this._activeLoadedCloudLibraryMeta && this._activeLoadedCloudLibraryMeta.id === savedManifest.id) {
           const loadNow = await this.promptCloudConfirmDialog({
             title: '클라우드 이전 버전 복원 완료',
-            descHtml: `<strong>"${this._escapeHtmlStr(savedManifest.title)}"</strong> 파일이 선택한 이전 버전으로 클라우드에 복원되었습니다.<br>현재 열려 있는 칠판 화면도 이 버전으로 바로 교체할까요?`,
-            confirmLabel: '칠판에도 불러오기',
+            descHtml: `<strong>"${this._escapeHtmlStr(savedManifest.title)}"</strong> 파일이 선택한 이전 버전으로 클라우드에 복원되었습니다.<br>현재 열려 있는 보드 화면도 이 버전으로 바로 교체할까요?`,
+            confirmLabel: '현재 보드에 불러오기',
             cancelLabel: '보관함만 복원 유지',
             isDanger: false
           });
@@ -520,19 +520,19 @@
         const sizeLabel = (Number(ent.byteSize) > 0 && typeof this.formatBytesHuman === 'function')
           ? this.formatBytesHuman(ent.byteSize)
           : '';
-        const metaLine = `${fmtTime(ent.savedAt)} · ${Math.max(1, Number(ent.slideCount) || 1)}문항${sizeLabel ? ` · ${sizeLabel}` : ''}`;
+        const metaLine = `${fmtTime(ent.savedAt)} · ${Math.max(1, Number(ent.slideCount) || 1)}페이지${sizeLabel ? ` · ${sizeLabel}` : ''}`;
         return `
           <div class="cloud-rollback-slot-row">
             <div class="cloud-rollback-slot-info">
               <div class="cloud-rollback-slot-top">
                 <span class="cloud-rollback-ver-pill${idx === 0 ? ' is-latest' : ''}">${verBadge}</span>
-                <span class="cloud-rollback-slot-title">${esc(ent.title || item.title || '수업 노트')}</span>
+                <span class="cloud-rollback-slot-title">${esc(ent.title || item.title || '설명 노트')}</span>
               </div>
               <div class="cloud-rollback-slot-meta">${esc(metaLine)}</div>
             </div>
             <div class="cloud-rollback-slot-btns">
               <button type="button" class="cloud-rollback-act-btn is-primary" data-rb-idx="${idx}" data-rb-mode="cloud">복원</button>
-              <button type="button" class="cloud-rollback-act-btn" data-rb-idx="${idx}" data-rb-mode="download" title=".graphly 파일로 내 기기에 내려받기">파일 저장</button>
+              <button type="button" class="cloud-rollback-act-btn" data-rb-idx="${idx}" data-rb-mode="download" title=".penchat 파일로 내 기기에 내려받기">파일 저장</button>
             </div>
           </div>
         `;
@@ -549,7 +549,7 @@
             <span>이전 버전 복원 (이 기기 자동 백업)</span>
           </div>
           <div class="cloud-dup-modal-desc">
-            <strong>"${esc(item.title || '수업 노트')}"</strong> 덮어쓰기 직전에 이 기기에 자동 보관된 원본입니다.<br>
+            <strong>"${esc(item.title || '설명 노트')}"</strong> 덮어쓰기 직전에 이 기기에 자동 보관된 원본입니다.<br>
             <span style="font-size:11.8px;color:#64748b;">복원 시 기존 공유 링크와 인쇄된 영구 QR 주소는 그대로 유지됩니다. (최근 3개 · 14일 보관)</span>
           </div>
           <div class="cloud-rollback-slot-list">
@@ -647,11 +647,11 @@
         if (typeof this.showImportantAlertModal === 'function') {
           this.showImportantAlertModal({
             title: `${contextLabel} 용량 초과`,
-            descHtml: `단일 수업 노트 최대 용량(<b>${limStr}</b>)을 초과했습니다.<br>쾌적한 열람과 저장을 위해 단원별로 나누어 저장해 주세요.`,
+            descHtml: `단일 노트 최대 용량(<b>${limStr}</b>)을 초과했습니다.<br>쾌적한 열람과 저장을 위해 주제별로 나누어 저장해 주세요.`,
             isDanger: true
           });
         } else {
-          this.showToast(`⚠️ ${contextLabel} 불가: 단일 수업 노트 권장 최대 용량(${limStr})을 초과했습니다. 쾌적한 열람을 위해 단원별로 나누어 저장해 주세요.`);
+          this.showToast(`⚠️ ${contextLabel} 불가: 단일 노트 권장 최대 용량(${limStr})을 초과했습니다. 쾌적한 열람을 위해 주제별로 나누어 저장해 주세요.`);
         }
         return false;
       }
@@ -913,7 +913,7 @@
         return '인터넷 연결이 끊어졌거나 네트워크 응답이 지연되어 클라우드 서버 저장에 실패했습니다.<br>작업 내용은 현재 화면에 안전하게 보존되어 있으니 연결 확인 후 다시 저장해 주세요.';
       }
       if (status === 401 || fsStatus === 'UNAUTHENTICATED') {
-        return '로그인 인증 세션이 만료되어 클라우드 서버 저장에 실패했습니다. <span style="opacity:0.75;">(오류 코드: 401)</span><br>현재 작업 내용을 먼저 <strong>내보내기 › 파일 저장 (.graphly)</strong>으로 백업한 뒤 다시 로그인해 주세요.';
+        return '로그인 인증 세션이 만료되어 클라우드 서버 저장에 실패했습니다. <span style="opacity:0.75;">(오류 코드: 401)</span><br>현재 작업 내용을 먼저 <strong>내보내기 › 파일 저장 (.penchat)</strong>으로 백업한 뒤 다시 로그인해 주세요.';
       }
       if (status === 403 || fsStatus === 'PERMISSION_DENIED') {
         return '클라우드 서버 권한 검증에서 저장 요청이 거절되었습니다. <span style="opacity:0.75;">(오류 코드: 403)</span><br>계정 로그인 상태(이메일 인증 완료 여부)를 확인한 뒤 다시 저장해 주세요. 작업 내용은 현재 화면에 보존되어 있습니다.';
@@ -1859,7 +1859,7 @@
               ...sharedPkg,
               ...item,
               id: item.id,
-              title: item.title || sharedPkg.title || '공유 수업 노트',
+              title: item.title || sharedPkg.title || '공유된 설명 노트',
               folder: item.folder !== undefined ? item.folder : (sharedPkg.folder || ''),
               playlistSlides: sharedPkg.playlistSlides,
               slideData: sharedPkg.slideData || null,
@@ -2366,7 +2366,7 @@
         // 6) Skeleton Layer (좌표계·뷰포트·슬라이드 기본 뼈대)
         skeletonSlides.push({
           version: s.version || '2.0',
-          slideTitle: s.slideTitle !== undefined ? s.slideTitle : '문항',
+          slideTitle: s.slideTitle !== undefined ? s.slideTitle : '페이지',
           timestamp: s.timestamp || vaultUpdatedAt,
           isGraphCovered: s.isGraphCovered !== undefined ? Boolean(s.isGraphCovered) : true,
           savedLayer2BoardPan: s.savedLayer2BoardPan || null,
@@ -2462,7 +2462,7 @@
         const slide = sk.extraRootFields ? JSON.parse(JSON.stringify(sk.extraRootFields)) : {};
         this._deleteAllSlideRuntimeProps(slide);
         slide.version = sk.version || '2.0';
-        slide.slideTitle = sk.slideTitle !== undefined ? sk.slideTitle : '문항';
+        slide.slideTitle = sk.slideTitle !== undefined ? sk.slideTitle : '페이지';
         slide.timestamp = sk.timestamp || Date.now();
         slide.isGraphCovered = sk.isGraphCovered !== undefined ? Boolean(sk.isGraphCovered) : true;
         slide.coveredGraphStateBackup = null;
@@ -3625,7 +3625,7 @@
           if (!customSlidesArray) {
             if (activePendingFilter || useRangeScope) {
               autoSlides = this._getFilteredSlidesForExport(
-                (inpTitle && inpTitle.value.trim()) || '수업 세팅',
+                (inpTitle && inpTitle.value.trim()) || '설명 노트',
                 effCloudScope,
                 activePendingFilter || { includeProblem: true, includeGraph: true, includeInk: true, includeAudio: true }
               );
@@ -3642,11 +3642,11 @@
         }
         let slides = Array.isArray(customSlidesArray) && customSlidesArray.length > 0
           ? this._fastCloneSlideValue(customSlidesArray)
-          : (autoSlides && autoSlides.length > 0 ? this._fastCloneSlideValue(autoSlides) : [this.serializeFullSlideState('수업 세팅')]);
+          : (autoSlides && autoSlides.length > 0 ? this._fastCloneSlideValue(autoSlides) : [this.serializeFullSlideState('설명 노트')]);
 
         const maxSlides = typeof this.getMaxLessonSlidesLimit === 'function' ? this.getMaxLessonSlidesLimit() : 100;
         if (Array.isArray(slides) && slides.length > maxSlides) {
-          this.showToast(`⚠️ 한 수업 노트에는 최대 ${maxSlides}문항까지만 저장할 수 있습니다. (현재 ${slides.length}문항)`);
+          this.showToast(`⚠️ 한 노트에는 최대 ${maxSlides}페이지까지만 저장할 수 있습니다. (현재 ${slides.length}페이지)`);
           return null;
         }
 
@@ -3668,7 +3668,7 @@
         );
         const typedCloudTitle = (inpTitle && inpTitle.value.trim()) ? inpTitle.value.trim() : '';
         const hasExplicitTitle = Boolean(customTitle || typedCloudTitle);
-        const rawTags = customTags || ((inpTags && inpTags.value.trim()) ? inpTags.value.trim() : (isDeck ? '#통째수업 #풀세트' : '#수학그래프'));
+        const rawTags = customTags || ((inpTags && inpTags.value.trim()) ? inpTags.value.trim() : (isDeck ? '#설명노트' : '#문서브리핑'));
         const isAllRecentSaveTab = (this._activeCloudFolder === '__ALL_RECENT__' || this._isPlaylistSpacePath(this._activeCloudFolder));
         const rawActiveFolder = (this._activeCloudFolder === '__UNCATEGORIZED__' || this._activeCloudFolder === '__TRASH__' || isAllRecentSaveTab)
           ? ''
@@ -3738,7 +3738,7 @@
         }
         const primarySlide = slides[0];
         const summaryText = isDeck
-          ? `📚 ${slides.length}문항 통째 수업 · ${this._buildSlideSummaryBadge(primarySlide)}`
+          ? `📄 ${slides.length}페이지 전체 노트 · ${this._buildSlideSummaryBadge(primarySlide)}`
           : this._buildSlideSummaryBadge(primarySlide);
 
         const itemId = overwriteTargetItem
@@ -3837,7 +3837,7 @@
         this.showToast(overwriteTargetItem
           ? `🔄 ${folderPrefix}[${finalTitle}] 파일을 최신 내용으로 덮어썼습니다!`
           : (isDeck
-            ? `📚 ${folderPrefix}[${finalTitle}] (${slides.length}문항 세트) 클라우드 저장 완료!`
+            ? `☁️ ${folderPrefix}[${finalTitle}] (${slides.length}페이지) 클라우드 저장 완료!`
             : `☁️ ${folderPrefix}[${finalTitle}] 클라우드 보관함에 저장되었습니다!`));
 
         this._pendingExportCloudFilter = null;
@@ -4449,7 +4449,7 @@
           return true;
         }
         return await this.promptCloudConfirmDialog({
-          title: isRec ? '현재 강의 녹화가 진행 중입니다' : '저장하지 않은 편집 내용이 있습니다',
+          title: isRec ? '현재 설명 녹화가 진행 중입니다' : '저장하지 않은 편집 내용이 있습니다',
           descHtml: isRec
             ? '다른 파일을 열면 진행 중인 녹화와 캔버스에서 편집한 내용이 사라집니다.<br>저장하지 않고 열까요?'
             : '다른 파일을 열면 현재 캔버스에서 편집한 내용이 사라집니다.<br>저장하지 않고 열까요?',
@@ -4521,7 +4521,7 @@
 
         if (slides.length > 1 || resolved.isPlaylist) {
           this.startLessonPlaylist(slides, 0);
-          this.showToast(`🎯 [${resolved.title}] (${slides.length}문항 통째 수업) 시작! 1번부터 넘기며 그래프를 조작해 보세요.`);
+          this.showToast(`📄 [${resolved.title}] (${slides.length}페이지) 노트를 열었습니다.`);
         } else {
           this.lessonPlaylistSlides = this._fastCloneSlideValue(slides);
           this.lessonPlaylistIndex = 0;
@@ -4529,7 +4529,7 @@
           this.deserializeFullSlideState(slides[0]);
           this._syncLessonTeachingModeForSlides(slides);
           this.syncLessonPlaylistNavBarUI();
-          this.showToast(`⚡ [${resolved.title}] 세팅을 내 캔버스로 가져왔습니다.`);
+          this.showToast(`📄 [${resolved.title}] 노트를 보드로 가져왔습니다.`);
         }
 
         if (closeModal) {
@@ -4564,7 +4564,7 @@
     // ============================================================================
     _isGraphlyFileName(name) {
       if (!name || typeof name !== 'string') return false;
-      return /\.graphly$/i.test(name.trim());
+      return /\.penchat$/i.test(name.trim());
     }
 
     _isMobileOrTabletFilePickerEnv() {
@@ -4666,27 +4666,27 @@
       return await this._extractGraphlyPackFromText(decodedText);
     }
 
-    loadGraphlyPackObject(pack, fallbackTitle = '불러온 수업 세트', autoPlayIfAudio = false) {
+    loadGraphlyPackObject(pack, fallbackTitle = '불러온 노트', autoPlayIfAudio = false) {
       if (!pack) return null;
       this._restoreDeduplicatedSlideSnapshots(pack);
       let slides = Array.isArray(pack.playlistSlides) && pack.playlistSlides.length > 0
         ? pack.playlistSlides
         : (pack.slideData ? [pack.slideData] : (pack.historyJson ? [pack] : []));
       if (!slides.length) {
-        this.showToast('⚠️ 올바른 Graphly 수업 파일이 아닙니다.');
+        this.showToast('⚠️ 올바른 Penchat 노트 파일이 아닙니다.');
         return null;
       }
       this._isLoadingSavedWorkspacePackage = true;
       try {
         this._prepareDirectWorkspaceOpenBeforeLoad();
         this._activeLoadedCloudLibraryMeta = null;
-        const resolvedPackTitle = (typeof fallbackTitle === 'string' && fallbackTitle.trim() && fallbackTitle.trim() !== '불러온 수업 세트')
+        const resolvedPackTitle = (typeof fallbackTitle === 'string' && fallbackTitle.trim() && fallbackTitle.trim() !== '불러온 노트')
           ? fallbackTitle.trim()
           : ((pack && typeof pack.title === 'string' && pack.title.trim()) ? pack.title.trim() : '');
         this._syncWorkspaceTitleInputs(resolvedPackTitle);
         const maxSlides = typeof this.getMaxLessonSlidesLimit === 'function' ? this.getMaxLessonSlidesLimit() : 100;
         if (slides.length > maxSlides) {
-          this.showToast(`⚠️ 한 수업 노트는 최대 ${maxSlides}문항까지 지원되어 앞 ${maxSlides}문항만 불러왔습니다. (원본 ${slides.length}문항)`);
+          this.showToast(`⚠️ 한 노트는 최대 ${maxSlides}페이지까지 지원되어 앞 ${maxSlides}페이지만 불러왔습니다. (원본 ${slides.length}페이지)`);
           slides = slides.slice(0, maxSlides);
         }
         const prevTeachingMode = this.lessonTeachingMode;
@@ -4717,7 +4717,7 @@
       }
     }
 
-    async exportGraphlyDeckFile(title = '', tags = '#통째수업', slidesArray = null, filterOverride = null) {
+    async exportGraphlyDeckFile(title = '', tags = '#설명노트', slidesArray = null, filterOverride = null) {
       const resolvedTitle = (title && String(title).trim())
         ? String(title).trim()
         : this._allocateNextLocalAutoDateTimeTitle();
@@ -4753,12 +4753,12 @@
       });
       const isDeck = slides.length > 1;
       const packObj = {
-        format: 'GraphlyLessonPack',
+        format: 'PenchatNotePack',
         version: '2.0',
         title: resolvedTitle,
-        tags: tags || '#수학그래프',
+        tags: tags || '#문서브리핑',
         summary: isDeck
-          ? `📚 ${slides.length}문항 통째 수업 · ${this._buildSlideSummaryBadge(slides[0])}`
+          ? `📄 ${slides.length}페이지 전체 노트 · ${this._buildSlideSummaryBadge(slides[0])}`
           : this._buildSlideSummaryBadge(slides[0]),
         createdAt: Date.now(),
         isPlaylist: isDeck,
@@ -4771,11 +4771,11 @@
       const blob = new Blob([payloadBytes], { type: 'application/octet-stream' });
       const safeFileName = String(packObj.title)
         .replace(/[\s.]+$/, '')
-        .replace(/\.graphly(\.html)?$/i, '')
+        .replace(/\.penchat(\.html)?$/i, '')
         .replace(/[\\/:*?"<>|\r\n]+/g, '_')
         .replace(/[\s.]+$/, '')
-        .trim() || 'Graphly_Lesson';
-      const fileName = `${safeFileName}.graphly`;
+        .trim() || 'Penchat_Note';
+      const fileName = `${safeFileName}.penchat`;
 
       const dlRes = await this._deliverBlobDownloadSafe(blob, fileName, 'application/octet-stream');
       if (!dlRes || !dlRes.ok) {
@@ -4806,20 +4806,20 @@
     async importGraphlyDeckFile(file) {
       if (!file) return null;
       if (!this._isGraphlyFileName(file.name)) {
-        this.showToast('⚠️ Graphly 파일(.graphly)만 열 수 있습니다.');
+        this.showToast('⚠️ Penchat 노트 파일(.penchat)만 열 수 있습니다.');
         return null;
       }
       try {
         const pack = await this._extractGraphlyPackFromInput(file);
         if (!pack) {
-          this.showToast('⚠️ 올바른 Graphly 수업 파일이 아닙니다.');
+          this.showToast('⚠️ 올바른 Penchat 노트 파일이 아닙니다.');
           return null;
         }
         const previewSlides = Array.isArray(pack.playlistSlides) && pack.playlistSlides.length > 0
           ? pack.playlistSlides
           : (pack.slideData ? [pack.slideData] : (pack.historyJson ? [pack] : []));
         if (!previewSlides.length) {
-          this.showToast('⚠️ 올바른 Graphly 수업 파일이 아닙니다.');
+          this.showToast('⚠️ 올바른 Penchat 노트 파일이 아닙니다.');
           return null;
         }
         const canProceed = await this._confirmDiscardUnsavedBeforeFileOpen();
@@ -4830,7 +4830,7 @@
         if (this.isPdfModalOpen && typeof this.closePdfModal === 'function') {
           this.closePdfModal();
         }
-        const cleanName = file.name ? file.name.trim().replace(/\.graphly$/i, '').trim() : '불러온 수업 세트';
+        const cleanName = file.name ? file.name.trim().replace(/\.penchat$/i, '').trim() : '불러온 노트';
         return this.loadGraphlyPackObject(pack, cleanName, false);
       } catch (err) {
         this.showToast('⚠️ 파일을 읽는 중 오류가 발생했습니다.');
@@ -4872,12 +4872,12 @@
           if (!slides.length) continue;
 
           const cleanFileName = file.name
-            ? file.name.trim().replace(/\.graphly$/i, '').trim()
+            ? file.name.trim().replace(/\.penchat$/i, '').trim()
             : '';
-          const rawTitle = cleanFileName || (pack.title ? String(pack.title).trim() : 'Graphly 수업 노트');
+          const rawTitle = cleanFileName || (pack.title ? String(pack.title).trim() : 'Penchat 설명 노트');
           if (slides.length > maxSlides) {
             skippedOverSlideLimit++;
-            this.showToast(`⚠️ [${rawTitle}] 파일은 최대 문항 수(${maxSlides}문항)를 초과하여 제외되었습니다. (${slides.length}문항)`);
+            this.showToast(`⚠️ [${rawTitle}] 파일은 최대 페이지 수(${maxSlides}페이지)를 초과하여 제외되었습니다. (${slides.length}페이지)`);
             continue;
           }
 
@@ -4886,10 +4886,10 @@
           });
 
           const isDeck = slides.length > 1 || Boolean(pack.isPlaylist);
-          const rawTags = (pack.tags && String(pack.tags).trim()) || (isDeck ? '#통째수업' : '#수업노트');
+          const rawTags = (pack.tags && String(pack.tags).trim()) || (isDeck ? '#설명노트' : '#문서브리핑');
           const primarySlide = slides[0];
           const summaryText = pack.summary || (isDeck
-            ? `📚 ${slides.length}문항 통째 수업 · ${this._buildSlideSummaryBadge(primarySlide)}`
+            ? `📄 ${slides.length}페이지 전체 노트 · ${this._buildSlideSummaryBadge(primarySlide)}`
             : this._buildSlideSummaryBadge(primarySlide));
 
           parsedCandidates.push({
@@ -4905,8 +4905,8 @@
       if (!parsedCandidates.length) {
         if (!skippedOverSlideLimit) {
           this.showToast(skippedInvalidExt > 0
-            ? '⚠️ 클라우드 보관함에는 Graphly 파일(.graphly)만 업로드할 수 있습니다.'
-            : '⚠️ 업로드할 수 있는 Graphly 수업 파일(.graphly)이 아닙니다.');
+            ? '⚠️ 클라우드 보관함에는 Penchat 파일(.penchat)만 업로드할 수 있습니다.'
+            : '⚠️ 업로드할 수 있는 Penchat 노트 파일(.penchat)이 아닙니다.');
         }
         return [];
       }
@@ -4922,7 +4922,7 @@
         }
       });
       const getBatchNextTitle = (baseTitle) => {
-        const cleanBase = String(baseTitle || '수업 노트').trim().replace(/\s*\(\d+\)$/, '').trim() || '수업 노트';
+        const cleanBase = String(baseTitle || '설명 노트').trim().replace(/\s*\(\d+\)$/, '').trim() || '설명 노트';
         if (!reservedLowerTitles.has(cleanBase.toLowerCase())) return cleanBase;
         let n = 2;
         while (n < 1000) {
@@ -5130,12 +5130,12 @@
           for (let sIdx = 0; sIdx < fileClones.length; sIdx++) {
             if (selectedSlides.length >= maxSlides) {
               this._lastCollectSlidesAborted = true;
-              this.showToast(`⚠️ 한 수업 노트에는 최대 ${maxSlides}문항까지만 묶을 수 있습니다.`);
+              this.showToast(`⚠️ 한 노트에는 최대 ${maxSlides}페이지까지만 묶을 수 있습니다.`);
               return [];
             }
             const cloneSlide = fileClones[sIdx];
             if (!cloneSlide.slideTitle) {
-              cloneSlide.slideTitle = fileClones.length > 1 ? `${item.title || '문항'} (${sIdx + 1})` : (item.title || `문항 ${selectedSlides.length + 1}`);
+              cloneSlide.slideTitle = fileClones.length > 1 ? `${item.title || '페이지'} (${sIdx + 1})` : (item.title || `페이지 ${selectedSlides.length + 1}`);
             }
             selectedSlides.push(cloneSlide);
           }
@@ -5145,12 +5145,12 @@
           }
           if (selectedSlides.length >= maxSlides) {
             this._lastCollectSlidesAborted = true;
-            this.showToast(`⚠️ 한 수업 노트에는 최대 ${maxSlides}문항까지만 묶을 수 있습니다.`);
+            this.showToast(`⚠️ 한 노트에는 최대 ${maxSlides}페이지까지만 묶을 수 있습니다.`);
             return [];
           }
           const cloneSlide = this._fastCloneSlideValue(item.slideData);
           this._isolateDeckSlideUidsAndAudioJumps([cloneSlide], usedMergeSlideUids, usedMergeSessionIds, false);
-          cloneSlide.slideTitle = item.title || cloneSlide.slideTitle || `문항 ${selectedSlides.length + 1}`;
+          cloneSlide.slideTitle = item.title || cloneSlide.slideTitle || `페이지 ${selectedSlides.length + 1}`;
           selectedSlides.push(cloneSlide);
         }
       }
@@ -5215,7 +5215,7 @@
         const selectedSlides = await this._collectSelectedLibrarySlides();
         if (!selectedSlides.length) {
           if (!this._lastCollectSlidesAborted) {
-            this.showToast('⚠️ 내 드라이브 파일로 저장할 문항을 1개 이상 체크해 주세요!');
+            this.showToast('⚠️ 파일로 저장할 노트를 1개 이상 체크해 주세요!');
           }
           return null;
         }
@@ -5224,7 +5224,7 @@
         const title = (inpTitle && inpTitle.value.trim())
           ? inpTitle.value.trim()
           : this._allocateNextLocalAutoDateTimeTitle();
-        const tags = (inpTags && inpTags.value.trim()) ? inpTags.value.trim() : '#통째수업';
+        const tags = (inpTags && inpTags.value.trim()) ? inpTags.value.trim() : '#설명노트';
         const fullFilter = { includeProblem: true, includeGraph: true, includeInk: true, includeAudio: true };
         return await this.exportGraphlyDeckFile(title, tags, selectedSlides, fullFilter);
       });
@@ -5466,7 +5466,7 @@
         case 'allFiles':
           return `<svg class="cv-svg cv-svg-layers" width="14.5" height="14.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`;
         case 'graphlyFile':
-          return `<span class="graphly-file-tile-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M3.5 17.5C6.2 6.2 9.8 6.2 12 12C14.2 17.8 17.8 17.8 20.5 6.5" stroke="currentColor" stroke-width="2.05" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7.9" cy="8.9" r="1.75" fill="currentColor"/></svg></span>`;
+          return `<span class="graphly-file-tile-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg></span>`;
         case 'shareLink':
           return `<svg class="cv-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" y1="12" x2="16" y2="12"/></svg>`;
         case 'shareBadgeLink':
@@ -5652,15 +5652,15 @@
       const g = f.includeGraph !== false;
       const i = f.includeInk !== false;
       const a = f.includeAudio !== false;
-      if (p && g && i && a) {
+      if (p && (this._isPenchatMode || g) && i && a) {
         return { summaryLabel: '전체 포함', fileSuffix: '전체' };
       }
-      if (p && !g && !i && !a) {
-        return { summaryLabel: '문제만', fileSuffix: '문제만' };
+      if (p && (!g || this._isPenchatMode) && !i && !a) {
+        return { summaryLabel: '원본 문서만', fileSuffix: '원본문서' };
       }
       const parts = [];
-      if (p) parts.push('문제');
-      if (g) parts.push('그래프');
+      if (p) parts.push('문서');
+      if (!this._isPenchatMode && g) parts.push('그래프');
       if (i) parts.push('필기');
       if (a) parts.push('음성');
       const joined = parts.join('+') || '선택항목';
@@ -5690,11 +5690,11 @@
         });
         const dataUrl = qrCanvas.toDataURL('image/png');
         const stageInfo = this._getCloudShareFilterStageInfo(filterOpts);
-        const cleanBaseTitle = String(rawTitle || 'Graphly')
+        const cleanBaseTitle = String(rawTitle || 'Penchat')
           .replace(/[\\/:*?"<>|\r\n]+/g, '_')
           .trim()
-          .slice(0, 48) || 'Graphly';
-        const fileName = `Graphly_QR_${cleanBaseTitle}_${stageInfo.fileSuffix}.png`;
+          .slice(0, 48) || 'Penchat';
+        const fileName = `Penchat_QR_${cleanBaseTitle}_${stageInfo.fileSuffix}.png`;
         this._lastDownloadedCloudQrMeta = {
           url: urlStr,
           fileName,
@@ -6176,7 +6176,7 @@
         : { includeProblem: true, includeGraph: true, includeInk: true, includeAudio: true };
 
       if (!effFilter.includeProblem && !effFilter.includeGraph && !effFilter.includeInk && !effFilter.includeAudio) {
-        this.showToast('⚠️ 공유에 포함할 항목(문제·그래프·필기·음성)을 최소 1개 이상 선택해 주세요.');
+        this.showToast('⚠️ 공유에 포함할 항목(문서·필기·음성)을 최소 1개 이상 선택해 주세요.');
         return null;
       }
 
@@ -6357,7 +6357,7 @@
             return null;
           }
           if (rawSlides.length > maxSlides) {
-            this.showToast(`공유 링크는 한 번에 최대 ${maxSlides}문항까지만 생성할 수 있습니다. (현재 ${rawSlides.length}문항)`);
+            this.showToast(`공유 링크는 한 번에 최대 ${maxSlides}페이지까지만 생성할 수 있습니다. (현재 ${rawSlides.length}페이지)`);
             return null;
           }
           if (typeof this._pinSlidePdfDocUidsToBatchSet === 'function') {
@@ -6388,7 +6388,7 @@
         } else {
           const currentSlideCount = Math.max(1, Number(cacheTarget.slideCount) || 1);
           if (currentSlideCount > maxSlides) {
-            this.showToast(`공유 링크는 한 번에 최대 ${maxSlides}문항까지만 생성할 수 있습니다. (현재 ${currentSlideCount}문항)`);
+            this.showToast(`공유 링크는 한 번에 최대 ${maxSlides}페이지까지만 생성할 수 있습니다. (현재 ${currentSlideCount}페이지)`);
             return null;
           }
           if (this.cloudUser && this.cloudUser.uid && !cacheTarget._vaultEmptySeeded && cacheTarget.vaultKeys) {
@@ -6484,7 +6484,7 @@
               snapKey: hasSnapVaultLayer ? (vk.snapKey || null) : null
             },
             vaultUpdatedAt: Number(cacheTarget.vaultUpdatedAt) || nowMs,
-            title: cacheTarget.title || item.title || '공유 수업 노트',
+            title: cacheTarget.title || item.title || '공유된 설명 노트',
             createdAt: nowMs,
             updatedAt: nowMs,
             expiresAt: expiresAtMs,
@@ -6523,7 +6523,7 @@
           await this._populateSlideViewerSnapshotsForExport(filteredFallbackSlides, effFilter, true);
           const legacyPkg = {
             id: shortId,
-            title: cacheTarget.title || item.title || '공유 수업 노트',
+            title: cacheTarget.title || item.title || '공유된 설명 노트',
             createdAt: nowMs,
             updatedAt: nowMs,
             expiresAt: expiresAtMs,
@@ -8176,7 +8176,7 @@
         const selectedSlides = await this._collectSelectedLibrarySlides();
         if (!selectedSlides.length) {
           if (!this._lastCollectSlidesAborted) {
-            this.showToast('⚠️ 캔버스로 시작할 문항을 1개 이상 체크해 주세요!');
+            this.showToast('⚠️ 보드로 열 노트를 1개 이상 체크해 주세요!');
           }
           return;
         }
@@ -8210,7 +8210,7 @@
       this.deserializeFullSlideState(this.lessonPlaylistSlides[this.lessonPlaylistIndex]);
       this._syncLessonTeachingModeForSlides(this.lessonPlaylistSlides);
       this.syncLessonPlaylistNavBarUI();
-      this.showToast(`🎯 수업 캔버스 시작! (${this.lessonPlaylistIndex + 1} / ${this.lessonPlaylistSlides.length} : ${this.lessonPlaylistSlides[this.lessonPlaylistIndex].slideTitle || '문항'})`);
+      this.showToast(`📄 [${this.lessonPlaylistIndex + 1} / ${this.lessonPlaylistSlides.length}] ${this.lessonPlaylistSlides[this.lessonPlaylistIndex].slideTitle || '페이지'} 노트를 열었습니다.`);
     }
 
     _finalizeActiveInkBeforeSlideSwitch() {
@@ -8324,7 +8324,7 @@
         }
         return;
       }
-      const title = curSlide ? curSlide.slideTitle : `문항 ${this.lessonPlaylistIndex + 1}`;
+      const title = curSlide ? curSlide.slideTitle : `페이지 ${this.lessonPlaylistIndex + 1}`;
       const nextSlideObj = this.serializeFullSlideState(title, keepSlideUid);
       if (curSlide && typeof curSlide._originSharedSlideIdx === 'number' && Number.isFinite(curSlide._originSharedSlideIdx)) {
         nextSlideObj._originSharedSlideIdx = curSlide._originSharedSlideIdx;
@@ -8560,7 +8560,7 @@
       if (typeof this._scheduleNextPdfSlidePrefetch === 'function') {
         this._scheduleNextPdfSlidePrefetch(delta);
       }
-      this.showToast(`🎯 [${this.lessonPlaylistIndex + 1} / ${this.lessonPlaylistSlides.length}] ${targetSlide.slideTitle || '문항'}`);
+      this.showToast(`📄 [${this.lessonPlaylistIndex + 1} / ${this.lessonPlaylistSlides.length}] ${targetSlide.slideTitle || '페이지'}`);
     }
 
     closeLessonPlaylistMode() {
@@ -9632,23 +9632,23 @@
         }
         const timeStr = this._formatAutoBackupElapsedLabel(savedAt);
         const titleText = isHomework
-          ? '작성 중이던 풀이가 남아 있습니다'
+          ? '작성 중이던 필기가 남아 있습니다'
           : '저장되지 않은 이전 작업이 남아 있습니다';
-        const metaParts = [`${Math.max(1, Number(slideCount) || 1)}문항`, `${timeStr} 자동 백업`];
+        const metaParts = [`${Math.max(1, Number(slideCount) || 1)}페이지`, `${timeStr} 자동 백업`];
         if (!isHomework && Number(recordedSlideCount) > 0) {
-          metaParts.push(`녹화 완료 ${recordedSlideCount}문항 포함`);
+          metaParts.push(`녹화 완료 ${recordedSlideCount}페이지 포함`);
         }
         const descHtml = isHomework
-          ? `이전에 풀던 숙제 필기가 안전하게 보관되어 있습니다.<br><span style="color:#64748b;font-size:11.5px;">${metaParts.join(' · ')}</span>`
-          : `창이 닫히기 전 작업 중이던 캔버스 데이터가 보관되어 있습니다.<br><span style="color:#64748b;font-size:11.5px;">${metaParts.join(' · ')}</span>`;
-        const restoreTitle = isHomework ? '이어서 풀기' : '이어서 작업하기';
+          ? `이전에 작성하던 필기 내용이 안전하게 보관되어 있습니다.<br><span style="color:#64748b;font-size:11.5px;">${metaParts.join(' · ')}</span>`
+          : `창이 닫히기 전 작업 중이던 보드 데이터가 보관되어 있습니다.<br><span style="color:#64748b;font-size:11.5px;">${metaParts.join(' · ')}</span>`;
+        const restoreTitle = isHomework ? '이어서 작성하기' : '이어서 작업하기';
         const restoreSub = isHomework
-          ? '작성하던 풀이와 문제 화면을 그대로 복구합니다'
-          : '보관된 판서·슬라이드·완료된 녹화본을 그대로 복구합니다';
+          ? '작성하던 필기와 문서 화면을 그대로 복구합니다'
+          : '보관된 필기·페이지·완료된 녹화본을 그대로 복구합니다';
         const discardTitle = isReopeningSameShare ? '처음부터 다시 보기' : '새 화면으로 시작';
         const discardSub = isReopeningSameShare
-          ? '임시 풀이를 지우고 선생님 원본 노트를 처음부터 엽니다'
-          : '임시 백업을 삭제하고 깨끗한 새 캔버스로 시작합니다';
+          ? '임시 필기를 지우고 원본 노트를 처음부터 엽니다'
+          : '임시 백업을 삭제하고 깨끗한 새 보드로 시작합니다';
 
         const backdrop = document.createElement('div');
         backdrop.id = 'modalAutoBackupRestore';
@@ -10661,7 +10661,7 @@
           Boolean(this.extraGraphCards && this.extraGraphCards.length > 0)
         );
         if (!hasOnPage) {
-          this.showToast('ℹ️ 현재 페이지에 지울 필기나 그래프가 없습니다.');
+          this.showToast('ℹ️ 현재 페이지에 지울 필기가 없습니다.');
           return;
         }
         if (!this.isHistoryProcessing) {
@@ -10711,7 +10711,7 @@
           this._recordAudioWorkspaceStateIfNeeded(true);
         }
         this.render();
-        this.showToast('🧹 현재 PDF 페이지의 필기·그래프만 깨끗하게 비웠습니다!');
+        this.showToast('🧹 현재 문서 페이지의 필기만 깨끗하게 비웠습니다!');
         return;
       }
 
@@ -11313,15 +11313,15 @@
       } else if (pbd) {
         caption = `PDF p.${pdfPageNum}`;
       } else if (pc && typeof pc.problemCardData === 'object' && pc.problemCardData && typeof pc.problemCardData.pageNum === 'number') {
-        caption = `문제 (p.${pc.problemCardData.pageNum})`;
+        caption = `문서 (p.${pc.problemCardData.pageNum})`;
       } else if (slide && typeof slide.slideTitle === 'string' && slide.slideTitle.trim() && !/^\d+$/.test(slide.slideTitle.trim())) {
         caption = slide.slideTitle.trim();
       } else if (problemCount > 0) {
-        caption = problemCount > 1 ? `캡처 문제 (${problemCount}개)` : '캡처 문제';
+        caption = problemCount > 1 ? `캡처 자료 (${problemCount}개)` : '캡처 자료';
       } else if (hasGraph) {
-        caption = '그래프 캔버스';
+        caption = '캔버스';
       } else {
-        caption = '빈 캔버스';
+        caption = '빈 페이지';
       }
 
       const isDarkSlide = Boolean(
@@ -11434,7 +11434,7 @@
               } else {
                 const fallbackTxt = postMeta.pbd
                   ? `p.${postMeta.pdfPageNum}`
-                  : (postMeta.hasGraph ? '그래프 캔버스' : (postMeta.problemCount > 0 ? '문제 이미지' : '판서 노트'));
+                  : (postMeta.problemCount > 0 ? '문서 이미지' : '필기 노트');
                 liveMounts.forEach((m) => {
                   m.classList.toggle('is-dark-canvas', Boolean(postMeta.isDarkSlide));
                   const sp = m.querySelector('.slide-ov-placeholder span');
@@ -11614,7 +11614,7 @@
       }
       if (lblHint) {
         if (isViewer) {
-          lblHint.textContent = '문항을 클릭하면 바로 이동합니다';
+          lblHint.textContent = '페이지를 클릭하면 바로 이동합니다';
         } else if (isSelectMode) {
           lblHint.textContent = isPurePageMode
             ? '삭제할 캔버스를 선택하세요'
@@ -11710,7 +11710,7 @@
             const labelSpan = document.createElement('span');
             labelSpan.textContent = meta.isPendingRefVisual
               ? '불러오는 중…'
-              : (meta.hasGraph ? '그래프 캔버스' : (meta.problemCount > 0 ? '문제 이미지' : '빈 캔버스'));
+              : (meta.problemCount > 0 ? '문서 이미지' : '빈 페이지');
             ph.appendChild(labelSpan);
           }
           stage.appendChild(ph);
@@ -12311,7 +12311,7 @@
             dataUrl: url || '',
             pdfCropRef: ref ? { ...ref } : null,
             cardW: Math.max(240, Math.round(parseFloat(pc.width) || 480)),
-            titleText: pc.titleText || '문제',
+            titleText: pc.titleText || '문서',
             pdfPageNum: (pc.problemCardData && pc.problemCardData.pageNum) || (ref && ref.pageNum) || 1,
             cardInkStrokes: Array.isArray(pc.problemInkStrokes) ? this._fastCloneSlideValue(pc.problemInkStrokes) : [],
             cardStickers: Array.isArray(pc.problemCardStickers) ? this._fastCloneSlideValue(pc.problemCardStickers) : []
@@ -12329,7 +12329,7 @@
               dataUrl: url || '',
               pdfCropRef: ref ? { ...ref } : null,
               cardW: Math.max(240, Math.round(Number(ep.cardW) || 460)),
-              titleText: ep.titleText || '문제',
+              titleText: ep.titleText || '문서',
               pdfPageNum: ep.pdfPageNum || (ref && ref.pageNum) || 1,
               cardInkStrokes: Array.isArray(ep.cardInkStrokes) ? this._fastCloneSlideValue(ep.cardInkStrokes) : [],
               cardStickers: Array.isArray(ep.cardStickers) ? this._fastCloneSlideValue(ep.cardStickers) : []
@@ -12351,7 +12351,7 @@
             dataUrl: url || '',
             pdfCropRef: ref ? { ...ref } : null,
             cardW: Math.max(240, Math.round(Number(gs.logicalW) || Number(gs.refCardW) || 480)),
-            titleText: ref && ref.pageNum ? `문제 (p.${ref.pageNum})` : '문제',
+            titleText: ref && ref.pageNum ? `문서 (p.${ref.pageNum})` : '문서',
             pdfPageNum: (ref && ref.pageNum) || 1,
             cardInkStrokes: Array.isArray(gs.cardStrokes) ? this._fastCloneSlideValue(gs.cardStrokes) : [],
             cardStickers: []
@@ -12406,19 +12406,19 @@
         const s = this.lessonPlaylistSlides[sortedIndices[i]];
         if (!s) return false;
         if (s.pdfPageBoardData || (s.suspendedPdfBoardState && s.suspendedPdfBoardState.pdfPageBoardData)) {
-          this.showToast('⚠️ 통 PDF 페이지 캔버스는 합칠 수 없습니다. 영역 캡처 문제만 선택해 주세요.');
+          this.showToast('⚠️ 전체 PDF 페이지 슬라이드는 합칠 수 없습니다. 영역 캡처 슬라이드만 선택해 주세요.');
           return false;
         }
         if (s.audioSyncData && (Number(s.audioSyncData.durationMs) > 0 || s.audioSyncData._isLazyAudioStub)) {
-          this.showToast('⚠️ 음성 녹화가 포함된 캔버스는 합칠 수 없습니다.');
+          this.showToast('⚠️ 음성 녹화가 포함된 페이지는 합칠 수 없습니다.');
           return false;
         }
         if (this._extractProblemCardsFromSlideForMerge(s).length === 0) {
-          this.showToast(`⚠️ [${sortedIndices[i] + 1}번] 캔버스에 합칠 문제 이미지가 없습니다.`);
+          this.showToast(`⚠️ [${sortedIndices[i] + 1}번] 페이지에 합칠 문서 이미지가 없습니다.`);
           return false;
         }
         if (i > 0 && this._donorSlideHasBoardInkOrGraphBlockingMerge(s)) {
-          this.showToast(`⚠️ [${sortedIndices[i] + 1}번] 캔버스에 이미 작성된 칠판 필기나 그래프가 있어 합칠 수 없습니다.`);
+          this.showToast(`⚠️ [${sortedIndices[i] + 1}번] 페이지에 이미 작성된 필기가 있어 합칠 수 없습니다.`);
           return false;
         }
       }
@@ -12482,9 +12482,9 @@
             dataUrl: item.dataUrl || '',
             pdfCropRef: item.pdfCropRef ? { ...item.pdfCropRef } : null,
             cardW: cw,
-            titleText: item.titleText && !/^문제\s*#\d+/u.test(item.titleText)
-              ? `문제 #${cardNum}`
-              : (item.titleText || `문제 #${cardNum}`),
+            titleText: item.titleText && !/^(?:문제|문서)\s*#\d+/u.test(item.titleText)
+              ? `문서 #${cardNum}`
+              : (item.titleText || `문서 #${cardNum}`),
             baseX: Math.round(bx),
             baseY: Math.round(by),
             zIndex: '',
