@@ -978,13 +978,21 @@
         const titleEl = document.getElementById('pdfFileName');
         if (titleEl) { titleEl.textContent = fileName; titleEl.title = fileName; }
 
+        const isPenchatDirectPdf = Boolean(
+          this._isPenchatMode &&
+          !preserveScroll &&
+          !(options && options.skipAutoOpenOnBoard)
+        );
         // 처음 열 때도 무조건 [✋ 이동] 모드로 먼저 열려 원하는 문제 위치로 자유롭게 이동한 뒤 [✂️ 영역 캡처]를 누를 수 있도록 통일!
-        this.openPdfModal(true, false);
+        // (단, Penchat 직행 전개 모드에서는 다크 캡처 모달을 띄우지 않고 곧바로 상단 썸네일+칠판으로 0ms 전개)
+        if (!isPenchatDirectPdf) {
+          this.openPdfModal(true, false);
+        }
         try {
           const firstPage = await pdf.getPage(1);
           const unscaledVp = firstPage.getViewport({ scale: 1.0 });
           this.pdfDefaultPageSize = { width: unscaledVp.width || 595, height: unscaledVp.height || 842 };
-          if (!preserveScroll || typeof this.pdfZoom !== 'number' || this.pdfZoom < 0.5) {
+          if (!isPenchatDirectPdf && (!preserveScroll || typeof this.pdfZoom !== 'number' || this.pdfZoom < 0.5)) {
             const viewportEl = document.getElementById('pdfViewport');
             const availW = (viewportEl && viewportEl.clientWidth > 200) ? (viewportEl.clientWidth - 64) : (window.innerWidth * 0.90);
             const autoZoom = Math.max(1.5, Math.min(2.4, (availW * 0.86) / (unscaledVp.width || 600)));
@@ -995,9 +1003,11 @@
           if (!preserveScroll || typeof this.pdfZoom !== 'number') this.pdfZoom = 1.75;
         }
         const lbl = document.getElementById('lblPdfZoom');
-        if (lbl) lbl.textContent = `${Math.round(this.pdfZoom * 100)}%`;
+        if (lbl) lbl.textContent = `${Math.round((this.pdfZoom || 1.75) * 100)}%`;
 
-        this.renderAllPdfPages(true);
+        if (!isPenchatDirectPdf) {
+          this.renderAllPdfPages(true);
+        }
         if (preserveScroll) {
           const viewport = document.getElementById('pdfViewport');
           if (viewport) {

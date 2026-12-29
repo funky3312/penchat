@@ -9,6 +9,10 @@
   const PENCHAT_DEFAULT_COLOR = '#dc2626';
 
   const _origSetProblemCard = GraphApp.prototype.setProblemCard;
+  const _origOpenMultiPdfOnBoard = GraphApp.prototype.openMultiplePdfPagesOnBoard;
+  const _origFitPdfBoardToViewport = GraphApp.prototype._fitPdfBoardToCurrentViewport;
+  const _origResetPdfBoardTopFit = GraphApp.prototype._resetPdfBoardViewToTopFit;
+  const _origSyncPdfBoardAspect = GraphApp.prototype._syncPdfBoardResolvedAspectIfNeeded;
   const _origFinalizeSlideSeg = GraphApp.prototype._finalizeCurrentSlideAudioSegmentBeforeSwitch;
   const _origBeginNextSlideSeg = GraphApp.prototype._beginNextSlideAudioSegmentAfterSwitch;
   const _origSyncPlaylistNavUI = GraphApp.prototype.syncLessonPlaylistNavBarUI;
@@ -24,14 +28,20 @@
       this._penchatInitialized = true;
       this._isPenchatMode = true;
       this._isPenchatSwipeMode = false;
+      this._isPenchatPanMode = false;
+      this._lastPenchatInkTool = 'pen';
       this._isPenchatClutchHeld = false;
       this._penchatClutchPointerIds = new Set();
       this._penchatLastFitDirty = false;
+      this._penchatLastCanFitWidth = null;
+      this._penchatIsWidthFitted = false;
+      this._lastPenchatChromeBottomPx = 0;
       this._penchatManualThumbPref = null;
       this._oneTakeSession = null;
       this._penchatPreIssuedShortId = '';
 
       this._injectPenchatDOM();
+      this._syncPenchatChromeTopVar();
       this._bindPenchatEvents();
       this._bindPenchatCanvasSwipeAndGuideDismiss();
 
@@ -56,6 +66,7 @@
         this._applyPenchatInkColor(PENCHAT_DEFAULT_COLOR);
       }
 
+      this._relayoutCanvasForPenchatChrome();
       requestAnimationFrame(() => {
         this.syncPenchatTopBarState();
         this.refreshPenchatThumbnails();
@@ -72,35 +83,303 @@
       return res;
     }
 
-    syncPenchatClutchViewportUI() {
-      const isOffCenter = (
-        Math.abs((this.zoomLevel || 1) - 1) > 0.025 ||
-        Math.abs((this.boardZoom || 1) - 1) > 0.025 ||
-        Math.abs(this.panX || 0) > 12 ||
-        Math.abs(this.panY || 0) > 12 ||
-        Math.abs(this.boardPanX || 0) > 12 ||
-        Math.abs(this.boardPanY || 0) > 12
+    // =========================================================================
+    // 0. 전 기기(폰 세로/가로 · 패드 세로/가로 · PC 와이드창) 100% Full-Fit 적응형 스테이지 엔진
+    // =========================================================================
+    _syncPenchatChromeTopVar() {
+      if (typeof document === 'undefined' || typeof window === 'undefined') return 0;
+      const chromeEl = document.getElementById('penchatTopChrome');
+      if (!chromeEl) return 0;
+      const cs = window.getComputedStyle(chromeEl);
+      if (cs && cs.display === 'none') return 0;
+      const rect = chromeEl.getBoundingClientRect();
+      const exactTop = Math.round(rect ? rect.bottom : 0);
+      if (exactTop > 20 && this._lastPenchatChromeBottomPx !== exactTop) {
+        this._lastPenchatChromeBottomPx = exactTop;
+        document.documentElement.style.setProperty('--pc-effective-top', `${exactTop}px`);
+        if (document.body) {
+          document.body.style.setProperty('--pc-effective-top', `${exactTop}px`);
+        }
+      }
+      return exactTop;
+    }
+
+    _getPenchatLiveStageViewportSize(fallbackW = 0, fallbackH = 0) {
+      let cw = 0;
+      let ch = 0;
+      if (this.canvas && this.canvas.parentElement && typeof this.canvas.parentElement.getBoundingClientRect === 'function') {
+        const r = this.canvas.parentElement.getBoundingClientRect();
+        cw = Math.round(r.width || 0);
+        ch = Math.round(r.height || 0);
+      }
+      const sw = Math.max(200, cw || Number(fallbackW) || this.screenWidth || (typeof window !== 'undefined' && window.innerWidth) || 1024);
+      const topOffset = this._lastPenchatChromeBottomPx || 92;
+      const sh = Math.max(140, ch || Number(fallbackH) || this.screenHeight || ((typeof window !== 'undefined' ? window.innerHeight : 800) - topOffset) || 680);
+      return { sw, sh };
+    }
+
+    _getPenchatStageViewportPadding(sw, sh) {
+      const minSide = Math.min(sw, sh);
+      if (minSide <= 480) {
+        return { padX: 4, padY: 4 };
+      }
+      if (minSide <= 960) {
+        return { padX: 10, padY: 8 };
+      }
+      return { padX: 16, padY: 12 };
+    }
+
+    _calcPenchatContainFitMetrics(pbd, explicitSw = 0, explicitSh = 0) {
+      const { sw, sh } = (explicitSw > 100 && explicitSh > 100)
+        ? { sw: Math.round(explicitSw), sh: Math.round(explicitSh) }
+        : this._getPenchatLiveStageViewportSize(explicitSw, explicitSh);
+      const { padX, padY } = this._getPenchatStageViewportPadding(sw, sh);
+      const availW = Math.max(100, sw - padX * 2);
+      const availH = Math.max(90, sh - padY * 2);
+      const aspect = (pbd && pbd.mathW > 0 && pbd.mathH > 0)
+        ? (pbd.mathH / pbd.mathW)
+        : ((pbd && typeof pbd.aspect === 'number' && pbd.aspect > 0) ? pbd.aspect : 0.75);
+
+      let fitW = availW;
+      let fitH = fitW * aspect;
+      if (fitH > availH) {
+        fitH = availH;
+        fitW = fitH / Math.max(0.05, aspect);
+      }
+
+      const mathW = (pbd && pbd.mathW > 0) ? pbd.mathW : 10;
+      const unitScale100 = fitW / Math.max(1e-4, mathW);
+      const fitYSpan = (sh / 2) / Math.max(1e-4, unitScale100);
+      const cx = (pbd && typeof pbd.centerX === 'number') ? pbd.centerX : 0;
+      const cy = (pbd && typeof pbd.centerY === 'number') ? pbd.centerY : 0;
+      const homePanX = -cx * unitScale100;
+      const homePanY = cy * unitScale100;
+      const canOfferWidthFit = Boolean(pbd && fitW < availW * 0.72 && aspect > 0.85 && sw > sh * 0.98);
+
+      return {
+        sw,
+        sh,
+        padX,
+        padY,
+        availW,
+        availH,
+        aspect,
+        fitW,
+        fitH,
+        unitScale100,
+        fitYSpan,
+        homePanX,
+        homePanY,
+        canOfferWidthFit
+      };
+    }
+
+    _fitPdfBoardToCurrentViewport(options = null) {
+      if (!this._isPenchatMode) {
+        return _origFitPdfBoardToViewport ? _origFitPdfBoardToViewport.call(this, options) : false;
+      }
+      const pbd = this.pdfPageBoardData;
+      if (!this.isGraphCovered || !pbd || !(pbd.mathW > 0) || !(pbd.mathH > 0)) return false;
+      if (
+        this._isCapturingExportSnapshots ||
+        this._isRenderingViewerCompositeTile ||
+        this._isRenderingGraphSnapshot ||
+        this.isStudentAudioVideoOnlyMode ||
+        this._isAudioReplayActive ||
+        (typeof this._isFixedReplayStageActive === 'function' && this._isFixedReplayStageActive()) ||
+        (typeof this._isSmartNoteViewerOverlayOpen === 'function' && this._isSmartNoteViewerOverlayOpen())
+      ) {
+        return false;
+      }
+
+      const forceResetFit = Boolean(options && options.forceResetFit);
+      const mode = (options && options.mode) ? String(options.mode) : '';
+      const m = this._calcPenchatContainFitMetrics(pbd);
+      const curYSpan = Math.max(0.05, Number(this.ySpan) || Number(pbd.baseYSpan) || 8.4);
+      const prevW = Math.max(200, Number((options && options.prevW) || pbd._fittedStageW || this._restoredAuthorStageW || m.sw));
+      const prevH = Math.max(140, Number((options && options.prevH) || pbd._fittedStageH || this._restoredAuthorStageH || m.sh));
+
+      if (typeof this._stampPdfBoardStrokeUnitScales === 'function') {
+        this._stampPdfBoardStrokeUnitScales(this.inkStrokes, prevH, curYSpan);
+      }
+
+      const prevZoom = Math.max(0.5, Math.min(3.5, Number(this.zoomLevel) || 1.0));
+      const oldUnitScale100 = (prevH / 2) / curYSpan;
+      const oldUnitScale = oldUnitScale100 * prevZoom;
+      const prevPanX = Number(this.panX) || 0;
+      const prevPanY = Number(this.panY) || 0;
+      const prevHomePanX = -(pbd.centerX || 0) * oldUnitScale100;
+      const prevHomePanY = (pbd.centerY || 0) * oldUnitScale100;
+      const wasAtHomeCenter = (
+        Math.abs(prevZoom - 1.0) <= 0.035 &&
+        Math.hypot(prevPanX - prevHomePanX, prevPanY - prevHomePanY) <= 22
       );
+
+      // 이미 현재 뷰포트 Full-Fit 기준과 일치하고 리셋 요청이 아닌 경우 불필요한 재계산 생략
+      const ySpanDiffRatio = Math.abs(curYSpan - m.fitYSpan) / Math.max(0.05, m.fitYSpan);
+      if (!forceResetFit && mode !== 'load' && mode !== 'enter_edit' && ySpanDiffRatio <= 0.008) {
+        if (typeof this._setPdfBoardFittedStageMeta === 'function') {
+          this._setPdfBoardFittedStageMeta(pbd, m.sw, m.sh);
+        }
+        return false;
+      }
+
+      this.ySpan = m.fitYSpan;
+      pbd.baseYSpan = m.fitYSpan;
+
+      if (forceResetFit || mode === 'load' || mode === 'enter_edit' || wasAtHomeCenter) {
+        this._penchatIsWidthFitted = false;
+        this.setZoomLevel(1.0);
+        this.panX = m.homePanX;
+        this.panY = m.homePanY;
+      } else if (mode === 'history') {
+        // Undo / Redo 중에는 사용자가 확대한 배율·시야 중심을 0px 흔들림 없이 그대로 유지
+        const focusMX = -prevPanX / Math.max(1e-4, oldUnitScale);
+        const focusMY = prevPanY / Math.max(1e-4, oldUnitScale);
+        const preservedZoom = Math.max(0.75, Math.min(3.5, oldUnitScale / Math.max(1e-4, m.unitScale100)));
+        if (Math.abs(preservedZoom - 1.0) <= 0.025 && Math.hypot(prevPanX - prevHomePanX, prevPanY - prevHomePanY) <= 22) {
+          this.setZoomLevel(1.0);
+          this.panX = m.homePanX;
+          this.panY = m.homePanY;
+        } else {
+          this.setZoomLevel(preservedZoom);
+          const effScale = m.unitScale100 * this.zoomLevel;
+          this.panX = -focusMX * effScale;
+          this.panY = focusMY * effScale;
+        }
+      } else if (this._penchatIsWidthFitted && m.canOfferWidthFit) {
+        this._applyPenchatWidthFitCamera(pbd, m);
+      } else {
+        // 확대 상태에서 창 크기 변경/회전 시 보고 있던 문서 지점(focusMX, focusMY) 보존
+        const focusMX = -prevPanX / Math.max(1e-4, oldUnitScale);
+        const focusMY = prevPanY / Math.max(1e-4, oldUnitScale);
+        const clampedZoom = Math.max(0.75, Math.min(3.5, prevZoom));
+        this.setZoomLevel(clampedZoom);
+        const newUnitScale = m.unitScale100 * this.zoomLevel;
+        const cx = pbd.centerX || 0;
+        const cy = pbd.centerY || 0;
+        const halfW = pbd.mathW * 0.5;
+        const halfH = pbd.mathH * 0.5;
+        const safeMX = Math.max(cx - halfW, Math.min(cx + halfW, focusMX));
+        const safeMY = Math.max(cy - halfH, Math.min(cy + halfH, focusMY));
+        this.panX = -safeMX * newUnitScale;
+        this.panY = safeMY * newUnitScale;
+      }
+
+      if (typeof this._setPdfBoardFittedStageMeta === 'function') {
+        this._setPdfBoardFittedStageMeta(pbd, m.sw, m.sh);
+      }
+      this._restoredAuthorStageW = m.sw;
+      this._restoredAuthorStageH = m.sh;
+      if (typeof this._invalidatePdfBoardHiResTile === 'function') {
+        this._invalidatePdfBoardHiResTile(true);
+      }
+      this._inkBakeDirty = true;
+      if (typeof this.clearInkCache === 'function') {
+        this.clearInkCache();
+      }
+      this.syncPenchatClutchViewportUI();
+      return true;
+    }
+
+    _resetPdfBoardViewToTopFit() {
+      if (!this._isPenchatMode) {
+        return _origResetPdfBoardTopFit ? _origResetPdfBoardTopFit.call(this) : false;
+      }
+      return this._fitPdfBoardToCurrentViewport({ forceResetFit: true });
+    }
+
+    _syncPdfBoardResolvedAspectIfNeeded(pbd, resolvedCv) {
+      const changed = _origSyncPdfBoardAspect ? _origSyncPdfBoardAspect.call(this, pbd, resolvedCv) : false;
+      if (changed && this._isPenchatMode && pbd === this.pdfPageBoardData && this.isGraphCovered) {
+        this._fitPdfBoardToCurrentViewport({ forceResetFit: true });
+      }
+      return changed;
+    }
+
+    _applyPenchatWidthFitCamera(pbd, metrics = null) {
+      if (!pbd || !(pbd.mathW > 0) || !(pbd.mathH > 0)) return;
+      const m = metrics || this._calcPenchatContainFitMetrics(pbd);
+      const targetW = Math.min(m.availW * 0.92, Math.max(720, Math.min(1120, m.sh * 1.24)));
+      const targetZoom = Math.max(1.05, Math.min(3.5, targetW / Math.max(1, m.fitW)));
+      this.ySpan = m.fitYSpan;
+      pbd.baseYSpan = m.fitYSpan;
+      this.setZoomLevel(targetZoom);
+      const effScale = m.unitScale100 * this.zoomLevel;
+      const topPad = Math.max(10, m.padY + 2);
+      const pageTopMY = (pbd.centerY || 0) + pbd.mathH / 2;
+      this.panX = -(pbd.centerX || 0) * effScale;
+      this.panY = topPad - (m.sh / 2) + pageTopMY * effScale;
+      this._penchatIsWidthFitted = true;
+    }
+
+    fitPenchatViewportWidth() {
+      if (!this.isGraphCovered || !this.pdfPageBoardData) return;
+      this._applyPenchatWidthFitCamera(this.pdfPageBoardData);
+      if (typeof this._invalidatePdfBoardHiResTile === 'function') {
+        this._invalidatePdfBoardHiResTile(true);
+      }
+      this._inkBakeDirty = true;
+      if (typeof this.clearInkCache === 'function') this.clearInkCache();
+      this.render();
+      this.syncPenchatClutchViewportUI();
+    }
+
+    syncPenchatClutchViewportUI() {
+      let isOffCenter = false;
+      let canFitWidth = false;
+
+      if (this.isGraphCovered && this.pdfPageBoardData && this.pdfPageBoardData.mathW > 0 && this.pdfPageBoardData.mathH > 0) {
+        const m = this._calcPenchatContainFitMetrics(this.pdfPageBoardData);
+        const ySpanDiff = Math.abs((this.ySpan || m.fitYSpan) - m.fitYSpan) / Math.max(0.05, m.fitYSpan);
+        isOffCenter = (
+          Math.abs((this.zoomLevel || 1) - 1) > 0.025 ||
+          ySpanDiff > 0.025 ||
+          Math.abs((this.panX || 0) - m.homePanX) > 12 ||
+          Math.abs((this.panY || 0) - m.homePanY) > 12
+        );
+        canFitWidth = Boolean(m.canOfferWidthFit && !this._penchatIsWidthFitted);
+      } else {
+        isOffCenter = (
+          Math.abs((this.zoomLevel || 1) - 1) > 0.025 ||
+          Math.abs((this.boardZoom || 1) - 1) > 0.025 ||
+          Math.abs(this.panX || 0) > 12 ||
+          Math.abs(this.panY || 0) > 12 ||
+          Math.abs(this.boardPanX || 0) > 12 ||
+          Math.abs(this.boardPanY || 0) > 12
+        );
+      }
+
       if (Boolean(this._penchatLastFitDirty) !== isOffCenter) {
         this._penchatLastFitDirty = isOffCenter;
         const fitBtn = document.getElementById('btnPenchatResetFit');
         if (fitBtn) fitBtn.classList.toggle('is-visible', isOffCenter);
       }
+      if (this._penchatLastCanFitWidth !== canFitWidth) {
+        this._penchatLastCanFitWidth = canFitWidth;
+        const widthBtn = document.getElementById('btnPenchatFitWidth');
+        if (widthBtn) widthBtn.classList.toggle('is-visible', canFitWidth);
+      }
     }
 
     resetPenchatViewportFit() {
-      this.panX = 0;
-      this.panY = 0;
+      this._penchatIsWidthFitted = false;
       this.boardPanX = 0;
       this.boardPanY = 0;
       this.boardZoom = 1.0;
       this.boardZoomOffsetX = 0;
       this.boardZoomOffsetY = 0;
-      if (typeof this.setZoomLevel === 'function') {
-        this.setZoomLevel(1.0);
+      if (this.isGraphCovered && this.pdfPageBoardData && this.pdfPageBoardData.mathW > 0) {
+        this._fitPdfBoardToCurrentViewport({ forceResetFit: true });
       } else {
-        this.zoomLevel = 1.0;
-        this.targetZoom = 1.0;
+        this.panX = 0;
+        this.panY = 0;
+        if (typeof this.setZoomLevel === 'function') {
+          this.setZoomLevel(1.0);
+        } else {
+          this.zoomLevel = 1.0;
+          this.targetZoom = 1.0;
+        }
       }
       this._inkBakeDirty = true;
       this.render();
@@ -109,10 +388,60 @@
 
     _relayoutCanvasForPenchatChrome() {
       try {
-        if (typeof this.resize === 'function') this.resize();
-        if (typeof this.updateCanvasRect === 'function') this.updateCanvasRect();
-        if (typeof this.render === 'function') this.render();
+        this._syncPenchatChromeTopVar();
+        if (typeof this.resizeCanvas === 'function') {
+          this.resizeCanvas();
+        }
+        if (typeof this.updateCanvasRect === 'function') {
+          this.updateCanvasRect();
+        }
+        if (this.isGraphCovered && this.pdfPageBoardData && typeof this._fitPdfBoardToCurrentViewport === 'function') {
+          this._fitPdfBoardToCurrentViewport({ mode: 'resize' });
+        }
+        if (typeof this._clampPenchatToggleDockPos === 'function') {
+          this._clampPenchatToggleDockPos();
+        }
+        this.syncPenchatClutchViewportUI();
+        if (typeof this.render === 'function') {
+          this.render();
+        }
       } catch (_) { }
+    }
+
+    setPenchatPanMode(enablePan) {
+      const nextPan = Boolean(enablePan);
+      this._isPenchatPanMode = nextPan;
+      document.body.classList.toggle('pc-pan-mode-active', nextPan);
+      const dock = document.getElementById('penchatPanClutchDock');
+      if (dock) {
+        dock.classList.toggle('is-pan-active', nextPan);
+      }
+      const btn = document.getElementById('btnPenchatPanClutch');
+      if (btn) {
+        btn.setAttribute('aria-pressed', nextPan ? 'true' : 'false');
+      }
+      if (nextPan) {
+        document.querySelectorAll('[data-pc-tool]').forEach(b => b.classList.remove('active'));
+        if (this.virtualStylusEl && !this.isAudioPlaying && !this._isAudioReplayActive) {
+          this.virtualStylusEl.style.display = 'none';
+        }
+      } else {
+        if (!this.isPanning && !this.isBoardPanning) {
+          document.body.classList.remove('space-pan-dragging');
+        }
+        const activeTool = this._lastPenchatInkTool || 'pen';
+        document.querySelectorAll('[data-pc-tool]').forEach(b => {
+          b.classList.toggle('active', b.getAttribute('data-pc-tool') === activeTool);
+        });
+      }
+      if (typeof this.updateInkCursor === 'function') {
+        this.updateInkCursor();
+      }
+    }
+
+    togglePenchatPanMode() {
+      this._closeAllPenchatPopovers();
+      this.setPenchatPanMode(!this._isPenchatPanMode);
     }
 
     // =========================================================================
@@ -158,14 +487,15 @@
         aspect = this.problemCardAspect;
       }
 
-      const sw = Math.max(320, this.screenWidth || window.innerWidth || 1024);
-      const sh = Math.max(320, this.screenHeight || (window.innerHeight - 96) || 720);
+      const { sw, sh } = this._getPenchatLiveStageViewportSize();
+      const { padX, padY } = this._getPenchatStageViewportPadding(sw, sh);
+      const availW = Math.max(100, sw - padX * 2);
+      const availH = Math.max(90, sh - padY * 2);
       const unitScale = (sh / 2) / baseYSpan;
-      const padRatio = 0.96;
-      let targetScreenW = sw * padRatio;
+      let targetScreenW = availW;
       let targetScreenH = targetScreenW * aspect;
-      if (targetScreenH > sh * padRatio) {
-        targetScreenH = sh * padRatio;
+      if (targetScreenH > availH) {
+        targetScreenH = availH;
         targetScreenW = targetScreenH / Math.max(0.05, aspect);
       }
       const mathW = targetScreenW / unitScale;
@@ -204,28 +534,46 @@
         imgObj.onload = () => {
           if (imgObj.naturalWidth > 0 && imgObj.naturalHeight > 0) {
             const realAspect = imgObj.naturalHeight / imgObj.naturalWidth;
-            pbd.aspect = realAspect;
-            pbd.pixelW = imgObj.naturalWidth;
-            pbd.pixelH = imgObj.naturalHeight;
+            let builtCv = null;
             try {
               const cv = document.createElement('canvas');
               cv.width = imgObj.naturalWidth;
               cv.height = imgObj.naturalHeight;
               cv.getContext('2d').drawImage(imgObj, 0, 0);
-              pbd.canvas = cv;
+              builtCv = cv;
             } catch (_) { }
-            const curSw = Math.max(320, this.screenWidth || window.innerWidth || 1024);
-            const curSh = Math.max(320, this.screenHeight || (window.innerHeight - 96) || 720);
-            const curUS = (curSh / 2) / (pbd.baseYSpan || 8.4);
-            let tw = curSw * padRatio;
-            let th = tw * realAspect;
-            if (th > curSh * padRatio) {
-              th = curSh * padRatio;
-              tw = th / Math.max(0.05, realAspect);
+
+            const syncTargetPbd = (target) => {
+              if (!target || target.dataUrl !== dataUrl) return false;
+              const prevAspect = target.aspect || 0.75;
+              target.aspect = realAspect;
+              target.pixelW = imgObj.naturalWidth;
+              target.pixelH = imgObj.naturalHeight;
+              if (builtCv && !target.canvas) target.canvas = builtCv;
+              if (Math.abs(realAspect - prevAspect) > 0.006 && target.mathW > 0) {
+                target.mathH = target.mathW * realAspect;
+                return true;
+              }
+              return false;
+            };
+
+            const changedOrig = syncTargetPbd(pbd);
+            const changedLive = (this.pdfPageBoardData && this.pdfPageBoardData !== pbd)
+              ? syncTargetPbd(this.pdfPageBoardData)
+              : changedOrig;
+
+            if (Array.isArray(this.lessonPlaylistSlides)) {
+              this.lessonPlaylistSlides.forEach(sl => {
+                if (sl && sl.pdfPageBoardData && sl.pdfPageBoardData.dataUrl === dataUrl) {
+                  syncTargetPbd(sl.pdfPageBoardData);
+                }
+              });
             }
-            pbd.mathW = tw / curUS;
-            pbd.mathH = th / curUS;
-            if (this.pdfPageBoardData === pbd) {
+
+            if (this.pdfPageBoardData && this.pdfPageBoardData.dataUrl === dataUrl) {
+              if (changedLive) {
+                this._fitPdfBoardToCurrentViewport({ forceResetFit: true });
+              }
               this._inkBakeDirty = true;
               this.render();
             }
@@ -239,6 +587,7 @@
         this._invalidatePdfBoardHiResTile(true);
       }
       this.pdfPageBoardData = pbd;
+      this._penchatIsWidthFitted = false;
       if (typeof this._setPdfBoardFittedStageMeta === 'function') {
         this._setPdfBoardFittedStageMeta(pbd, sw, sh);
       }
@@ -247,6 +596,43 @@
       this._inkBakeDirty = true;
       this.syncPenchatEmptyGuideUI();
       this.render();
+    }
+
+    async openMultiplePdfPagesOnBoard(pageNumbers, options = {}) {
+      if (!this._isPenchatMode || typeof _origOpenMultiPdfOnBoard !== 'function') {
+        return _origOpenMultiPdfOnBoard ? _origOpenMultiPdfOnBoard.call(this, pageNumbers, options) : false;
+      }
+      this._syncPenchatChromeTopVar();
+      if (typeof this.resizeCanvas === 'function') {
+        this.resizeCanvas();
+      }
+      const ok = await _origOpenMultiPdfOnBoard.call(this, pageNumbers, options);
+      if (ok) {
+        if (Array.isArray(this.lessonPlaylistSlides)) {
+          this.lessonPlaylistSlides.forEach(sl => {
+            if (!sl || !sl.pdfPageBoardData) return;
+            const hasStrokes = (Array.isArray(sl.inkStrokes) && sl.inkStrokes.length > 0);
+            if (!hasStrokes) {
+              sl.pdfPageBoardData.centerX = 0;
+              sl.pdfPageBoardData.centerY = 0;
+              sl.panX = 0;
+              sl.panY = 0;
+            }
+          });
+        }
+        if (this.pdfPageBoardData && (!Array.isArray(this.inkStrokes) || this.inkStrokes.length === 0)) {
+          this.pdfPageBoardData.centerX = 0;
+          this.pdfPageBoardData.centerY = 0;
+        }
+        this._fitPdfBoardToCurrentViewport({ forceResetFit: true });
+        if (this.isLessonPlaylistActive && typeof this.saveCurrentSlideIntoPlaylist === 'function') {
+          this.saveCurrentSlideIntoPlaylist();
+        }
+        this.refreshPenchatThumbnails();
+        this.syncPenchatEmptyGuideUI();
+        this.render();
+      }
+      return ok;
     }
 
     // =========================================================================
@@ -978,14 +1364,18 @@
         ? this.pdfPageBoardData
         : (slideObj && (slideObj.pdfPageBoardData || (slideObj.suspendedPdfBoardState && slideObj.suspendedPdfBoardState.pdfPageBoardData)));
 
+      let paperRect = null;
       const drawContainedSource = (srcEl, sw, sh) => {
         if (!srcEl || sw <= 0 || sh <= 0) return;
         const scale = Math.min((W - 4) / sw, (H - 4) / sh);
         const dw = sw * scale;
         const dh = sh * scale;
+        const dx = (W - dw) / 2;
+        const dy = (H - dh) / 2;
+        paperRect = { x: dx, y: dy, w: dw, h: dh };
         ctx.fillStyle = '#eef2f6';
         ctx.fillRect(0, 0, W, H);
-        ctx.drawImage(srcEl, (W - dw) / 2, (H - dh) / 2, dw, dh);
+        ctx.drawImage(srcEl, dx, dy, dw, dh);
       };
 
       if (pbd) {
@@ -1008,16 +1398,23 @@
             im.src = pbd.dataUrl;
           }
         } else {
-          ctx.fillStyle = '#f1f5f9';
-          ctx.fillRect(6, 5, W - 12, H - 10);
+          const asp = (pbd.aspect > 0) ? pbd.aspect : ((pbd.mathW > 0 && pbd.mathH > 0) ? (pbd.mathH / pbd.mathW) : 1.414);
+          const scale = Math.min((W - 4) / 100, (H - 4) / (100 * asp));
+          const dw = 100 * scale;
+          const dh = 100 * asp * scale;
+          paperRect = { x: (W - dw) / 2, y: (H - dh) / 2, w: dw, h: dh };
+          ctx.fillStyle = '#eef2f6';
+          ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(paperRect.x, paperRect.y, paperRect.w, paperRect.h);
           ctx.fillStyle = '#cbd5e1';
-          ctx.fillRect(10, 10, W - 24, 3);
-          ctx.fillRect(10, 16, W - 20, 2.5);
-          ctx.fillRect(10, 22, W - 28, 2.5);
+          ctx.fillRect(paperRect.x + 4, paperRect.y + 5, Math.max(6, paperRect.w - 10), 2.5);
+          ctx.fillRect(paperRect.x + 4, paperRect.y + 10, Math.max(6, paperRect.w - 8), 2);
+          ctx.fillRect(paperRect.x + 4, paperRect.y + 15, Math.max(6, paperRect.w - 13), 2);
         }
       }
 
-      // 필기 획 미니 투영
+      // 필기 획 미니 투영 (문서/사진 수학 좌표계 & 백지 보드 좌표계 모두 비율 왜곡 0% 정밀 매핑)
       let strokes = null;
       if (isCurrentLiveSlide) {
         strokes = this.inkStrokes;
@@ -1031,8 +1428,14 @@
       }
 
       if (Array.isArray(strokes) && strokes.length > 0) {
-        const refW = Math.max(320, this.screenWidth || window.innerWidth || 1024);
-        const refH = Math.max(320, this.screenHeight || 720);
+        const refW = Math.max(240, this.screenWidth || window.innerWidth || 1024);
+        const refH = Math.max(180, this.screenHeight || 720);
+        const hasMathPaper = Boolean(pbd && pbd.mathW > 0 && pbd.mathH > 0 && paperRect && paperRect.w > 2 && paperRect.h > 2);
+        const cx = hasMathPaper ? (pbd.centerX || 0) : 0;
+        const cy = hasMathPaper ? (pbd.centerY || 0) : 0;
+        const leftMX = hasMathPaper ? (cx - pbd.mathW / 2) : 0;
+        const topMY = hasMathPaper ? (cy + pbd.mathH / 2) : 0;
+
         ctx.save();
         for (let i = 0; i < strokes.length; i++) {
           const st = strokes[i];
@@ -1040,19 +1443,23 @@
           ctx.beginPath();
           ctx.strokeStyle = st.color || '#dc2626';
           ctx.globalAlpha = st.isHighlighter ? 0.35 : 0.92;
-          ctx.lineWidth = st.isHighlighter ? 3.2 : 1.4;
+          ctx.lineWidth = st.isHighlighter ? 3.0 : 1.35;
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
           for (let k = 0; k < st.points.length; k++) {
             const pt = st.points[k];
-            let sx = pt.x, sy = pt.y;
-            if (st.target === 'graph' && typeof this.mathToScreen === 'function') {
+            let tx, ty;
+            if (st.target === 'graph' && hasMathPaper) {
+              tx = paperRect.x + ((pt.x - leftMX) / pbd.mathW) * paperRect.w;
+              ty = paperRect.y + ((topMY - pt.y) / pbd.mathH) * paperRect.h;
+            } else if (st.target === 'graph' && typeof this.mathToScreen === 'function') {
               const sp = this.mathToScreen(pt.x, pt.y);
-              sx = sp.x;
-              sy = sp.y;
+              tx = (sp.x / refW) * W;
+              ty = (sp.y / refH) * H;
+            } else {
+              tx = (pt.x / refW) * W;
+              ty = (pt.y / refH) * H;
             }
-            const tx = (sx / refW) * W;
-            const ty = (sy / refH) * H;
             if (k === 0) ctx.moveTo(tx, ty);
             else ctx.lineTo(tx, ty);
           }
@@ -1191,10 +1598,6 @@
           <!-- [2단] 상단 고정 필기바 -->
           <div class="pc-ink-bar">
             <div class="pc-ink-scroll">
-              <button type="button" class="pc-tool-btn" data-pc-tool="swipe" title="페이지 스와이프 / 화면 이동">
-                <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
-              </button>
-
               <button type="button" class="pc-tool-btn active" data-pc-tool="pen" title="펜 (재탭 시 굵기·점선)">
                 <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
                 <span class="pc-pen-color-dot" id="pcPenColorBadge" style="background:${PENCHAT_DEFAULT_COLOR};"></span>
@@ -1393,21 +1796,32 @@
           </div>
         </div>
 
-        <!-- 좌하단/우하단 엄지 클러치 도크 (누르는 동안만 이동 · 떼면 0.00초 즉시 필기) -->
+        <!-- 독립 플로팅 [필기 ⇄ 이동] 원탭 토글 버튼 (짧게 탭: 필기/이동 전환 · 꾸욱 눌러 드래그: 원하는 위치로 이동) -->
         <div id="penchatPanClutchDock">
-          <button type="button" class="pc-clutch-main-btn" id="btnPenchatPanClutch" title="누르고 있는 동안 화면 이동 · 떼면 즉시 필기 (키보드 Space / 마우스 우클릭 드래그)">
-            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/>
-              <path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/>
-              <path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/>
-              <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>
-            </svg>
-            <span class="pc-clutch-lbl">이동</span>
+          <button type="button" class="pc-clutch-main-btn" id="btnPenchatPanClutch" aria-pressed="false" title="탭: 필기 ⇄ 화면 이동 전환 · 꾸욱 눌러 드래그: 버튼 위치 이동">
+            <span class="pc-toggle-state pc-state-ink">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+                <path d="m15 5 4 4"/>
+              </svg>
+              <span class="pc-clutch-lbl">필기</span>
+              <span class="pc-toggle-color-dot" id="pcToggleInkColorDot" style="background:${PENCHAT_DEFAULT_COLOR};"></span>
+            </span>
+            <span class="pc-toggle-state pc-state-pan">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="5 9 2 12 5 15"/>
+                <polyline points="9 5 12 2 15 5"/>
+                <polyline points="15 19 12 22 9 19"/>
+                <polyline points="19 9 22 12 19 15"/>
+                <line x1="2" y1="12" x2="22" y2="12"/>
+                <line x1="12" y1="2" x2="12" y2="22"/>
+              </svg>
+              <span class="pc-clutch-lbl">이동</span>
+            </span>
           </button>
-          <div class="pc-clutch-sub-col">
-            <span class="pc-clutch-live-hint">🤚 화면 이동 중 · 떼면 필기</span>
-            <button type="button" class="pc-clutch-fit-btn" id="btnPenchatResetFit" title="100% 정중앙 화면 맞춤">100% 맞춤</button>
-            <button type="button" class="pc-clutch-side-btn" id="btnPenchatClutchSwapSide" title="클러치 버튼 좌/우 위치 전환 (왼손/오른손)">⇄ 위치</button>
+          <div class="pc-clutch-fit-col">
+            <button type="button" class="pc-clutch-fit-btn" id="btnPenchatResetFit" title="100% 전체 화면 맞춤">100%</button>
+            <button type="button" class="pc-clutch-width-btn" id="btnPenchatFitWidth" title="세로 문서를 와이드 화면 가로폭에 맞춰 크게 보기">가로맞춤</button>
           </div>
         </div>
       `;
@@ -1436,17 +1850,20 @@
       }
 
       if (toolName === 'swipe') {
-        this._isPenchatSwipeMode = true;
-        if (typeof this.clearQuickShapeMode === 'function') this.clearQuickShapeMode();
-        this.setActiveInkTool('select');
-      } else {
-        this._isPenchatSwipeMode = false;
-        if (toolName !== 'shapes' && typeof this.clearQuickShapeMode === 'function') {
-          this.clearQuickShapeMode();
-        }
-        if (toolName !== 'shapes') {
-          this.setActiveInkTool(toolName);
-        }
+        this.setPenchatPanMode(true);
+        return;
+      }
+
+      this._isPenchatSwipeMode = false;
+      this._lastPenchatInkTool = toolName;
+      if (this._isPenchatPanMode) {
+        this.setPenchatPanMode(false);
+      }
+      if (toolName !== 'shapes' && typeof this.clearQuickShapeMode === 'function') {
+        this.clearQuickShapeMode();
+      }
+      if (toolName !== 'shapes') {
+        this.setActiveInkTool(toolName);
       }
 
       document.querySelectorAll('[data-pc-tool]').forEach(btn => {
@@ -1463,6 +1880,8 @@
       }
       const badge = document.getElementById('pcPenColorBadge');
       if (badge) badge.style.background = color;
+      const toggleBadge = document.getElementById('pcToggleInkColorDot');
+      if (toggleBadge) toggleBadge.style.background = color;
       document.querySelectorAll('.pc-color-dot').forEach(d => {
         d.classList.toggle('active', d.getAttribute('data-pc-color') === color);
       });
@@ -1600,7 +2019,7 @@
       document.querySelectorAll('[data-pc-tool]').forEach(btn => {
         btn.onclick = () => {
           const tool = btn.getAttribute('data-pc-tool');
-          if (tool === 'pen' && btn.classList.contains('active') && !this._isPenchatSwipeMode) {
+          if (tool === 'pen' && btn.classList.contains('active') && !this._isPenchatSwipeMode && !this._isPenchatPanMode) {
             this._togglePenchatPopover('pcPenPopover');
             return;
           }
@@ -1640,6 +2059,10 @@
           const shape = chip.getAttribute('data-pc-shape');
           this._closeAllPenchatPopovers();
           this._isPenchatSwipeMode = false;
+          this._lastPenchatInkTool = 'shapes';
+          if (this._isPenchatPanMode) {
+            this.setPenchatPanMode(false);
+          }
           const origBtnMap = {
             line: 'btnShapePopLine',
             arc: 'btnShapePopArc',
@@ -1660,7 +2083,7 @@
         dot.onclick = () => {
           const c = dot.getAttribute('data-pc-color');
           this._applyPenchatInkColor(c);
-          if (this._isPenchatSwipeMode || this.activeInkTool === 'eraser' || this.activeInkTool === 'laser') {
+          if (this._isPenchatPanMode || this._isPenchatSwipeMode || this.activeInkTool === 'eraser' || this.activeInkTool === 'laser') {
             this._selectPenchatTool('pen');
           }
         };
@@ -1694,40 +2117,121 @@
       // 🤚 엄지 클러치 (Hold-to-Pan Virtual Spacebar) 바인딩
       this._bindPenchatThumbClutch();
 
-      window.addEventListener('resize', () => {
+      const scheduleRelayout = (delayMs = 60) => {
+        this._syncPenchatChromeTopVar();
         if (this._pcResizeTimer) clearTimeout(this._pcResizeTimer);
-        this._pcResizeTimer = setTimeout(() => this._relayoutCanvasForPenchatChrome(), 90);
+        this._pcResizeTimer = setTimeout(() => this._relayoutCanvasForPenchatChrome(), delayMs);
+      };
+
+      window.addEventListener('resize', () => scheduleRelayout(50));
+      window.addEventListener('orientationchange', () => {
+        scheduleRelayout(40);
+        setTimeout(() => this._relayoutCanvasForPenchatChrome(), 220);
       });
+      if (window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
+        window.visualViewport.addEventListener('resize', () => scheduleRelayout(50), { passive: true });
+      }
+      const topChromeEl = document.getElementById('penchatTopChrome');
+      if (topChromeEl && typeof ResizeObserver === 'function') {
+        this._pcTopChromeRO = new ResizeObserver(() => {
+          const prevTop = this._lastPenchatChromeBottomPx;
+          const nextTop = this._syncPenchatChromeTopVar();
+          if (nextTop > 20 && nextTop !== prevTop) {
+            requestAnimationFrame(() => this._relayoutCanvasForPenchatChrome());
+          }
+        });
+        this._pcTopChromeRO.observe(topChromeEl);
+      }
+    }
+
+    _getPenchatToggleSafeBounds(dock) {
+      const vw = Math.max(280, window.innerWidth || document.documentElement.clientWidth || 360);
+      const vh = Math.max(320, window.innerHeight || document.documentElement.clientHeight || 640);
+      const chromeEl = document.getElementById('penchatTopChrome');
+      const chromeBottom = (chromeEl && chromeEl.offsetHeight > 0)
+        ? chromeEl.getBoundingClientRect().bottom
+        : (this._lastPenchatChromeBottomPx || (document.body.classList.contains('pc-thumbs-open') ? 150 : 92));
+      const btnEl = document.getElementById('btnPenchatPanClutch');
+      const btnW = (btnEl && btnEl.offsetWidth > 0) ? btnEl.offsetWidth : 50;
+      const dockH = (dock && dock.offsetHeight > 0) ? dock.offsetHeight : 50;
+      const minLeft = 10;
+      const maxLeft = Math.max(minLeft, vw - btnW - 10);
+      const minTop = Math.max(10, Math.round(chromeBottom + 10));
+      const maxTop = Math.max(minTop, vh - dockH - 14);
+      return { vw, vh, minLeft, maxLeft, minTop, maxTop };
+    }
+
+    _applyPenchatToggleDockPos(leftPx, topPx, saveToStorage = false) {
+      const dock = document.getElementById('penchatPanClutchDock');
+      if (!dock) return;
+      const b = this._getPenchatToggleSafeBounds(dock);
+      const clampedLeft = Math.round(Math.min(b.maxLeft, Math.max(b.minLeft, leftPx)));
+      const clampedTop = Math.round(Math.min(b.maxTop, Math.max(b.minTop, topPx)));
+      dock.style.left = `${clampedLeft}px`;
+      dock.style.top = `${clampedTop}px`;
+      dock.style.right = 'auto';
+      dock.style.bottom = 'auto';
+      dock.classList.toggle('is-right-half', clampedLeft > b.vw * 0.5);
+      this._penchatTogglePos = {
+        left: clampedLeft,
+        top: clampedTop,
+        xRatio: b.vw > 0 ? (clampedLeft / b.vw) : 0,
+        yRatio: b.vh > 0 ? (clampedTop / b.vh) : 0.24
+      };
+      if (saveToStorage) {
+        try {
+          if (window.localStorage) {
+            window.localStorage.setItem('penchat_pan_toggle_pos_v2', JSON.stringify(this._penchatTogglePos));
+          }
+        } catch (_) { }
+      }
+    }
+
+    _clampPenchatToggleDockPos() {
+      const dock = document.getElementById('penchatPanClutchDock');
+      if (!dock) return;
+      const b = this._getPenchatToggleSafeBounds(dock);
+      if (this._penchatTogglePos && typeof this._penchatTogglePos.xRatio === 'number') {
+        const targetLeft = (this._penchatTogglePos.xRatio > 0.5)
+          ? Math.round(this._penchatTogglePos.xRatio * b.vw)
+          : this._penchatTogglePos.left;
+        const targetTop = Math.round(this._penchatTogglePos.yRatio * b.vh);
+        this._applyPenchatToggleDockPos(targetLeft, targetTop, false);
+      } else {
+        const defaultTop = Math.max(b.minTop + 8, Math.round(b.vh * 0.24));
+        this._applyPenchatToggleDockPos(14, defaultTop, false);
+      }
     }
 
     _bindPenchatThumbClutch() {
       const dock = document.getElementById('penchatPanClutchDock');
-      const btnClutch = document.getElementById('btnPenchatPanClutch');
-      const btnSwap = document.getElementById('btnPenchatClutchSwapSide');
+      const btnToggle = document.getElementById('btnPenchatPanClutch');
       const btnFit = document.getElementById('btnPenchatResetFit');
-      if (!dock || !btnClutch) return;
+      const btnFitWidth = document.getElementById('btnPenchatFitWidth');
+      if (!dock || !btnToggle) return;
 
       if (!this._penchatClutchPointerIds) {
         this._penchatClutchPointerIds = new Set();
       }
 
+      let restored = false;
       try {
-        const savedSide = window.localStorage && window.localStorage.getItem('penchat_clutch_side_v1');
-        if (savedSide === 'right') dock.classList.add('is-right');
+        const raw = window.localStorage && window.localStorage.getItem('penchat_pan_toggle_pos_v2');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.left === 'number' && typeof parsed.top === 'number') {
+            this._penchatTogglePos = parsed;
+            requestAnimationFrame(() => this._clampPenchatToggleDockPos());
+            restored = true;
+          }
+        }
       } catch (_) { }
-
-      if (btnSwap) {
-        btnSwap.onclick = (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          const nextRight = !dock.classList.contains('is-right');
-          dock.classList.toggle('is-right', nextRight);
-          try {
-            if (window.localStorage) {
-              window.localStorage.setItem('penchat_clutch_side_v1', nextRight ? 'right' : 'left');
-            }
-          } catch (_) { }
-        };
+      if (!restored) {
+        requestAnimationFrame(() => {
+          const b = this._getPenchatToggleSafeBounds(dock);
+          const defaultTop = Math.max(b.minTop + 8, Math.round(b.vh * 0.24));
+          this._applyPenchatToggleDockPos(14, defaultTop, false);
+        });
       }
 
       if (btnFit) {
@@ -1738,70 +2242,117 @@
         };
       }
 
-      const engageClutch = (e) => {
+      if (btnFitWidth) {
+        btnFitWidth.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.fitPenchatViewportWidth();
+        };
+      }
+
+      let dragCtx = null;
+
+      const clearHoldTimer = () => {
+        if (dragCtx && dragCtx.holdTimer) {
+          clearTimeout(dragCtx.holdTimer);
+          dragCtx.holdTimer = null;
+        }
+      };
+
+      const onPointerDown = (e) => {
+        if (e.button !== undefined && e.pointerType === 'mouse' && e.button !== 0) return;
         if (e.cancelable !== false) e.preventDefault();
         e.stopPropagation();
         this._closeAllPenchatPopovers();
+
         if (e.pointerId !== undefined) {
           this._penchatClutchPointerIds.add(e.pointerId);
-          if (typeof btnClutch.setPointerCapture === 'function') {
-            try { btnClutch.setPointerCapture(e.pointerId); } catch (_) { }
+          if (typeof btnToggle.setPointerCapture === 'function') {
+            try { btnToggle.setPointerCapture(e.pointerId); } catch (_) { }
           }
         }
-        if (!this._isPenchatClutchHeld) {
-          this._isPenchatClutchHeld = true;
-          this.isSpacePressed = true;
-          dock.classList.add('is-held');
-          document.body.classList.add('pc-clutch-pan-ready');
-          if (navigator.vibrate) {
-            try { navigator.vibrate(6); } catch (_) { }
-          }
-        }
+
+        const rect = dock.getBoundingClientRect();
+        clearHoldTimer();
+        dragCtx = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          origLeft: rect.left,
+          origTop: rect.top,
+          isRepositioning: false,
+          holdTimer: setTimeout(() => {
+            if (!dragCtx) return;
+            dragCtx.isRepositioning = true;
+            dock.classList.add('is-repositioning');
+            if (navigator.vibrate) {
+              try { navigator.vibrate(14); } catch (_) { }
+            }
+          }, 280)
+        };
       };
 
-      const releaseClutchPointer = (e) => {
-        if (e && e.pointerId !== undefined) {
-          this._penchatClutchPointerIds.delete(e.pointerId);
-          if (typeof btnClutch.releasePointerCapture === 'function') {
-            try { btnClutch.releasePointerCapture(e.pointerId); } catch (_) { }
-          }
-        }
-        if (this._penchatClutchPointerIds.size === 0 && this._isPenchatClutchHeld) {
-          this._isPenchatClutchHeld = false;
-          this.isSpacePressed = false;
-          dock.classList.remove('is-held');
-          document.body.classList.remove('pc-clutch-pan-ready');
-          if (!this.isPanning && !this.isBoardPanning) {
-            document.body.classList.remove('space-pan-dragging');
-            if (typeof this.updateInkCursor === 'function') this.updateInkCursor();
-          }
-        }
-      };
-
-      const forceReleaseAllClutch = () => {
-        if (!this._isPenchatClutchHeld && (!this._penchatClutchPointerIds || this._penchatClutchPointerIds.size === 0)) {
+      const onPointerMove = (e) => {
+        if (!dragCtx || (e.pointerId !== undefined && dragCtx.pointerId !== undefined && e.pointerId !== dragCtx.pointerId)) {
           return;
         }
-        this._penchatClutchPointerIds.clear();
-        this._isPenchatClutchHeld = false;
-        this.isSpacePressed = false;
-        dock.classList.remove('is-held');
-        document.body.classList.remove('pc-clutch-pan-ready');
-        if (!this.isPanning && !this.isBoardPanning) {
-          document.body.classList.remove('space-pan-dragging');
-          if (typeof this.updateInkCursor === 'function') this.updateInkCursor();
+        if (e.cancelable !== false) e.preventDefault();
+        const dx = e.clientX - dragCtx.startX;
+        const dy = e.clientY - dragCtx.startY;
+        const dist = Math.hypot(dx, dy);
+
+        if (!dragCtx.isRepositioning && dist >= 20) {
+          clearHoldTimer();
+          dragCtx.isRepositioning = true;
+          dock.classList.add('is-repositioning');
+        }
+
+        if (dragCtx.isRepositioning) {
+          this._applyPenchatToggleDockPos(dragCtx.origLeft + dx, dragCtx.origTop + dy, false);
         }
       };
 
-      btnClutch.addEventListener('pointerdown', engageClutch, { passive: false });
-      btnClutch.addEventListener('pointerup', releaseClutchPointer);
-      btnClutch.addEventListener('pointercancel', releaseClutchPointer);
-      btnClutch.addEventListener('lostpointercapture', releaseClutchPointer);
-      btnClutch.addEventListener('contextmenu', (e) => e.preventDefault());
-      window.addEventListener('blur', forceReleaseAllClutch);
-      document.addEventListener('visibilitychange', () => {
-        if (document.hidden) forceReleaseAllClutch();
-      });
+      const finishGesture = (e, isCancel = false) => {
+        if (e && e.pointerId !== undefined) {
+          this._penchatClutchPointerIds.delete(e.pointerId);
+          if (typeof btnToggle.releasePointerCapture === 'function') {
+            try { btnToggle.releasePointerCapture(e.pointerId); } catch (_) { }
+          }
+        }
+        if (!dragCtx) return;
+        if (e && e.pointerId !== undefined && dragCtx.pointerId !== undefined && e.pointerId !== dragCtx.pointerId) {
+          return;
+        }
+
+        const wasRepositioning = dragCtx.isRepositioning;
+        const dx = e ? (e.clientX - dragCtx.startX) : 0;
+        const dy = e ? (e.clientY - dragCtx.startY) : 0;
+        const origLeft = dragCtx.origLeft;
+        const origTop = dragCtx.origTop;
+
+        clearHoldTimer();
+        dragCtx = null;
+        dock.classList.remove('is-repositioning');
+
+        if (wasRepositioning) {
+          this._applyPenchatToggleDockPos(origLeft + dx, origTop + dy, true);
+          return;
+        }
+
+        if (!isCancel) {
+          if (navigator.vibrate) {
+            try { navigator.vibrate(5); } catch (_) { }
+          }
+          this.togglePenchatPanMode();
+        }
+      };
+
+      btnToggle.addEventListener('pointerdown', onPointerDown, { passive: false });
+      btnToggle.addEventListener('pointermove', onPointerMove, { passive: false });
+      btnToggle.addEventListener('pointerup', (e) => finishGesture(e, false));
+      btnToggle.addEventListener('pointercancel', (e) => finishGesture(e, true));
+      btnToggle.addEventListener('lostpointercapture', (e) => finishGesture(e, true));
+      btnToggle.addEventListener('contextmenu', (e) => e.preventDefault());
     }
 
     _bindPenchatCanvasSwipeAndGuideDismiss() {
@@ -1815,7 +2366,7 @@
         this._closeAllPenchatPopovers();
 
         const guide = document.getElementById('penchatEmptyGuide');
-        if (guide && !guide.classList.contains('is-hidden') && !this._isPenchatSwipeMode && !this._isPenchatClutchHeld && !this.isSpacePressed) {
+        if (guide && !guide.classList.contains('is-hidden') && !this._isPenchatSwipeMode && !this._isPenchatPanMode && !this._isPenchatClutchHeld && !this.isSpacePressed) {
           guide.classList.add('is-hidden');
         }
 

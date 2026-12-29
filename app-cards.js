@@ -1594,7 +1594,30 @@
             file.size <= 92160 &&
             /^data:image\/(?:webp|jpe?g)/i.test(rawUrl)
           );
-          if (isAlreadyCompactLossy || typeof Image === 'undefined' || typeof document === 'undefined') {
+          if (isAlreadyCompactLossy && (typeof Image === 'undefined' || typeof document === 'undefined')) {
+            resolve({ name: cleanName, dataUrl: rawUrl, aspect: 0 });
+            return;
+          }
+          if (isAlreadyCompactLossy) {
+            const quickAspect = await new Promise((resAsp) => {
+              const qIm = new Image();
+              const qTimer = setTimeout(() => resAsp(0), 1200);
+              qIm.onload = () => {
+                clearTimeout(qTimer);
+                const qW = qIm.naturalWidth || qIm.width || 0;
+                const qH = qIm.naturalHeight || qIm.height || 0;
+                resAsp((qW > 2 && qH > 2) ? (qH / qW) : 0);
+              };
+              qIm.onerror = () => {
+                clearTimeout(qTimer);
+                resAsp(0);
+              };
+              qIm.src = rawUrl;
+            });
+            resolve({ name: cleanName, dataUrl: rawUrl, aspect: quickAspect });
+            return;
+          }
+          if (typeof Image === 'undefined' || typeof document === 'undefined') {
             resolve({ name: cleanName, dataUrl: rawUrl, aspect: 0 });
             return;
           }

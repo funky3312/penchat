@@ -1471,9 +1471,9 @@
       );
       const palmRejectionActive = this.isStylusPalmRejectionActive();
       // 🛡️ [아이패드/스타일러스 태블릿 표준 고정]:
-      // 평소 필기 중에는 한 손가락/손날(touch 1점)을 100% 무시해 순정 필기감을 완벽 보존하고,
-      // 오직 엄지 클러치([🤚] Hold-to-Pan)를 누르고 있는 동안에만 1손가락 패닝을 해방(넓은 손날 >=40px 및 펜 드래그 중 제외)!
-      const shouldBlockSingleTouch = this._isPenchatClutchHeld
+      // 평소 필기 중에는 한 손가락/손날(touch 1점)을 100% 무시해 순정 필기감을 보존하되 두 손가락 핀치줌·이동은 항상 허용하고,
+      // 독립 [이동 ⇄ 필기] 토글이 '이동' 상태(_isPenchatPanMode)일 때는 1손가락·펜 화면 이동까지 자유롭게 해방!
+      const shouldBlockSingleTouch = (this._isPenchatPanMode || this._isPenchatClutchHeld)
         ? Boolean(
           this._hasDetectedStylusPen && (
             isPenDrawingNow ||
@@ -1791,7 +1791,7 @@
         return;
       }
 
-      if (!this.showVirtualStylus || !this.isInkMode || this.isDropLineMode || this.isTextToolMode || this.isSpacePressed || this.isPanning || this.isBoardPanning) {
+      if (!this.showVirtualStylus || !this.isInkMode || this.isDropLineMode || this.isTextToolMode || this.isSpacePressed || this._isPenchatPanMode || this.isPanning || this.isBoardPanning) {
         if (this.virtualStylusEl.style.display !== 'none') {
           this.virtualStylusEl.style.display = 'none';
         }
@@ -3506,7 +3506,7 @@
         if (this.virtualStylusEl) this.virtualStylusEl.style.display = 'none';
         return;
       }
-      if (this.isSpacePressed || this.isPanning || this.isBoardPanning) {
+      if (this.isSpacePressed || this._isPenchatPanMode || this.isPanning || this.isBoardPanning) {
         this.canvas.classList.add((this.isPanning || this.isBoardPanning) ? 'ink-cursor-grabbing' : 'ink-cursor-grab');
         this.canvas.style.cursor = 'move';
         if (this.virtualStylusEl) this.virtualStylusEl.style.display = 'none';
@@ -18594,7 +18594,7 @@
       const ctx = gateCtx || {};
       if (ctx.isFingerOrPalmTouch || ctx.isMouseNonPrimary) return false;
       if (ctx.isStylusEraser || this._isTemporaryStylusEraser) return false;
-      if (ctx.isForceSpaceOrWheelPan || ctx.isExplicitPan || this.isSpacePressed) return false;
+      if (ctx.isForceSpaceOrWheelPan || ctx.isExplicitPan || this.isSpacePressed || this._isPenchatPanMode) return false;
       if (e && e.pointerType === 'mouse' && typeof e.button === 'number' && e.button !== 0) return false;
 
       if (this.isScreenAnnotateMode && (!this.isInkMode || this.activeInkTool === 'select')) return false;

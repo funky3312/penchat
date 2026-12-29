@@ -7990,9 +7990,9 @@
         this._isStudentLiveViewerActive &&
         this._liveViewerStageSize &&
         typeof this._liveViewerStageSize.w === 'number' &&
-        this._liveViewerStageSize.w >= 320 &&
+        this._liveViewerStageSize.w >= 200 &&
         typeof this._liveViewerStageSize.h === 'number' &&
-        this._liveViewerStageSize.h >= 240
+        this._liveViewerStageSize.h >= 140
       ) {
         return {
           w: Math.round(this._liveViewerStageSize.w),
@@ -8003,7 +8003,7 @@
       const finalKf = (syncData && syncData.finalState) || null;
       const rawW = (syncData && syncData.stageW) || (initKf && initKf.stageW) || (finalKf && finalKf.stageW);
       const rawH = (syncData && syncData.stageH) || (initKf && initKf.stageH) || (finalKf && finalKf.stageH);
-      if (typeof rawW === 'number' && rawW >= 320 && typeof rawH === 'number' && rawH >= 240) {
+      if (typeof rawW === 'number' && rawW >= 200 && typeof rawH === 'number' && rawH >= 140) {
         return { w: Math.round(rawW), h: Math.round(rawH) };
       }
       if (syncData && syncData._solvedStageSize) {

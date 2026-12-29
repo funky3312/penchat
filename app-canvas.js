@@ -1524,7 +1524,7 @@
         target.tagName === 'SELECT' ||
         target.tagName === 'LABEL' ||
         target.tagName === 'A' ||
-        (target.closest && target.closest('button, .rail-btn, .quick-fab-btn, .rail-dock, .sidebar-rail, .canvas-quick-toolbar, .curve-context-bar, .pw-region-popover, .drawer-panel, .rail-drawer, .modal, .smart-modal-backdrop, .smart-modal-card, .pdf-modal-backdrop, .pdf-modal-container, .n-axis-studio-backdrop, .n-axis-studio-card, .smart-note-viewer-overlay, .viewer-graph-touch-bar, .pdf-board-nav-bar, .lesson-playlist-nav-bar, .top-slide-bar-mini-tab, .quick-pill-remote, .ink-dock, .problem-card-widget, .graph-card-widget, .graph-snap-floating-bar, .ink-floating-toolbar, .lasso-action-floating-bar, .audio-rec-side-menu, .stealth-rec-dot-wrap, #quickDonutPaletteOverlay'))
+        (target.closest && target.closest('button, #penchatTopChrome, .pc-popover, .pc-sub-pill-pop, #penchatInstantLinkBanner, #penchatPanClutchDock, #penchatEmptyGuide, .rail-btn, .quick-fab-btn, .rail-dock, .sidebar-rail, .canvas-quick-toolbar, .curve-context-bar, .pw-region-popover, .drawer-panel, .rail-drawer, .modal, .smart-modal-backdrop, .smart-modal-card, .pdf-modal-backdrop, .pdf-modal-container, .n-axis-studio-backdrop, .n-axis-studio-card, .smart-note-viewer-overlay, .viewer-graph-touch-bar, .pdf-board-nav-bar, .lesson-playlist-nav-bar, .top-slide-bar-mini-tab, .quick-pill-remote, .ink-dock, .problem-card-widget, .graph-card-widget, .graph-snap-floating-bar, .ink-floating-toolbar, .lasso-action-floating-bar, .audio-rec-side-menu, .stealth-rec-dot-wrap, #quickDonutPaletteOverlay'))
       );
     };
 
@@ -1680,7 +1680,7 @@
       this._erasedInCurrentStroke = false;
       this._currentEraseUndoEntry = null;
       const canSpacePanWithPointer = Boolean(
-        this.isSpacePressed &&
+        (this.isSpacePressed || this._isPenchatPanMode) &&
         (!e || e.pointerType === 'pen' || e.pointerType === 'touch' || (e.touches && e.touches.length > 0) || e.button === 0)
       );
       const isPenchatMouseRightPan = Boolean(
@@ -4843,7 +4843,7 @@
           ];
           const hitCorner = corners.find(c => Math.hypot(pos.x - c.x, pos.y - c.y) <= 22);
           nextCursor = hitCorner ? hitCorner.cursor : 'default';
-        } else if (this.isSpacePressed || (!(this.isInkMode && this.activeInkTool !== 'select') && (this.isShiftPressed || (e && e.shiftKey)))) {
+        } else if (this.isSpacePressed || this._isPenchatPanMode || (!(this.isInkMode && this.activeInkTool !== 'select') && (this.isShiftPressed || (e && e.shiftKey)))) {
           nextCursor = 'move';
         } else if (this.isInkMode && this.activeInkTool === 'select') {
           nextCursor = 'default';
@@ -6140,7 +6140,7 @@
         this.syncControls();
       }
 
-      if (this.isSpacePressed || (this.isShiftPressed && !(this.isInkMode && this.activeInkTool !== 'select'))) {
+      if (this.isSpacePressed || this._isPenchatPanMode || (this.isShiftPressed && !(this.isInkMode && this.activeInkTool !== 'select'))) {
         this.updateInkCursor();
         this.canvas.style.cursor = 'move';
       } else if (this.isInkMode && this.activeInkTool === 'select') {
@@ -6260,7 +6260,7 @@
             this._hasSceneFreeze = false;
             this.requestRender();
           }
-          if (e.target === this.canvas && !this.isSpacePressed && e.button !== 1 && !isAnyModalOrOverlayBlockingCanvas()) {
+          if (e.target === this.canvas && !this.isSpacePressed && !this._isPenchatPanMode && e.button !== 1 && !isAnyModalOrOverlayBlockingCanvas()) {
             if (this._uiPointerIds && e.pointerId !== undefined) this._uiPointerIds.delete(e.pointerId);
             return;
           }
@@ -6287,7 +6287,7 @@
         );
         const canSpaceOrWheelCapturePan = Boolean(
           !isBlockedMouseDown &&
-          (e.button === 1 || isPenchatRightMouseDown || (this.isSpacePressed && (isEffectivePenDown || e.button === 0)))
+          (e.button === 1 || isPenchatRightMouseDown || ((this.isSpacePressed || this._isPenchatPanMode) && (isEffectivePenDown || e.button === 0)))
         );
         if (canSpaceOrWheelCapturePan && !isModal && (e.target === this.canvas || isOnCardOrStickerSurface)) {
           if (e.pointerId !== undefined) this._uiPointerIds.delete(e.pointerId);
@@ -6394,10 +6394,10 @@
           this.isPointerDownOnCanvas = true;
           this._pointerDownStart = { time: nowT, x: e.clientX, y: e.clientY };
           this._activePenHadContactSignal = false;
-          if (!this.isStylusPalmRejectionActive() || this._isPenchatClutchHeld) {
+          if (!this.isStylusPalmRejectionActive() || this._isPenchatClutchHeld || this._isPenchatPanMode) {
             this._activeDrawingPointerId = e.pointerId;
             this._activeDrawingPointerType = 'touch';
-            if (this._isPenchatClutchHeld || this.isSpacePressed) {
+            if (this._isPenchatClutchHeld || this._isPenchatPanMode || this.isSpacePressed) {
               this._activePanPointerId = e.pointerId;
             }
           }
@@ -7835,7 +7835,9 @@
       if (this.targetZoom === undefined || this.targetZoom === null) {
         this.targetZoom = this.zoomLevel;
       }
-      const minWheelZ = (this.isGraphCovered && this.pdfPageBoardData) ? 1.0 : 0.5;
+      const minWheelZ = (this.isGraphCovered && this.pdfPageBoardData)
+        ? (this._isPenchatMode ? 0.75 : 1.0)
+        : 0.5;
       this.targetZoom = Math.max(minWheelZ, Math.min(3.5, this.targetZoom * factor));
 
       if (!this._isZoomAnimating) {
@@ -9559,7 +9561,9 @@
         document.body &&
         document.body.classList.contains('viewer-graph-touch-mode')
       );
-      const minLayerZ = (this.isGraphCovered && this.pdfPageBoardData && !isViewerGraphTouch) ? 1.0 : 0.5;
+      const minLayerZ = (this.isGraphCovered && this.pdfPageBoardData && !isViewerGraphTouch)
+        ? (this._isPenchatMode ? 0.75 : 1.0)
+        : 0.5;
       const oldZoom = Math.max(0.1, st.startZoom || 1.0);
       const rawZoom = oldZoom * (effDist / st.startDist);
       const nextZoom = Math.max(minLayerZ, Math.min(MAX_Z, rawZoom));
@@ -9655,7 +9659,9 @@
 
   // 🌟 [통합 줌 배율 제어 및 UI 실시간 동기화] 🌟
   setZoomLevel(val, options = null) {
-    const defaultMinZ = (this.isGraphCovered && this.pdfPageBoardData) ? 1.0 : 0.5;
+    const defaultMinZ = (this.isGraphCovered && this.pdfPageBoardData)
+      ? (this._isPenchatMode ? 0.75 : 1.0)
+      : 0.5;
     const minZ = (options && options.allowSubMin) ? 0.15 : defaultMinZ;
     this.zoomLevel = Math.max(minZ, Math.min(3.5, Math.round(val * 100) / 100));
     this.targetZoom = this.zoomLevel;

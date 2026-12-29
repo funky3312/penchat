@@ -8357,7 +8357,13 @@
           slide.viewerSmartBounds.logicalH / safeH
         );
       }
-      const isPortraitDoc = isPdfDocSlide && (safeH > safeW * 1.06);
+      const isCustomPhotoSlide = Boolean(
+        slide &&
+        slide.pdfPageBoardData &&
+        slide.pdfPageBoardData.isCustomImage &&
+        !(safeH > safeW * 2.35)
+      );
+      const isPortraitDoc = isPdfDocSlide && !isCustomPhotoSlide && (safeH > safeW * 1.06);
       const isLandscapeScreen = vw > vh * 1.02;
       let fitScale = containScale;
       if (isPortraitDoc && isLandscapeScreen) {

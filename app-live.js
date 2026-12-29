@@ -5665,7 +5665,7 @@
 
     _syncStudentStageAndPdfMetaFromKf(kf) {
       if (!kf || typeof kf !== 'object') return;
-      if (typeof kf.stageW === 'number' && kf.stageW >= 320 && typeof kf.stageH === 'number' && kf.stageH >= 240) {
+      if (typeof kf.stageW === 'number' && kf.stageW >= 200 && typeof kf.stageH === 'number' && kf.stageH >= 140) {
         const nextW = Math.round(kf.stageW);
         const nextH = Math.round(kf.stageH);
         if (!this._liveViewerStageSize || this._liveViewerStageSize.w !== nextW || this._liveViewerStageSize.h !== nextH) {
@@ -6026,7 +6026,7 @@
       this._resetStudentPlayoutClock(hasValidClockSeed ? baseT : null);
       this._studentMaxPlayoutTargetMs = baseT;
 
-      if (typeof normKf.stageW === 'number' && normKf.stageW >= 320 && typeof normKf.stageH === 'number' && normKf.stageH >= 240) {
+      if (typeof normKf.stageW === 'number' && normKf.stageW >= 200 && typeof normKf.stageH === 'number' && normKf.stageH >= 140) {
         this._liveViewerStageSize = { w: Math.round(normKf.stageW), h: Math.round(normKf.stageH) };
       }
 

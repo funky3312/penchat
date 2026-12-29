@@ -7,7 +7,7 @@
   --pc-header-h: 48px;
   --pc-inkbar-h: 44px;
   --pc-thumbbar-h: 58px;
-  --pc-top-total: 92px;
+  --pc-top-total: calc(var(--pc-header-h) + var(--pc-inkbar-h));
   --pc-brand-blue: #2563eb;
   --pc-brand-blue-dark: #1d4ed8;
   --pc-rec-red: #dc2626;
@@ -15,7 +15,7 @@
 }
 
 body.pc-thumbs-open {
-  --pc-top-total: 150px;
+  --pc-top-total: calc(var(--pc-header-h) + var(--pc-inkbar-h) + var(--pc-thumbbar-h));
 }
 
 /* 1. Graphly 수학/데스크톱 전용 크롬 비노출 (모달·서랍·뷰어·라이브 학생 HUD는 그대로 유지) */
@@ -56,24 +56,29 @@ body.pc-thumbs-open {
 }
 
 #sidebarRail .rail-drawer {
-  top: calc(var(--pc-top-total) + 6px) !important;
-  left: 10px !important;
+  top: calc(var(--pc-effective-top, calc(var(--ios-top-safe-guard, 0px) + var(--pc-top-total))) + 6px) !important;
+  left: max(10px, env(safe-area-inset-left, 0px)) !important;
+  width: min(320px, calc(100vw - 20px)) !important;
   height: auto !important;
-  max-height: calc(100dvh - var(--pc-top-total) - 16px) !important;
+  max-height: calc(100dvh - var(--pc-effective-top, calc(var(--ios-top-safe-guard, 0px) + var(--pc-top-total))) - 16px) !important;
   border-radius: 16px !important;
   box-shadow: 0 18px 44px rgba(15, 23, 42, 0.18) !important;
   z-index: 1450 !important;
 }
 
-/* 2. 메인 캔버스 워크스페이스를 상단 3단 헤더 바로 아래 100% 무장애물 영역으로 배치 */
-body:not(.smart-viewer-open):not(.audio-replay-active):not(.replay-fixed-stage):not(.student-audio-video-only):not(.student-live-viewer-mode):not(.live-student-entry-gate-active):not(.viewer-graph-touch-mode) .main-workspace {
+/* 2. 메인 캔버스 워크스페이스를 상단 3단 헤더 바로 아래 100% 무장애물 영역으로 오차 0px 고정 배치
+   - PC 스크롤바 오차(100vw)·모바일 주소창 변동·iPad PWA 상단 시계 가드(ios-top-guard-active) 100% 완벽 대응 */
+body:not(.smart-viewer-open):not(.audio-replay-active):not(.replay-fixed-stage):not(.student-audio-video-only):not(.student-live-viewer-mode):not(.live-student-entry-gate-active):not(.viewer-graph-touch-mode) .main-workspace,
+body.ios-top-guard-active:not(.smart-viewer-open):not(.audio-replay-active):not(.replay-fixed-stage):not(.student-audio-video-only):not(.student-live-viewer-mode):not(.live-student-entry-gate-active):not(.viewer-graph-touch-mode) .main-workspace,
+body.fullscreen-mode:not(.smart-viewer-open):not(.audio-replay-active):not(.replay-fixed-stage):not(.student-audio-video-only):not(.student-live-viewer-mode):not(.live-student-entry-gate-active):not(.viewer-graph-touch-mode) .main-workspace,
+body.header-collapsed:not(.smart-viewer-open):not(.audio-replay-active):not(.replay-fixed-stage):not(.student-audio-video-only):not(.student-live-viewer-mode):not(.live-student-entry-gate-active):not(.viewer-graph-touch-mode) .main-workspace {
   position: fixed !important;
-  top: var(--pc-top-total) !important;
+  top: var(--pc-effective-top, calc(var(--ios-top-safe-guard, 0px) + var(--pc-top-total))) !important;
   left: 0 !important;
   right: 0 !important;
   bottom: 0 !important;
-  width: 100vw !important;
-  height: calc(100dvh - var(--pc-top-total)) !important;
+  width: auto !important;
+  height: auto !important;
 }
 
 /* 수신자 뷰어 · 영상 재생 · 실시간 시청자 모드 진입 시 상단 편집 헤더 및 빈 화면 가이드 자동 은폐 */
@@ -112,14 +117,20 @@ body.live-student-entry-gate-active #penchatPanClutchDock {
    ============================================================================ */
 #penchatTopChrome {
   position: fixed;
-  top: 0;
+  top: var(--ios-top-safe-guard, 0px);
   left: 0;
   right: 0;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
   z-index: 1200;
   background: #ffffff;
   user-select: none;
   -webkit-user-select: none;
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+}
+
+body:not(.ios-top-guard-active) #penchatTopChrome {
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
 body.pc-is-recording #penchatTopChrome {
@@ -642,10 +653,12 @@ body.pc-thumbs-open .pc-thumb-bar {
 .pc-popover {
   display: none;
   position: fixed;
-  top: 52px;
-  left: 10px;
+  top: calc(var(--ios-top-safe-guard, 0px) + var(--pc-header-h) + 4px);
+  left: max(10px, env(safe-area-inset-left, 0px));
   z-index: 1500;
-  width: 252px;
+  width: min(252px, calc(100vw - 20px));
+  max-height: calc(100dvh - var(--pc-header-h) - 24px);
+  overflow-y: auto;
   background: rgba(255, 255, 255, 0.98);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -704,9 +717,12 @@ body.pc-thumbs-open .pc-thumb-bar {
 .pc-sub-pill-pop {
   display: none;
   position: fixed;
-  top: 96px;
+  top: calc(var(--pc-effective-top, calc(var(--ios-top-safe-guard, 0px) + var(--pc-top-total))) + 6px);
   left: 50%;
   transform: translateX(-50%);
+  max-width: calc(100vw - 16px);
+  overflow-x: auto;
+  scrollbar-width: none;
   z-index: 1500;
   background: rgba(255, 255, 255, 0.98);
   backdrop-filter: blur(16px);
@@ -750,7 +766,7 @@ body.pc-thumbs-open .pc-thumb-bar {
 #penchatInstantLinkBanner {
   display: none;
   position: fixed;
-  top: calc(var(--pc-top-total) + 10px);
+  top: calc(var(--pc-effective-top, calc(var(--ios-top-safe-guard, 0px) + var(--pc-top-total))) + 10px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 1480;
@@ -849,11 +865,13 @@ body.pc-thumbs-open .pc-thumb-bar {
    ============================================================================ */
 #penchatEmptyGuide {
   position: fixed;
-  top: calc(var(--pc-top-total) + (100dvh - var(--pc-top-total)) * 0.47);
+  top: calc(var(--pc-effective-top, calc(var(--ios-top-safe-guard, 0px) + var(--pc-top-total))) + (100dvh - var(--pc-effective-top, calc(var(--ios-top-safe-guard, 0px) + var(--pc-top-total)))) * 0.47);
   left: 50%;
   transform: translate(-50%, -50%);
   z-index: 900;
-  width: min(460px, 90vw);
+  width: min(460px, calc(100vw - 24px));
+  max-height: calc(100dvh - var(--pc-effective-top, 92px) - 20px);
+  overflow-y: auto;
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -940,9 +958,66 @@ body.pc-thumbs-open .pc-thumb-bar {
 }
 
 /* ============================================================================
-   모바일 반응형 세밀 조율 (<= 680px 스마트폰 세로폭)
+   전 기기 맞춤형 반응형 레이아웃 (PC 와이드창 · 패드 가로/세로 · 폰 세로 · 폰 가로)
    ============================================================================ */
-@media (max-width: 680px) {
+
+/* [PC 인터넷 와이드창 & 대형 태블릿 가로 (>= 1180px)] */
+@media (min-width: 1180px) {
+  :root {
+    --pc-header-h: 52px;
+    --pc-inkbar-h: 46px;
+    --pc-thumbbar-h: 64px;
+  }
+
+  .pc-action-bar {
+    padding: 0 16px;
+    gap: 10px;
+  }
+
+  .pc-ink-bar {
+    padding: 0 16px;
+  }
+
+  .pc-ink-scroll {
+    gap: 5px;
+  }
+
+  .pc-tool-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+
+  .pc-color-dot {
+    width: 22px;
+    height: 22px;
+    margin: 0 3px;
+  }
+
+  .pc-thumb-card {
+    width: 74px;
+    height: 52px;
+  }
+
+  .pc-thumb-add-btn {
+    height: 52px;
+    padding: 0 13px;
+  }
+}
+
+/* [스마트폰 세로 & 소형 화면 (<= 600px)] */
+@media (max-width: 600px) {
+  :root {
+    --pc-header-h: 46px;
+    --pc-inkbar-h: 42px;
+    --pc-thumbbar-h: 54px;
+  }
+
+  .pc-action-bar {
+    padding: 0 7px;
+    gap: 4px;
+  }
+
   .pc-import-lbl,
   .pc-weapon-sub,
   .pc-tablet-only {
@@ -950,13 +1025,16 @@ body.pc-thumbs-open .pc-thumb-bar {
   }
 
   .pc-quick-import-btn {
-    width: 34px;
+    width: 33px;
+    height: 33px;
     padding: 0;
     justify-content: center;
   }
 
   .pc-weapon-btn {
+    height: 33px;
     padding: 0 10px;
+    font-size: 11.5px;
   }
 
   body.pc-is-recording #btnPcMenu,
@@ -964,14 +1042,19 @@ body.pc-thumbs-open .pc-thumb-bar {
     display: none !important;
   }
 
+  .pc-ink-bar {
+    padding: 0 6px;
+    gap: 3px;
+  }
+
   .pc-ink-scroll {
     justify-content: flex-start;
-    gap: 1.5px;
+    gap: 2px;
   }
 
   .pc-tool-btn {
-    width: 32px;
-    height: 32px;
+    width: 31px;
+    height: 31px;
   }
 
   .pc-color-dot {
@@ -979,55 +1062,204 @@ body.pc-thumbs-open .pc-thumb-bar {
     height: 19px;
     margin: 0 1.5px;
   }
+
+  #pcAddMediaPopover {
+    left: 10px !important;
+  }
+
+  #penchatEmptyGuide {
+    padding: 15px 13px 13px;
+    border-radius: 17px;
+  }
+
+  .pc-empty-title {
+    font-size: 13.5px;
+  }
+
+  .pc-empty-sub {
+    font-size: 11px;
+    margin-bottom: 11px;
+  }
+
+  .pc-empty-grid {
+    gap: 6px;
+  }
+
+  .pc-empty-tile {
+    padding: 9px 8px;
+    gap: 7px;
+  }
+
+  .pc-empty-ico {
+    width: 30px;
+    height: 30px;
+    font-size: 15px;
+    border-radius: 8px;
+  }
+
+  .pc-empty-name {
+    font-size: 12px;
+  }
+
+  .pc-empty-desc {
+    font-size: 9.8px;
+    line-height: 1.25;
+  }
+
+  .pc-clutch-main-btn {
+    width: 48px;
+    height: 48px;
+    border-radius: 15px;
+  }
+}
+
+/* [초소형 스마트폰 세로폭 (<= 370px, 갤럭시 폴드 커버 · SE 등)] */
+@media (max-width: 370px) {
+  .pc-weapon-btn {
+    padding: 0 8px;
+    font-size: 11px;
+  }
+
+  .pc-rec-stop-copy-btn {
+    padding: 0 8px;
+    font-size: 11px;
+  }
+
+  .pc-thumb-toggle-btn {
+    padding: 0 7px;
+    font-size: 11px;
+  }
+}
+
+/* [스마트폰 가로 모드 (낮은 세로 높이 <= 520px): 필기 캔버스 세로 면적 극대화] */
+@media (max-height: 520px) and (orientation: landscape) {
+  :root {
+    --pc-header-h: 40px;
+    --pc-inkbar-h: 36px;
+    --pc-thumbbar-h: 46px;
+  }
+
+  .pc-icon-btn,
+  .pc-quick-import-btn,
+  .pc-weapon-btn,
+  .pc-active-rec-pill,
+  .pc-active-live-pill {
+    height: 30px;
+  }
+
+  .pc-tool-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .pc-thumb-card {
+    width: 58px;
+    height: 38px;
+  }
+
+  .pc-thumb-add-btn {
+    height: 38px;
+  }
+
+  #penchatEmptyGuide {
+    width: min(640px, calc(100vw - 28px));
+    padding: 11px 14px 10px;
+  }
+
+  .pc-empty-sub {
+    margin-bottom: 8px;
+  }
+
+  .pc-empty-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .pc-empty-desc {
+    display: none;
+  }
+
+  .pc-clutch-main-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+  }
 }
 
 /* ============================================================================
-   7. 엄지 클러치 버튼 (#penchatPanClutchDock — Hold-to-Pan Virtual Spacebar)
-   - 누르고 있는 동안만 화면 이동(펜·손가락 공용) ➔ 떼는 즉시 0.00초 원래 펜 복귀
+   7. 독립 플로팅 [필기 ⇄ 이동] 원탭 토글 버튼 (#penchatPanClutchDock)
+   - 짧게 탭(Tap): 필기 ⇄ 화면 이동 0.00초 즉시 토글 (두 손가락 핀치 줌·이동 상시 공존)
+   - 꾸욱 눌러 드래그(Long-Press >= 280ms): 원하는 위치로 자유 이동 및 자동 저장
    ============================================================================ */
 #penchatPanClutchDock {
   position: fixed;
-  left: max(14px, env(safe-area-inset-left));
-  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: 14px;
+  top: 170px;
   z-index: 1280;
   display: flex;
-  align-items: flex-end;
-  gap: 7px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
 }
 
-#penchatPanClutchDock.is-right {
-  left: auto;
-  right: max(14px, env(safe-area-inset-right));
-  flex-direction: row-reverse;
+#penchatPanClutchDock.is-right-half {
+  align-items: flex-end;
 }
 
 .pc-clutch-main-btn {
-  width: 56px;
-  height: 56px;
-  border-radius: 18px;
+  position: relative;
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  border-radius: 16px;
   border: 1.5px solid rgba(15, 23, 42, 0.14);
-  background: rgba(255, 255, 255, 0.84);
+  background: rgba(255, 255, 255, 0.90);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.13);
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.13);
   color: #1e293b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, color 0.12s ease;
+}
+
+.pc-clutch-main-btn:hover {
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(37, 99, 235, 0.40);
+}
+
+.pc-clutch-main-btn:active {
+  transform: scale(0.95);
+}
+
+.pc-toggle-state {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  cursor: grab;
-  touch-action: none;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, color 0.12s ease;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
-.pc-clutch-main-btn:hover {
-  background: rgba(255, 255, 255, 0.96);
-  border-color: rgba(37, 99, 235, 0.38);
+.pc-state-pan {
+  display: none;
+}
+
+#penchatPanClutchDock.is-pan-active .pc-state-ink {
+  display: none;
+}
+
+#penchatPanClutchDock.is-pan-active .pc-state-pan {
+  display: flex;
 }
 
 .pc-clutch-main-btn .pc-clutch-lbl {
@@ -1038,91 +1270,90 @@ body.pc-thumbs-open .pc-thumb-bar {
   color: #475569;
 }
 
-#penchatPanClutchDock.is-held .pc-clutch-main-btn {
+.pc-toggle-color-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1.5px #ffffff;
+}
+
+/* [이동 모드 ON]: 선명한 로열 블루 솔리드 하이라이트 */
+#penchatPanClutchDock.is-pan-active .pc-clutch-main-btn {
   background: var(--pc-brand-blue);
   border-color: var(--pc-brand-blue-dark);
   color: #ffffff;
-  transform: scale(0.94);
-  box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.22), 0 10px 26px rgba(37, 99, 235, 0.34);
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.20), 0 10px 24px rgba(37, 99, 235, 0.32);
 }
 
-#penchatPanClutchDock.is-held .pc-clutch-main-btn .pc-clutch-lbl {
+#penchatPanClutchDock.is-pan-active .pc-clutch-main-btn .pc-clutch-lbl {
   color: #ffffff;
 }
 
-.pc-clutch-sub-col {
+/* [꾸욱 눌러 위치 이동 중(Long-Press Drag)] 시각 피드백 */
+#penchatPanClutchDock.is-repositioning {
+  z-index: 1500;
+}
+
+#penchatPanClutchDock.is-repositioning .pc-clutch-main-btn {
+  transform: scale(1.10);
+  cursor: grabbing;
+  border-style: dashed;
+  border-width: 2px;
+  border-color: var(--pc-brand-blue);
+  box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.18), 0 16px 32px rgba(15, 23, 42, 0.24);
+}
+
+.pc-clutch-fit-col {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 5px;
+  gap: 4px;
 }
 
-#penchatPanClutchDock.is-right .pc-clutch-sub-col {
+#penchatPanClutchDock.is-right-half .pc-clutch-fit-col {
   align-items: flex-end;
 }
 
-.pc-clutch-side-btn,
-.pc-clutch-fit-btn {
-  height: 24px;
+.pc-clutch-fit-btn,
+.pc-clutch-width-btn {
+  display: none;
+  height: 22px;
   padding: 0 8px;
   border-radius: 999px;
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(37, 99, 235, 0.28);
+  background: rgba(239, 246, 255, 0.94);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
-  color: #475569;
-  font-size: 10.5px;
+  color: var(--pc-brand-blue);
+  font-size: 10px;
   font-weight: 800;
-  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
   transition: all 0.12s ease;
 }
 
-.pc-clutch-side-btn:hover,
-.pc-clutch-fit-btn:hover {
+.pc-clutch-fit-btn:hover,
+.pc-clutch-width-btn:hover {
   background: #ffffff;
-  color: #0f172a;
+  color: var(--pc-brand-blue-dark);
 }
 
-.pc-clutch-fit-btn {
-  display: none;
-  color: var(--pc-brand-blue);
-  border-color: rgba(37, 99, 235, 0.28);
-  background: rgba(239, 246, 255, 0.94);
-}
-
-.pc-clutch-fit-btn.is-visible {
+.pc-clutch-fit-btn.is-visible,
+.pc-clutch-width-btn.is-visible {
   display: inline-flex;
 }
 
-.pc-clutch-live-hint {
-  display: none;
-  height: 25px;
-  padding: 0 10px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.88);
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 700;
-  align-items: center;
-  white-space: nowrap;
-  pointer-events: none;
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.2);
-}
-
-#penchatPanClutchDock.is-held .pc-clutch-live-hint {
-  display: inline-flex;
-}
-
-body.pc-clutch-pan-ready #graphCanvas {
+body.pc-pan-mode-active #graphCanvas {
   cursor: grab !important;
 }
 
-body.pc-clutch-pan-ready.space-pan-dragging #graphCanvas {
+body.pc-pan-mode-active.space-pan-dragging #graphCanvas {
   cursor: grabbing !important;
 }
