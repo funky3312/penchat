@@ -8320,10 +8320,10 @@
           return Boolean(gEl && !gEl.classList.contains('is-hidden'));
         })()
       );
-      const lightDeskColor = this._isPenchatMode ? '#f2f2f3' : '#e2e8f0';
+      const lightDeskColor = this._isPenchatMode ? '#e7e7e9' : '#e2e8f0';
       const bg = isPdfPageDesk
         ? ((curTheme.isLight || this.isMonochromeMode) ? lightDeskColor : '#0b0f19')
-        : (isPenchatEmptyStudioDesk ? '#f2f2f3' : (this.isMonochromeMode ? '#ffffff' : curTheme.bg));
+        : (isPenchatEmptyStudioDesk ? '#e7e7e9' : (this.isMonochromeMode ? '#ffffff' : curTheme.bg));
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, width, height);
     }

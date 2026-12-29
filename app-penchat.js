@@ -20,6 +20,10 @@
   const _origRefreshLivePillDOM = GraphApp.prototype._refreshLiveStatusPillDOM;
   const _origEnterAudioFromViewer = GraphApp.prototype.enterAudioLectureFromViewer;
   const _origRender = GraphApp.prototype.render;
+  const _origSetActiveInkTool = GraphApp.prototype.setActiveInkTool;
+  const _origSetInkColor = GraphApp.prototype.setInkColor;
+  const _origGetPillSideMargin = GraphApp.prototype._getPillRemoteSideMarginPx;
+  const _origResolvePillPx = GraphApp.prototype._resolvePillRemoteDomPx;
 
   const _desc = Object.getOwnPropertyDescriptors(class PenchatStudioMixin {
 
@@ -34,15 +38,19 @@
       this._penchatClutchPointerIds = new Set();
       this._penchatLastFitDirty = false;
       this._penchatLastCanFitWidth = null;
+      this._penchatLastZoomPctText = '';
       this._penchatIsWidthFitted = false;
-      this._lastPenchatChromeBottomPx = 0;
+      this._lastPenchatChromeBottomPx = null;
       this._lastPenchatChromeLeftPx = 0;
       this._isPenchatLandscapeLayout = null;
+      this._isPenchatFloatingStudio = null;
+      this._penchatBlankBoardStarted = false;
       this._penchatManualThumbPref = null;
       this._oneTakeSession = null;
       this._penchatPreIssuedShortId = '';
 
       this._injectPenchatDOM();
+      this._enhancePenchatMiniRemoteAndInkBar();
       this._syncPenchatChromeTopVar();
       this._bindPenchatEvents();
       this._bindPenchatCanvasSwipeAndGuideDismiss();
@@ -66,6 +74,34 @@
         }
         this.setActiveInkTool('pen');
         this._applyPenchatInkColor(PENCHAT_DEFAULT_COLOR);
+
+        // PC / 태블릿 가로 플로팅 스튜디오 첫 진입 시 그래플리 미니 리모컨을 기본 필기 컨트롤러로 활성화
+        if (this._detectPenchatFloatingStudioMode()) {
+          let firstBoot = true;
+          try {
+            firstBoot = !window.localStorage.getItem('penchat_pill_boot_v1');
+            if (firstBoot) window.localStorage.setItem('penchat_pill_boot_v1', '1');
+          } catch (_) { }
+          if (firstBoot) {
+            if (this.pillModules && typeof this.pillModules === 'object') {
+              this.pillModules.tools = true;
+              this.pillModules.shapes = false;
+              this.pillModules.zoom = true;
+              this.pillModules.color = true;
+              this.pillModules.extra = false;
+            }
+            this.pillRemotePos = null;
+            if (typeof this.switchToQuickPillRemote === 'function') {
+              this.switchToQuickPillRemote({ silentToast: true });
+            }
+          } else if (this.isBottomInkBarHidden && !this.isQuickPillRemoteOpen) {
+            if (this.preferredInkUiMode === 'bar' && typeof this.switchToFullInkToolbar === 'function') {
+              this.switchToFullInkToolbar({ silentToast: true });
+            } else if (typeof this.switchToQuickPillRemote === 'function') {
+              this.switchToQuickPillRemote({ silentToast: true });
+            }
+          }
+        }
       }
 
       this._relayoutCanvasForPenchatChrome();
@@ -95,12 +131,24 @@
       return Boolean(vw > vh && vw >= 620);
     }
 
+    _detectPenchatFloatingStudioMode() {
+      if (typeof window === 'undefined') return false;
+      const vw = Math.max(240, window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || 1024);
+      const vh = Math.max(200, window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 768);
+      return Boolean(vw > vh && vw >= 720 && vh >= 480);
+    }
+
     _syncPenchatOrientationLayout() {
       if (typeof document === 'undefined' || !document.body) return false;
       const isLandscape = this._detectPenchatLandscapeMode();
-      if (this._isPenchatLandscapeLayout === isLandscape) return false;
+      const isFloatingStudio = this._detectPenchatFloatingStudioMode();
+      if (this._isPenchatLandscapeLayout === isLandscape && this._isPenchatFloatingStudio === isFloatingStudio) {
+        return false;
+      }
       this._isPenchatLandscapeLayout = isLandscape;
+      this._isPenchatFloatingStudio = isFloatingStudio;
       document.body.classList.toggle('pc-layout-landscape', isLandscape);
+      document.body.classList.toggle('pc-studio-floating', isFloatingStudio);
 
       const inkScroll = document.getElementById('pcInkScrollWrap');
       const thumbToggle = document.getElementById('btnPcThumbToggle');
@@ -111,7 +159,7 @@
       const topChrome = document.getElementById('penchatTopChrome');
 
       if (isLandscape) {
-        if (centerSlot && inkScroll && inkScroll.parentElement !== centerSlot) {
+        if (!isFloatingStudio && centerSlot && inkScroll && inkScroll.parentElement !== centerSlot) {
           centerSlot.appendChild(inkScroll);
         }
         if (topRight && thumbToggle && thumbToggle.parentElement !== topRight) {
@@ -137,6 +185,18 @@
           thumbToggle.title = '상단 페이지 슬라이드바 펼치기/접기';
         }
       }
+
+      if (isFloatingStudio && !this._isAudioReplayActive && !this.isStudentAudioVideoOnlyMode && !this._isStudentLiveViewerActive) {
+        if (this.isBottomInkBarHidden && !this.isQuickPillRemoteOpen) {
+          if (this.preferredInkUiMode === 'bar' && typeof this.switchToFullInkToolbar === 'function') {
+            this.switchToFullInkToolbar({ silentToast: true });
+          } else if (typeof this.switchToQuickPillRemote === 'function') {
+            this.switchToQuickPillRemote({ silentToast: true });
+          }
+        } else if (typeof this.syncInkUiVisibility === 'function') {
+          this.syncInkUiVisibility({ clampPillPosition: true });
+        }
+      }
       return true;
     }
 
@@ -148,9 +208,16 @@
       if (!chromeEl) return 0;
       const cs = window.getComputedStyle(chromeEl);
       if (cs && cs.display === 'none') return 0;
-      const rect = chromeEl.getBoundingClientRect();
-      const exactTop = Math.round(rect ? rect.bottom : 0);
-      if (exactTop > 20 && this._lastPenchatChromeBottomPx !== exactTop) {
+
+      let exactTop = 0;
+      if (this._isPenchatFloatingStudio) {
+        exactTop = 0;
+      } else {
+        const rect = chromeEl.getBoundingClientRect();
+        exactTop = Math.round(rect ? rect.bottom : 0);
+      }
+
+      if ((this._isPenchatFloatingStudio || exactTop > 20) && this._lastPenchatChromeBottomPx !== exactTop) {
         this._lastPenchatChromeBottomPx = exactTop;
         document.documentElement.style.setProperty('--pc-effective-top', `${exactTop}px`);
         if (document.body) {
@@ -175,6 +242,9 @@
         if (document.body) {
           document.body.style.setProperty('--pc-effective-left', `${exactLeft}px`);
         }
+        if (this._isPenchatFloatingStudio && this.isQuickPillRemoteOpen && typeof this._applyPillRemotePositionToDom === 'function') {
+          requestAnimationFrame(() => this._applyPillRemotePositionToDom());
+        }
       }
       return exactTop;
     }
@@ -189,7 +259,9 @@
       }
       const leftOffset = this._lastPenchatChromeLeftPx || 0;
       const sw = Math.max(200, cw || Number(fallbackW) || this.screenWidth || ((typeof window !== 'undefined' ? window.innerWidth : 1024) - leftOffset) || 1024);
-      const topOffset = this._lastPenchatChromeBottomPx || (this._isPenchatLandscapeLayout ? 46 : 90);
+      const topOffset = (typeof this._lastPenchatChromeBottomPx === 'number')
+        ? this._lastPenchatChromeBottomPx
+        : (this._isPenchatFloatingStudio ? 0 : (this._isPenchatLandscapeLayout ? 46 : 90));
       const sh = Math.max(140, ch || Number(fallbackH) || this.screenHeight || ((typeof window !== 'undefined' ? window.innerHeight : 800) - topOffset) || 680);
       return { sw, sh };
     }
@@ -200,9 +272,9 @@
         return { padX: 4, padY: 4 };
       }
       if (minSide <= 960) {
-        return { padX: 10, padY: 8 };
+        return { padX: 12, padY: 10 };
       }
-      return { padX: 16, padY: 12 };
+      return { padX: 20, padY: 14 };
     }
 
     _calcPenchatContainFitMetrics(pbd, explicitSw = 0, explicitSh = 0) {
@@ -210,11 +282,27 @@
         ? { sw: Math.round(explicitSw), sh: Math.round(explicitSh) }
         : this._getPenchatLiveStageViewportSize(explicitSw, explicitSh);
       const { padX, padY } = this._getPenchatStageViewportPadding(sw, sh);
-      const availW = Math.max(100, sw - padX * 2);
-      const availH = Math.max(90, sh - padY * 2);
       const aspect = (pbd && pbd.mathW > 0 && pbd.mathH > 0)
         ? (pbd.mathH / pbd.mathW)
         : ((pbd && typeof pbd.aspect === 'number' && pbd.aspect > 0) ? pbd.aspect : 0.75);
+
+      const availW = Math.max(100, sw - padX * 2);
+      let topPad = padY;
+      let bottomPad = padY;
+      if (this._isPenchatFloatingStudio) {
+        // 기본 필기바가 하단에 도킹되어 있을 때 문서 하단 여백 자동 확보
+        if (!this.isQuickPillRemoteOpen && !this.isBottomInkBarHidden && (this.inkDockPosition || 'bottom') === 'bottom') {
+          bottomPad = Math.max(bottomPad, 72);
+        }
+        // 좌·우 상단 아일랜드 사이(sw - 500)에 쏙 들어오는 세로형 문서는 천장 끝(14px)까지 100% 활용하고,
+        // 화면 전체로 넓은 16:9 가로 이미지만 상단 아일랜드(58px) 아래로 안전 배치!
+        const tentativeH = Math.max(90, sh - topPad - bottomPad);
+        const tentativeW = Math.min(availW, tentativeH / Math.max(0.05, aspect));
+        if (tentativeW > Math.max(260, sw - 500)) {
+          topPad = Math.max(topPad, 58);
+        }
+      }
+      const availH = Math.max(90, sh - topPad - bottomPad);
 
       let fitW = availW;
       let fitH = fitW * aspect;
@@ -228,15 +316,16 @@
       const fitYSpan = (sh / 2) / Math.max(1e-4, unitScale100);
       const cx = (pbd && typeof pbd.centerX === 'number') ? pbd.centerX : 0;
       const cy = (pbd && typeof pbd.centerY === 'number') ? pbd.centerY : 0;
+      const verticalBiasPx = (topPad - bottomPad) * 0.5;
       const homePanX = -cx * unitScale100;
-      const homePanY = cy * unitScale100;
+      const homePanY = cy * unitScale100 + verticalBiasPx;
       const canOfferWidthFit = Boolean(pbd && fitW < availW * 0.72 && aspect > 0.85 && sw > sh * 0.98);
 
       return {
         sw,
         sh,
         padX,
-        padY,
+        padY: topPad,
         availW,
         availH,
         aspect,
@@ -404,18 +493,23 @@
     syncPenchatClutchViewportUI() {
       let isOffCenter = false;
       let canFitWidth = false;
+      let effZoom = 1.0;
 
       if (this.isGraphCovered && this.pdfPageBoardData && this.pdfPageBoardData.mathW > 0 && this.pdfPageBoardData.mathH > 0) {
         const m = this._calcPenchatContainFitMetrics(this.pdfPageBoardData);
         const ySpanDiff = Math.abs((this.ySpan || m.fitYSpan) - m.fitYSpan) / Math.max(0.05, m.fitYSpan);
+        effZoom = Number(this.zoomLevel) || 1.0;
         isOffCenter = (
-          Math.abs((this.zoomLevel || 1) - 1) > 0.025 ||
+          Math.abs(effZoom - 1) > 0.025 ||
           ySpanDiff > 0.025 ||
           Math.abs((this.panX || 0) - m.homePanX) > 12 ||
           Math.abs((this.panY || 0) - m.homePanY) > 12
         );
         canFitWidth = Boolean(m.canOfferWidthFit && !this._penchatIsWidthFitted);
       } else {
+        effZoom = (this.isGraphCovered && !this.pdfPageBoardData)
+          ? (Number(this.boardZoom) || 1.0)
+          : (Number(this.zoomLevel) || 1.0);
         isOffCenter = (
           Math.abs((this.zoomLevel || 1) - 1) > 0.025 ||
           Math.abs((this.boardZoom || 1) - 1) > 0.025 ||
@@ -424,6 +518,21 @@
           Math.abs(this.boardPanX || 0) > 12 ||
           Math.abs(this.boardPanY || 0) > 12
         );
+      }
+
+      const pctText = `${Math.round(effZoom * 100)}%`;
+      if (this._penchatLastZoomPctText !== pctText || Boolean(this._penchatLastFitDirty) !== isOffCenter) {
+        this._penchatLastZoomPctText = pctText;
+        const btnPillReset = document.getElementById('btnPillZoomReset');
+        if (btnPillReset) {
+          btnPillReset.textContent = pctText;
+          btnPillReset.classList.toggle('active', isOffCenter);
+        }
+        const btnBarReset = document.getElementById('btnInkZoomReset');
+        if (btnBarReset) {
+          btnBarReset.textContent = pctText;
+          btnBarReset.classList.toggle('active', isOffCenter);
+        }
       }
 
       if (Boolean(this._penchatLastFitDirty) !== isOffCenter) {
@@ -496,6 +605,220 @@
       } catch (_) { }
     }
 
+    setActiveInkTool(tool) {
+      const res = _origSetActiveInkTool ? _origSetActiveInkTool.apply(this, arguments) : undefined;
+      if (this._isPenchatMode && typeof document !== 'undefined' && document.body) {
+        const isSelectPan = (tool === 'select');
+        this._isPenchatPanMode = isSelectPan;
+        document.body.classList.toggle('pc-pan-mode-active', isSelectPan);
+        const dock = document.getElementById('penchatPanClutchDock');
+        if (dock) dock.classList.toggle('is-pan-active', isSelectPan);
+        const btn = document.getElementById('btnPenchatPanClutch');
+        if (btn) btn.setAttribute('aria-pressed', isSelectPan ? 'true' : 'false');
+        if (!isSelectPan && tool) {
+          this._lastPenchatInkTool = tool;
+          document.querySelectorAll('[data-pc-tool]').forEach(b => {
+            b.classList.toggle('active', b.getAttribute('data-pc-tool') === tool);
+          });
+        } else if (isSelectPan) {
+          document.querySelectorAll('[data-pc-tool]').forEach(b => b.classList.remove('active'));
+        }
+      }
+      return res;
+    }
+
+    setInkColor(color) {
+      const res = _origSetInkColor ? _origSetInkColor.apply(this, arguments) : undefined;
+      if (this._isPenchatMode && color) {
+        const badge = document.getElementById('pcPenColorBadge');
+        if (badge) badge.style.background = color;
+        const toggleBadge = document.getElementById('pcToggleInkColorDot');
+        if (toggleBadge) toggleBadge.style.background = color;
+        document.querySelectorAll('.pc-color-dot').forEach(d => {
+          d.classList.toggle('active', d.getAttribute('data-pc-color') === color);
+        });
+        if (this.activeInkTool === 'select' || this._isPenchatPanMode) {
+          this.setActiveInkTool(this._lastPenchatInkTool || 'pen');
+        }
+      }
+      return res;
+    }
+
+    _getPillRemoteSideMarginPx() {
+      if (this._isPenchatMode) {
+        return 14;
+      }
+      return _origGetPillSideMargin ? _origGetPillSideMargin.apply(this, arguments) : 58;
+    }
+
+    _resolvePillRemoteDomPx(pos = this.pillRemotePos, remoteEl = null) {
+      if (!this._isPenchatMode || typeof _origResolvePillPx !== 'function') {
+        return _origResolvePillPx ? _origResolvePillPx.apply(this, arguments) : { left: 16, top: 66 };
+      }
+      const el = remoteEl || (typeof document !== 'undefined' ? document.getElementById('quickPillRemote') : null);
+      const vw = Math.max(320, (typeof window !== 'undefined' && window.innerWidth) || 1440);
+      const topGuard = (typeof this._getIosTopGuardPx === 'function') ? this._getIosTopGuardPx() : 0;
+      const rect = (el && el.style.display !== 'none' && typeof el.getBoundingClientRect === 'function')
+        ? el.getBoundingClientRect()
+        : null;
+      const pillW = Math.max(84, (rect && rect.width > 20 ? rect.width : 0) || (el && el.offsetWidth > 20 ? el.offsetWidth : 0) || 96);
+      const effLeft = this._lastPenchatChromeLeftPx || 0;
+      const minL = effLeft + 14;
+      const maxL = Math.max(minL, vw - pillW - 14);
+
+      const validPos = (typeof this._sanitizePillRemotePos === 'function') ? this._sanitizePillRemotePos(pos) : null;
+      if (!validPos) {
+        return {
+          left: Math.round(Math.max(minL, vw - pillW - 16)),
+          top: Math.round(topGuard + 66)
+        };
+      }
+      const base = _origResolvePillPx.call(this, pos, remoteEl);
+      return {
+        left: Math.round(Math.max(minL, Math.min(maxL, base.left))),
+        top: Math.max(12 + topGuard, base.top)
+      };
+    }
+
+    _enhancePenchatMiniRemoteAndInkBar() {
+      // 1) 미니 리모컨(#quickPillRemote) 보강: 상시 [실행취소 | 다시실행] 행 + [− | 100% | +] 줌 + 우상단 [모듈 한 번에 접기/펼치기]
+      const remote = document.getElementById('quickPillRemote');
+      if (remote) {
+        const primaryRow = document.getElementById('pillPrimaryDualRow');
+        if (primaryRow && !document.getElementById('pillUndoRedoRow')) {
+          const undoRow = document.createElement('div');
+          undoRow.id = 'pillUndoRedoRow';
+          undoRow.className = 'pill-remote-section';
+          undoRow.innerHTML = `
+            <div class="pill-remote-grid pill-undo-redo-grid">
+              <button type="button" id="btnPillUndo" class="pill-remote-btn" title="실행 취소 (Ctrl+Z)">
+                <svg width="14.5" height="14.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+              </button>
+              <button type="button" id="btnPillRedo" class="pill-remote-btn" title="다시 실행 (Ctrl+Y)">
+                <svg width="14.5" height="14.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"/></svg>
+              </button>
+            </div>
+          `;
+          primaryRow.insertAdjacentElement('afterend', undoRow);
+
+          document.getElementById('btnPillUndo').onclick = (e) => {
+            e.stopPropagation();
+            if (typeof this.undo === 'function') this.undo();
+            this.syncPenchatTopBarState();
+            this.refreshPenchatThumbnails();
+          };
+          document.getElementById('btnPillRedo').onclick = (e) => {
+            e.stopPropagation();
+            if (typeof this.redo === 'function') this.redo();
+            this.syncPenchatTopBarState();
+            this.refreshPenchatThumbnails();
+          };
+        }
+
+        const btnZoomOut = document.getElementById('btnPillZoomOut');
+        const btnZoomIn = document.getElementById('btnPillZoomIn');
+        if (btnZoomOut && btnZoomIn && !document.getElementById('btnPillZoomReset')) {
+          const resetBtn = document.createElement('button');
+          resetBtn.type = 'button';
+          resetBtn.id = 'btnPillZoomReset';
+          resetBtn.className = 'pill-remote-btn pill-zoom-btn pill-zoom-pct-btn';
+          resetBtn.title = '클릭 시 100% 전체 맞춤 (재클릭 시 가로폭 맞춤)';
+          resetBtn.textContent = '100%';
+          resetBtn.onclick = (e) => {
+            e.stopPropagation();
+            if (!this._penchatLastFitDirty && this._penchatLastCanFitWidth) {
+              this.fitPenchatViewportWidth();
+            } else {
+              this.resetPenchatViewportFit();
+            }
+          };
+          btnZoomOut.insertAdjacentElement('afterend', resetBtn);
+        }
+
+        // 우상단 [✕ 닫기] 버튼을 [⌃ 모듈 한 번에 접기/펼치기]로 교체 (우측 아이콘바 없는 Penchat에서 리모컨 분실 원천 차단)
+        const btnPillClose = document.getElementById('btnPillClose');
+        if (btnPillClose) {
+          btnPillClose.title = '모듈 한 번에 접기 / 펼치기';
+          btnPillClose.innerHTML = '<svg width="10.5" height="10.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>';
+          btnPillClose.onclick = (e) => {
+            e.stopPropagation();
+            if (!this.pillModules) return;
+            const anyOpen = Object.values(this.pillModules).some(Boolean);
+            if (anyOpen) {
+              this.pillModules.tools = false;
+              this.pillModules.shapes = false;
+              this.pillModules.zoom = false;
+              this.pillModules.color = false;
+              this.pillModules.extra = false;
+            } else {
+              this.pillModules.tools = true;
+              this.pillModules.shapes = false;
+              this.pillModules.zoom = true;
+              this.pillModules.color = true;
+              this.pillModules.extra = false;
+            }
+            if (typeof this.syncQuickPillRemoteUI === 'function') this.syncQuickPillRemoteUI();
+            if (typeof this._saveQuickPillRemoteSettings === 'function') this._saveQuickPillRemoteSettings();
+          };
+        }
+      }
+
+      // 2) 기본 필기바(#inkFloatingToolbar) 보강: [실행취소 | 다시실행] + [100%] 줌 리셋
+      const dock = document.getElementById('inkFloatingToolbar');
+      if (dock) {
+        const btnClearAll = document.getElementById('btnInkClearAll');
+        if (btnClearAll && !document.getElementById('btnInkBarUndo')) {
+          const btnBarUndo = document.createElement('button');
+          btnBarUndo.type = 'button';
+          btnBarUndo.id = 'btnInkBarUndo';
+          btnBarUndo.className = 'ink-tool-btn';
+          btnBarUndo.title = '실행 취소 (Ctrl+Z)';
+          btnBarUndo.innerHTML = '<span class="ink-btn-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg></span>';
+          btnBarUndo.onclick = (e) => {
+            e.stopPropagation();
+            if (typeof this.undo === 'function') this.undo();
+            this.syncPenchatTopBarState();
+            this.refreshPenchatThumbnails();
+          };
+
+          const btnBarRedo = document.createElement('button');
+          btnBarRedo.type = 'button';
+          btnBarRedo.id = 'btnInkBarRedo';
+          btnBarRedo.className = 'ink-tool-btn';
+          btnBarRedo.title = '다시 실행 (Ctrl+Y)';
+          btnBarRedo.innerHTML = '<span class="ink-btn-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"/></svg></span>';
+          btnBarRedo.onclick = (e) => {
+            e.stopPropagation();
+            if (typeof this.redo === 'function') this.redo();
+            this.syncPenchatTopBarState();
+            this.refreshPenchatThumbnails();
+          };
+
+          btnClearAll.insertAdjacentElement('beforebegin', btnBarUndo);
+          btnClearAll.insertAdjacentElement('beforebegin', btnBarRedo);
+        }
+
+        const btnInkZoomOut = document.getElementById('btnInkZoomOut');
+        if (btnInkZoomOut && !document.getElementById('btnInkZoomReset')) {
+          const btnInkReset = document.createElement('button');
+          btnInkReset.type = 'button';
+          btnInkReset.id = 'btnInkZoomReset';
+          btnInkReset.className = 'ink-tool-btn ink-zoom-pct-btn';
+          btnInkReset.title = '100% 전체 맞춤 (재클릭 시 가로폭 맞춤)';
+          btnInkReset.textContent = '100%';
+          btnInkReset.onclick = (e) => {
+            e.stopPropagation();
+            if (!this._penchatLastFitDirty && this._penchatLastCanFitWidth) {
+              this.fitPenchatViewportWidth();
+            } else {
+              this.resetPenchatViewportFit();
+            }
+          };
+          btnInkZoomOut.insertAdjacentElement('afterend', btnInkReset);
+        }
+      }
+    }
+
     setPenchatPanMode(enablePan) {
       const nextPan = Boolean(enablePan);
       this._isPenchatPanMode = nextPan;
@@ -509,6 +832,9 @@
         btn.setAttribute('aria-pressed', nextPan ? 'true' : 'false');
       }
       if (nextPan) {
+        if (this.activeInkTool !== 'select' && _origSetActiveInkTool) {
+          _origSetActiveInkTool.call(this, 'select');
+        }
         document.querySelectorAll('[data-pc-tool]').forEach(b => b.classList.remove('active'));
         if (this.virtualStylusEl && !this.isAudioPlaying && !this._isAudioReplayActive) {
           this.virtualStylusEl.style.display = 'none';
@@ -518,6 +844,9 @@
           document.body.classList.remove('space-pan-dragging');
         }
         const activeTool = this._lastPenchatInkTool || 'pen';
+        if (this.activeInkTool === 'select' && _origSetActiveInkTool) {
+          _origSetActiveInkTool.call(this, activeTool);
+        }
         document.querySelectorAll('[data-pc-tool]').forEach(b => {
           b.classList.toggle('active', b.getAttribute('data-pc-tool') === activeTool);
         });
@@ -755,14 +1084,35 @@
       }
     }
 
-    triggerPenchatPdfPicker() {
+    triggerPenchatFileOpen() {
       this._closeAllPenchatPopovers();
       this._autoPauseRecordingBeforeNativePicker();
-      const inp = document.getElementById('pdfFileInput');
-      if (inp) {
-        inp.value = '';
-        inp.click();
+      if (typeof this.triggerLocalFileExplorer === 'function') {
+        this.triggerLocalFileExplorer(false);
+      } else {
+        const inp = document.getElementById('pdfFileInput');
+        if (inp) {
+          inp.value = '';
+          inp.click();
+        }
       }
+    }
+
+    triggerPenchatPdfPicker() {
+      this.triggerPenchatFileOpen();
+    }
+
+    startPenchatBlankBoard() {
+      this._closeAllPenchatPopovers();
+      this._penchatBlankBoardStarted = true;
+      if (!this.isInkMode && typeof this.toggleInkMode === 'function') {
+        this.toggleInkMode(true);
+      }
+      if (this.activeInkTool === 'select' || this._isPenchatPanMode) {
+        this.setActiveInkTool('pen');
+      }
+      this.syncPenchatEmptyGuideUI();
+      if (typeof this.render === 'function') this.render();
     }
 
     async pasteImageFromClipboardButton() {
@@ -1335,12 +1685,18 @@
           : (vc > 0 ? `LIVE · ${vc}명 시청` : 'LIVE · 대기중');
       }
 
-      const btnUndo = document.getElementById('btnPcUndo');
-      const btnRedo = document.getElementById('btnPcRedo');
       const origUndo = document.getElementById('btnUndo');
       const origRedo = document.getElementById('btnRedo');
-      if (btnUndo && origUndo) btnUndo.disabled = origUndo.disabled;
-      if (btnRedo && origRedo) btnRedo.disabled = origRedo.disabled;
+      const undoDisabled = Boolean(origUndo && origUndo.disabled);
+      const redoDisabled = Boolean(origRedo && origRedo.disabled);
+      ['btnPcUndo', 'btnPillUndo', 'btnInkBarUndo'].forEach(id => {
+        const b = document.getElementById(id);
+        if (b) b.disabled = undoDisabled;
+      });
+      ['btnPcRedo', 'btnPillRedo', 'btnInkBarRedo'].forEach(id => {
+        const b = document.getElementById(id);
+        if (b) b.disabled = redoDisabled;
+      });
     }
 
     syncPenchatEmptyGuideUI() {
@@ -1350,15 +1706,20 @@
         ? this.lessonPlaylistSlides.length
         : 1;
       const hasContent = Boolean(
+        this._penchatBlankBoardStarted ||
         slideCnt > 1 ||
         this.pdfPageBoardData ||
         (Array.isArray(this.inkStrokes) && this.inkStrokes.length > 0) ||
+        (Array.isArray(this.boardStickers) && this.boardStickers.length > 0) ||
         (Array.isArray(this.graphs) && this.graphs.length > 0) ||
         this.isAudioRecording ||
         this.isLiveBroadcasting
       );
       const wasHidden = guide.classList.contains('is-hidden');
       guide.classList.toggle('is-hidden', hasContent);
+      if (document.body) {
+        document.body.classList.toggle('pc-empty-board-idle', !hasContent);
+      }
       if (wasHidden !== hasContent && typeof this.render === 'function') {
         this.render();
       }
@@ -1424,27 +1785,21 @@
         }
       });
 
-      const isDesktopFine = Boolean(
+      const isTouchCoarse = Boolean(
         typeof window !== 'undefined' &&
         window.matchMedia &&
-        window.matchMedia('(hover: hover) and (pointer: fine)').matches &&
-        navigator.mediaDevices &&
-        typeof navigator.mediaDevices.getDisplayMedia === 'function'
+        window.matchMedia('(hover: none) and (pointer: coarse)').matches
       );
 
-      const addQuickBtn = document.createElement('button');
-      addQuickBtn.type = 'button';
-      addQuickBtn.className = 'pc-thumb-add-btn';
-      if (isDesktopFine) {
-        addQuickBtn.innerHTML = '<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/></svg><span>캡처</span>';
-        addQuickBtn.title = '다른 창 · 화면 캡처 추가';
-        addQuickBtn.onclick = () => this.captureScreenToBoard();
-      } else {
+      if (isTouchCoarse) {
+        const addQuickBtn = document.createElement('button');
+        addQuickBtn.type = 'button';
+        addQuickBtn.className = 'pc-thumb-add-btn';
         addQuickBtn.innerHTML = '<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>촬영</span>';
         addQuickBtn.title = '카메라로 촬영하여 새 페이지 추가';
         addQuickBtn.onclick = () => this.triggerPenchatCameraCapture();
+        bar.appendChild(addQuickBtn);
       }
-      bar.appendChild(addQuickBtn);
 
       const addBlankBtn = document.createElement('button');
       addBlankBtn.type = 'button';
@@ -1481,7 +1836,7 @@
         const dx = (W - dw) / 2;
         const dy = (H - dh) / 2;
         paperRect = { x: dx, y: dy, w: dw, h: dh };
-        ctx.fillStyle = '#f2f2f3';
+        ctx.fillStyle = '#e7e7e9';
         ctx.fillRect(0, 0, W, H);
         ctx.drawImage(srcEl, dx, dy, dw, dh);
       };
@@ -1511,7 +1866,7 @@
           const dw = 100 * scale;
           const dh = 100 * asp * scale;
           paperRect = { x: (W - dw) / 2, y: (H - dh) / 2, w: dw, h: dh };
-          ctx.fillStyle = '#f2f2f3';
+          ctx.fillStyle = '#e7e7e9';
           ctx.fillRect(0, 0, W, H);
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(paperRect.x, paperRect.y, paperRect.w, paperRect.h);
@@ -1651,14 +2006,9 @@
 
               <div class="pc-v-sep"></div>
 
-              <button type="button" class="pc-quick-import-btn" id="btnPcAddMedia" title="클립보드 붙여넣기 · PDF · 이미지 · 화면캡처 · 빈 페이지 추가">
-                <svg width="14.5" height="14.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <button type="button" class="pc-quick-import-btn" id="btnPcAddMedia" title="붙여넣기 · 파일 열기 · 빈 페이지 추가">
+                <svg width="14.5" height="14.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 <span class="pc-import-lbl">자료추가</span>
-              </button>
-
-              <button type="button" class="pc-quick-import-btn pc-desktop-cap-only" id="btnPcScreenCapTop" title="열려 있는 다른 프로그램 · 브라우저 탭 즉시 캡처">
-                <svg width="14.5" height="14.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/></svg>
-                <span class="pc-import-lbl">화면 캡처</span>
               </button>
 
               <button type="button" class="pc-quick-import-btn pc-touch-cam-only" id="btnPcCamera" title="카메라로 찍어 즉시 페이지 추가">
@@ -1667,19 +2017,19 @@
               </button>
             </div>
 
-            <!-- 가로 모드 전용 중앙 인라인 필기바 슬롯 -->
+            <!-- 소형 가로 모드(폰 가로) 전용 중앙 인라인 필기바 슬롯 -->
             <div class="pc-action-center-slot" id="pcActionCenterSlot"></div>
 
             <div class="pc-top-right" id="pcTopRightGroup">
               <div class="pc-weapons-idle">
                 <button type="button" class="pc-weapon-btn pc-weapon-rec" id="btnPcStartRec" title="원테이크 연속 녹화 시작 (중단 누르면 즉시 링크 복사)">
                   <span class="pc-rec-dot"></span>
-                  <span>녹화<span class="pc-weapon-sub">전송</span></span>
+                  <span>녹화</span>
                 </button>
 
                 <button type="button" class="pc-weapon-btn pc-weapon-live" id="btnPcStartLive" title="누르는 즉시 실시간 화면공유 시작 & 링크 자동 복사">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></svg>
-                  <span>실시간<span class="pc-weapon-sub"> 공유</span></span>
+                  <span>화면공유</span>
                 </button>
 
                 <button type="button" class="pc-icon-btn" id="btnPcMoreShare" title="필기 링크 복사 · PNG 저장 · QR · PDF">
@@ -1779,77 +2129,98 @@
           <div class="pc-thumb-bar" id="penchatThumbBar"></div>
         </div>
 
-        <!-- 좌상단 [☰ 메뉴] 팝오버 (100% Pure 1.75px Geometric Vector Icons) -->
+        <!-- 좌상단 [☰ 메뉴] 초간결 1줄 팝오버 -->
         <div class="pc-popover" id="pcMainMenuPopover">
-          <div class="pc-pop-title">워크스페이스 & 설정</div>
           <button type="button" class="pc-pop-item" id="btnPcMenuNewBoard">
-            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg></span>
-            <span>새 보드 시작<span class="pc-pop-sub">전체 슬라이드를 비우고 새로 시작</span></span>
+            <span class="pc-pop-item-left">
+              <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg></span>
+              <span>새 보드</span>
+            </span>
           </button>
           <button type="button" class="pc-pop-item" id="btnPcMenuCloudVault">
-            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></span>
-            <span>클라우드 보관함<span class="pc-pop-sub">저장된 문서 양식·노트 불러오기 & 저장</span></span>
+            <span class="pc-pop-item-left">
+              <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></span>
+              <span>클라우드 보관함</span>
+            </span>
           </button>
           <div class="pc-pop-sep"></div>
           <button type="button" class="pc-pop-item" id="btnPcMenuBoardStyle">
-            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
-            <span>배경 · 펜 세부 스타일<span class="pc-pop-sub">노트 속지(무지·모눈·도트) 및 필기 보정</span></span>
+            <span class="pc-pop-item-left">
+              <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+              <span>배경 · 펜 스타일</span>
+            </span>
           </button>
           <button type="button" class="pc-pop-item" id="btnPcMenuSettings">
-            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span>
-            <span>환경 설정 · 계정 · 홍보배너<span class="pc-pop-sub">로그인 및 수신자 뷰어 하단 명함 설정</span></span>
+            <span class="pc-pop-item-left">
+              <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span>
+              <span>환경 설정</span>
+            </span>
           </button>
           <div class="pc-pop-sep"></div>
           <button type="button" class="pc-pop-item" id="btnPcMenuClearPage">
-            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>
-            <span>현재 페이지 필기만 비우기<span class="pc-pop-sub">사진·문서는 유지하고 필기만 삭제</span></span>
+            <span class="pc-pop-item-left">
+              <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>
+              <span>현재 필기 지우기</span>
+            </span>
           </button>
         </div>
 
-        <!-- 좌상단 [+ 자료추가] 팝오버 (100% Pure 1.75px Geometric Vector Icons) -->
+        <!-- 좌상단 [+ 자료추가] 초간결 1줄 팝오버 (파일 열기 통합) -->
         <div class="pc-popover" id="pcAddMediaPopover" style="left: 52px;">
-          <div class="pc-pop-title">새 페이지로 즉시 추가</div>
           <button type="button" class="pc-pop-item" id="btnPcPopPaste">
-            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span>
-            <span>클립보드 이미지 붙여넣기<span class="pc-pop-sub">복사한 캡처 화면 1초 삽입 (Ctrl+V)</span></span>
+            <span class="pc-pop-item-left">
+              <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span>
+              <span>붙여넣기</span>
+            </span>
+            <span class="pc-kbd-tag pc-fine-pointer-only">Ctrl+V</span>
           </button>
-          <button type="button" class="pc-pop-item" id="btnPcPopPdf">
-            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
-            <span>PDF 문서 불러오기<span class="pc-pop-sub">견적서·보고서·계약서 전체 페이지 전개</span></span>
+          <button type="button" class="pc-pop-item" id="btnPcPopFile">
+            <span class="pc-pop-item-left">
+              <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span>
+              <span>파일 열기</span>
+            </span>
+            <span class="pc-kbd-tag">PDF·이미지</span>
           </button>
-          <button type="button" class="pc-pop-item" id="btnPcPopPhoto">
-            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></span>
-            <span>이미지 · 스크린샷 선택<span class="pc-pop-sub">PNG, JPG, WebP 여러 장 자동 배치</span></span>
-          </button>
-          <button type="button" class="pc-pop-item pc-desktop-cap-only" id="btnPcPopScreenCap">
-            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></span>
-            <span>다른 창 · 화면 캡처<span class="pc-pop-sub">열려 있는 브라우저 탭 · 프로그램 창</span></span>
+          <button type="button" class="pc-pop-item pc-touch-cam-only" id="btnPcPopPhoto">
+            <span class="pc-pop-item-left">
+              <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></span>
+              <span>사진첩 열기</span>
+            </span>
           </button>
           <button type="button" class="pc-pop-item pc-touch-cam-only" id="btnPcPopCamera">
-            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>
-            <span>카메라 바로 촬영<span class="pc-pop-sub">서류 · 현장 · 자료 찍어서 바로 필기</span></span>
+            <span class="pc-pop-item-left">
+              <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>
+              <span>카메라 촬영</span>
+            </span>
           </button>
           <div class="pc-pop-sep"></div>
           <button type="button" class="pc-pop-item" id="btnPcPopBlank">
-            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg></span>
-            <span>빈 필기 페이지 추가<span class="pc-pop-sub">보충 설명용 깨끗한 새 슬라이드 추가</span></span>
+            <span class="pc-pop-item-left">
+              <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg></span>
+              <span>빈 페이지 추가</span>
+            </span>
           </button>
         </div>
 
-        <!-- 우상단 [⋯ 보조 공유] 팝오버 (100% Pure 1.75px Geometric Vector Icons) -->
+        <!-- 우상단 [⋯ 더보기] 초간결 1줄 팝오버 -->
         <div class="pc-popover align-right" id="pcMoreSharePopover">
-          <div class="pc-pop-title">녹화 없이 정적 공유 · 저장</div>
           <button type="button" class="pc-pop-item" id="btnPcMoreStaticLink">
-            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
-            <span>필기 링크 복사<span class="pc-pop-sub">음성 없이 전체 페이지 고화질 필기 링크</span></span>
+            <span class="pc-pop-item-left">
+              <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
+              <span>필기 링크 복사</span>
+            </span>
           </button>
           <button type="button" class="pc-pop-item" id="btnPcMoreSavePng">
-            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
-            <span>현재 화면 이미지 저장 (PNG)<span class="pc-pop-sub">고화질 이미지 파일로 기기에 저장</span></span>
+            <span class="pc-pop-item-left">
+              <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
+              <span>이미지 저장 (PNG)</span>
+            </span>
           </button>
           <button type="button" class="pc-pop-item" id="btnPcMoreExportModal">
-            <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg></span>
-            <span>QR · PDF 내보내기<span class="pc-pop-sub">대면 스캔용 QR 및 다중 페이지 PDF 추출</span></span>
+            <span class="pc-pop-item-left">
+              <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg></span>
+              <span>QR · PDF 내보내기</span>
+            </span>
           </button>
         </div>
 
@@ -1890,59 +2261,44 @@
           <div class="pc-ilb-actions" id="pcIlbActions"></div>
         </div>
 
-        <!-- 빈 화면 스튜디오 시작 카드 (Stitch Achromatic Desktop Studio Design) -->
+        <!-- 빈 화면 스튜디오 중앙 4칸 시작 카드 (붙여넣기 · 파일 열기 · 클라우드 보관함 · 빈 화면 시작) -->
         <div id="penchatEmptyGuide">
           <div class="pc-empty-head">
-            <div>
-              <div class="pc-empty-title">자료 불러오기</div>
-              <div class="pc-empty-sub">문서나 화면을 불러오거나 빈 화면에 바로 필기하고 녹화하세요.</div>
-            </div>
-            <span class="pc-empty-domain-tag">penchat.net</span>
+            <div class="pc-empty-title">자료 추가</div>
           </div>
           <div class="pc-empty-grid">
             <button type="button" class="pc-empty-tile" id="btnEmptyPaste">
               <span class="pc-empty-ico">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
               </span>
-              <span>
-                <span class="pc-empty-name">클립보드 붙여넣기</span>
-                <span class="pc-empty-desc">Ctrl+V · 캡처 즉시 삽입</span>
-              </span>
-            </button>
-            <button type="button" class="pc-empty-tile" id="btnEmptyPdf">
-              <span class="pc-empty-ico">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-              </span>
-              <span>
-                <span class="pc-empty-name">PDF 문서 열기</span>
-                <span class="pc-empty-desc">견적서 · 보고서 · 계약서</span>
+              <span class="pc-empty-label-wrap">
+                <span class="pc-empty-name">붙여넣기</span>
+                <span class="pc-kbd-tag pc-fine-pointer-only">Ctrl+V</span>
               </span>
             </button>
-            <button type="button" class="pc-empty-tile" id="btnEmptyPhoto">
+            <button type="button" class="pc-empty-tile" id="btnEmptyFile">
               <span class="pc-empty-ico">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
               </span>
-              <span>
-                <span class="pc-empty-name">이미지 · 스크린샷</span>
-                <span class="pc-empty-desc">PNG, JPG, WebP 선택</span>
+              <span class="pc-empty-label-wrap">
+                <span class="pc-empty-name">파일 열기</span>
+                <span class="pc-kbd-tag">PDF·이미지</span>
               </span>
             </button>
-            <button type="button" class="pc-empty-tile pc-desktop-cap-only" id="btnEmptyScreenCap">
+            <button type="button" class="pc-empty-tile" id="btnEmptyVault">
               <span class="pc-empty-ico">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
               </span>
-              <span>
-                <span class="pc-empty-name">다른 창 화면 캡처</span>
-                <span class="pc-empty-desc">브라우저 탭 · 앱 창</span>
+              <span class="pc-empty-label-wrap">
+                <span class="pc-empty-name">클라우드 보관함</span>
               </span>
             </button>
-            <button type="button" class="pc-empty-tile pc-touch-cam-only" id="btnEmptyCamera">
+            <button type="button" class="pc-empty-tile" id="btnEmptyBlankStart">
               <span class="pc-empty-ico">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/></svg>
               </span>
-              <span>
-                <span class="pc-empty-name">카메라 바로 촬영</span>
-                <span class="pc-empty-desc">서류 · 현장 즉시 촬영</span>
+              <span class="pc-empty-label-wrap">
+                <span class="pc-empty-name">빈 화면 시작</span>
               </span>
             </button>
           </div>
@@ -1986,14 +2342,32 @@
 
     _closeAllPenchatPopovers() {
       document.querySelectorAll('.pc-popover.show, .pc-sub-pill-pop.show').forEach(el => el.classList.remove('show'));
+      const addBtn = document.getElementById('btnPcAddMedia');
+      if (addBtn) addBtn.classList.remove('is-open');
     }
 
-    _togglePenchatPopover(id) {
+    _togglePenchatPopover(id, anchorEl = null) {
       const el = document.getElementById(id);
       if (!el) return;
       const wasOpen = el.classList.contains('show');
       this._closeAllPenchatPopovers();
-      if (!wasOpen) el.classList.add('show');
+      if (!wasOpen) {
+        if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
+          const r = anchorEl.getBoundingClientRect();
+          if (id === 'pcMainMenuPopover' || id === 'pcAddMediaPopover') {
+            el.style.left = `${Math.max(10, Math.round(r.left))}px`;
+            el.style.top = `${Math.round(r.bottom + 6)}px`;
+          } else if (id === 'pcMoreSharePopover') {
+            el.style.top = `${Math.round(r.bottom + 6)}px`;
+            el.style.right = `${Math.max(10, Math.round((window.innerWidth || 1024) - r.right))}px`;
+          }
+        }
+        el.classList.add('show');
+        if (id === 'pcAddMediaPopover') {
+          const addBtn = document.getElementById('btnPcAddMedia');
+          if (addBtn) addBtn.classList.add('is-open');
+        }
+      }
     }
 
     _selectPenchatTool(toolName) {
@@ -2058,12 +2432,10 @@
       });
 
       // 상단 1단 버튼들
-      document.getElementById('btnPcMenu').onclick = () => this._togglePenchatPopover('pcMainMenuPopover');
+      document.getElementById('btnPcMenu').onclick = (e) => this._togglePenchatPopover('pcMainMenuPopover', e.currentTarget);
       const btnTopCam = document.getElementById('btnPcCamera');
       if (btnTopCam) btnTopCam.onclick = () => this.triggerPenchatCameraCapture();
-      const btnTopCap = document.getElementById('btnPcScreenCapTop');
-      if (btnTopCap) btnTopCap.onclick = () => this.captureScreenToBoard();
-      document.getElementById('btnPcAddMedia').onclick = () => this._togglePenchatPopover('pcAddMediaPopover');
+      document.getElementById('btnPcAddMedia').onclick = (e) => this._togglePenchatPopover('pcAddMediaPopover', e.currentTarget);
 
       document.getElementById('btnPcStartRec').onclick = () => this.startPenchatOneTakeRecording();
       document.getElementById('btnPcPauseRec').onclick = () => {
@@ -2096,7 +2468,7 @@
         }
       };
 
-      document.getElementById('btnPcMoreShare').onclick = () => this._togglePenchatPopover('pcMoreSharePopover');
+      document.getElementById('btnPcMoreShare').onclick = (e) => this._togglePenchatPopover('pcMoreSharePopover', e.currentTarget);
       document.getElementById('btnPcIlbClose').onclick = () => this.hidePenchatInstantLinkBanner();
 
       // 브라우저 전체화면 토글 (탭·주소창 숨김)
@@ -2152,10 +2524,12 @@
       document.getElementById('btnPcMenuNewBoard').onclick = () => {
         this._closeAllPenchatPopovers();
         this._penchatManualThumbPref = null;
+        this._penchatBlankBoardStarted = false;
         const btnResetAll = document.getElementById('btnResetPopoverAll');
         if (btnResetAll) btnResetAll.click();
         setTimeout(() => {
           this._penchatManualThumbPref = null;
+          this._penchatBlankBoardStarted = false;
           this.refreshPenchatThumbnails();
           this.syncPenchatEmptyGuideUI();
         }, 60);
@@ -2180,14 +2554,19 @@
         this.refreshPenchatThumbnails();
       };
 
-      // 자료추가 팝오버 & 빈 화면 시작 타일 액션
-      document.getElementById('btnPcPopCamera').onclick = () => this.triggerPenchatCameraCapture();
-      document.getElementById('btnPcPopPhoto').onclick = () => this.triggerPenchatPhotoGallery();
+      // 자료추가 팝오버 & 빈 화면 시작 4칸 카드 액션
+      const btnPopCam = document.getElementById('btnPcPopCamera');
+      if (btnPopCam) btnPopCam.onclick = () => this.triggerPenchatCameraCapture();
+      const btnPopPhoto = document.getElementById('btnPcPopPhoto');
+      if (btnPopPhoto) btnPopPhoto.onclick = () => this.triggerPenchatPhotoGallery();
       document.getElementById('btnPcPopPaste').onclick = () => this.pasteImageFromClipboardButton();
-      document.getElementById('btnPcPopScreenCap').onclick = () => this.captureScreenToBoard();
-      document.getElementById('btnPcPopPdf').onclick = () => this.triggerPenchatPdfPicker();
+      document.getElementById('btnPcPopFile').onclick = () => this.triggerPenchatFileOpen();
       document.getElementById('btnPcPopBlank').onclick = () => {
         this._closeAllPenchatPopovers();
+        if (!this._penchatBlankBoardStarted && !this.pdfPageBoardData && (!Array.isArray(this.inkStrokes) || this.inkStrokes.length === 0) && (!this.isLessonPlaylistActive || !Array.isArray(this.lessonPlaylistSlides) || this.lessonPlaylistSlides.length <= 1)) {
+          this.startPenchatBlankBoard();
+          return;
+        }
         if (typeof this.appendBlankCanvasToPlaylist === 'function') {
           this.appendBlankCanvasToPlaylist();
           this._penchatManualThumbPref = null;
@@ -2195,13 +2574,14 @@
         }
       };
 
-      const btnEmptyCam = document.getElementById('btnEmptyCamera');
-      if (btnEmptyCam) btnEmptyCam.onclick = () => this.triggerPenchatCameraCapture();
-      const btnEmptyCap = document.getElementById('btnEmptyScreenCap');
-      if (btnEmptyCap) btnEmptyCap.onclick = () => this.captureScreenToBoard();
-      document.getElementById('btnEmptyPhoto').onclick = () => this.triggerPenchatPhotoGallery();
       document.getElementById('btnEmptyPaste').onclick = () => this.pasteImageFromClipboardButton();
-      document.getElementById('btnEmptyPdf').onclick = () => this.triggerPenchatPdfPicker();
+      document.getElementById('btnEmptyFile').onclick = () => this.triggerPenchatFileOpen();
+      document.getElementById('btnEmptyVault').onclick = () => {
+        this._closeAllPenchatPopovers();
+        const btnCloud = document.getElementById('btnCloudHub');
+        if (btnCloud) btnCloud.click();
+      };
+      document.getElementById('btnEmptyBlankStart').onclick = () => this.startPenchatBlankBoard();
 
       // 우상단 더보기 팝오버 액션
       document.getElementById('btnPcMoreStaticLink').onclick = () => this.copyStaticPenchatNoteLink();
@@ -2576,8 +2956,10 @@
         this._closeAllPenchatPopovers();
 
         const guide = document.getElementById('penchatEmptyGuide');
-        if (guide && !guide.classList.contains('is-hidden') && !this._isPenchatSwipeMode && !this._isPenchatPanMode && !this._isPenchatClutchHeld && !this.isSpacePressed) {
+        if (guide && !guide.classList.contains('is-hidden') && !this._isPenchatSwipeMode && !this._isPenchatPanMode && this.activeInkTool !== 'select' && !this._isPenchatClutchHeld && !this.isSpacePressed) {
+          this._penchatBlankBoardStarted = true;
           guide.classList.add('is-hidden');
+          document.body.classList.remove('pc-empty-board-idle');
           if (typeof this.render === 'function') this.render();
         }
 
