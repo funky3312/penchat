@@ -1522,7 +1522,7 @@ body.pc-layout-landscape .pc-thumb-add-btn {
   left: calc(var(--pc-effective-left, 0px) + (100vw - var(--pc-effective-left, 0px)) * 0.5);
   transform: translateX(-50%);
   z-index: 1440;
-  width: min(432px, calc(100vw - var(--pc-effective-left, 0px) - 20px));
+  width: min(504px, calc(100vw - var(--pc-effective-left, 0px) - 20px));
   background: #ffffff;
   color: var(--pc-text-primary);
   border-radius: 13px;
@@ -3605,266 +3605,1070 @@ body.pc-studio-floating #inkFloatingToolbar[data-dock-pos="bottom"] {
 }
 
 /* ============================================================================
-   [Step 1] Penchat 초심플 1장 보드 뷰어 · 하단 단일 캡슐 · 1줄 슬림 재생 바
+   [Penchat v2.1] 본 프로그램 100% 패밀리룩 공유 협업보드 (명함 웰컴 게이트 · 좌측 썸네일 · 좌/우 플로팅 아일랜드 · 하단 필기바/미니리모컨 · 비로그인 작성자 업데이트 모달)
    ============================================================================ */
 
-/* 1) 깨끗한 책상 배경(#e2e5ea) + 종이 1장 입체감 */
-body.theme-light #smartNoteViewerOverlay {
-  background: #e2e5ea !important;
+/* 1) 본 프로그램(--pc-surface-desk: #e7e7e9)과 100% 동일한 스튜디오 책상 배경 & 종이 그림자 */
+body.theme-light #smartNoteViewerOverlay,
+#smartNoteViewerOverlay {
+  background: var(--pc-surface-desk, #e7e7e9) !important;
 }
 
-body.theme-light #smartNoteViewerOverlay .smart-viewer-stage {
+body.theme-light #smartNoteViewerOverlay .smart-viewer-stage,
+#smartNoteViewerOverlay .smart-viewer-stage {
   border-radius: 6px;
-  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.10), 0 0 0 1px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.10), 0 0 0 1px rgba(15, 23, 42, 0.06);
 }
 
-/* 2) Graphly 학습용 상단 바·우하단 영상보기 FAB·편집·양옆 가장자리 화살표 일괄 제거 */
-#smartNoteViewerHeader #viewerBottomWatchVideoWrap,
-#smartNoteViewerHeader .viewer-top-divider,
-#smartNoteViewerHeader #lblViewerTitleBadge,
-#smartNoteViewerHeader .viewer-zoom-group,
-#smartNoteViewerHeader #btnViewerShareLink,
-#smartNoteViewerHeader #btnViewerFullscreen,
-#smartNoteViewerHeader #btnViewerToggleStrokeHints,
+/* 2) 구형 Graphly 뷰어 상단 바·우하단 FAB·양옆 화살표·레거시 우상단 명함 래퍼 숨김 (새 패밀리룩 아일랜드로 일원화) */
+#smartNoteViewerHeader,
 #smartNoteViewerViewport .viewer-edge-nav-btn,
-#smartNoteViewerOverlay:not(.pc-viewer-local-preview) #btnViewerEnterEdit,
-#smartNoteViewerOverlay.is-promo-draft-preview #btnViewerEnterEdit {
+#viewerFloatingBusinessCardWrap {
   display: none !important;
 }
 
-/* 상단 바를 투명 양끝 코너 컨테이너로 전환 (좌: 다중 페이지일 때만 < 1/N >, 우: 로컬 미리보기일 때만 [✕ 닫기]) */
-#smartNoteViewerHeader .smart-viewer-top-bar {
-  top: calc(12px + env(safe-area-inset-top, 0px)) !important;
-  left: calc(12px + env(safe-area-inset-left, 0px)) !important;
-  right: calc(12px + env(safe-area-inset-right, 0px)) !important;
-  transform: none !important;
-  max-width: none !important;
-  padding: 0 !important;
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
+/* 3) 1단계 첫 화면: [강제 전체화면 진입 겸 디지털 명함 웰컴 게이트] */
+#smartNoteViewerOverlay.viewer-entry-gate-active .smart-viewer-stage {
+  filter: blur(5px) brightness(0.95) !important;
+}
+
+#smartNoteViewerOverlay.viewer-entry-gate-active .pc-v-chrome-el {
+  opacity: 0 !important;
   pointer-events: none !important;
 }
 
-/* 3초 무조작이나 빈 종이 터치 시에도 미니 코너 알약과 하단 [▶ 듣기]가 사라지지 않도록 고정 */
-#smartNoteViewerOverlay:not(.viewer-entry-gate-active).viewer-immersive-fullscreen #smartNoteViewerHeader .smart-viewer-top-bar {
-  transform: none !important;
-  opacity: 1 !important;
-}
-
-/* 좌상단 페이지 알약: 1장짜리 보드면 완전 숨김, 2장 이상일 때만 조용히 표시 */
-#smartNoteViewerOverlay.pc-viewer-single-page #viewerSlideNavGroup {
-  display: none !important;
-}
-
-#smartNoteViewerHeader #viewerSlideNavGroup {
-  pointer-events: auto !important;
-  background: rgba(255, 255, 255, 0.92) !important;
-  backdrop-filter: blur(8px) !important;
-  -webkit-backdrop-filter: blur(8px) !important;
-  border: 1px solid rgba(148, 163, 184, 0.42) !important;
-  border-radius: 999px !important;
-  padding: 3px 6px !important;
-  gap: 3px !important;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.07) !important;
-}
-
-#smartNoteViewerHeader #viewerSlideNavGroup .viewer-nav-arrow {
-  width: 22px !important;
-  height: 22px !important;
-  min-width: 22px !important;
-  padding: 0 !important;
-  border-radius: 50% !important;
-  background: transparent !important;
-  border: none !important;
-  color: #475569 !important;
-}
-
-#smartNoteViewerHeader #viewerSlideNavGroup .viewer-nav-arrow:hover:not(:disabled) {
-  background: #f1f5f9 !important;
-  color: #0f172a !important;
-}
-
-#smartNoteViewerHeader #viewerSlideNavGroup .viewer-page-counter-btn {
-  height: 22px !important;
-  padding: 0 5px !important;
-  font-size: 11.5px !important;
-  font-weight: 700 !important;
-  color: #0f172a !important;
-  background: transparent !important;
-  border: none !important;
-}
-
-#smartNoteViewerHeader #viewerSlideGridPopover {
-  left: 0 !important;
-  right: auto !important;
-  transform: none !important;
-}
-
-/* 로컬 미리보기 전용 우상단 [✕ 닫기] 알약 */
-#smartNoteViewerOverlay.pc-viewer-local-preview:not(.is-promo-draft-preview) #btnViewerEnterEdit {
-  pointer-events: auto !important;
-  margin-left: auto !important;
-  height: 29px !important;
-  padding: 0 12px !important;
-  border-radius: 999px !important;
-  background: rgba(255, 255, 255, 0.92) !important;
-  backdrop-filter: blur(8px) !important;
-  -webkit-backdrop-filter: blur(8px) !important;
-  border: 1px solid rgba(148, 163, 184, 0.42) !important;
-  color: #334155 !important;
-  font-size: 11.5px !important;
-  font-weight: 700 !important;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.07) !important;
-}
-
-/* 3) 안드로이드 카톡/인앱 좁은 화면 전용 1탭 [⤢ 화면 크게 열기] 게이트 */
-#smartNoteViewerOverlay.viewer-entry-gate-active .smart-viewer-stage {
-  filter: blur(3.5px) brightness(0.92) !important;
-}
-
 #viewerFullscreenGate {
-  background: rgba(15, 23, 42, 0.22) !important;
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: rgba(15, 23, 42, 0.28) !important;
+  backdrop-filter: blur(7px) !important;
+  -webkit-backdrop-filter: blur(7px) !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px !important;
+  gap: 14px !important;
 }
 
-#viewerFullscreenGate #viewerGatePromoBannerWrap,
-#viewerFullscreenGate #btnViewerGateWatchVideo,
-#viewerFullscreenGate #btnViewerGateOpenSafari {
-  display: none !important;
+#viewerFullscreenGate #viewerGatePromoBannerWrap {
+  width: min(432px, calc(100vw - 28px)) !important;
+  justify-content: center !important;
+}
+
+#viewerFullscreenGate #viewerGatePromoBannerWrap .pc-biz-card {
+  max-width: 100% !important;
+  padding: 14px 16px !important;
+  border-radius: 15px !important;
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.18), 0 2px 8px rgba(15, 23, 42, 0.06) !important;
 }
 
 #viewerFullscreenGate #viewerGateActionGroup {
-  width: auto !important;
+  width: min(432px, calc(100vw - 28px)) !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px !important;
 }
 
-#viewerFullscreenGate #btnViewerFullscreenGateStart {
-  flex: 0 0 auto !important;
-  height: 46px !important;
-  padding: 0 22px !important;
+#viewerFullscreenGate .viewer-gate-choice-btn {
+  height: 48px !important;
+  padding: 0 20px !important;
   border-radius: 999px !important;
+  font-size: 13.5px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  transition: transform 0.1s ease, background 0.14s ease !important;
+}
+
+#viewerFullscreenGate .viewer-gate-choice-btn:active {
+  transform: scale(0.98) !important;
+}
+
+/* 음성이 있을 때: [▶ 전체화면으로 설명 듣기] (Primary Dark) + [⤢ 보드 먼저 보기] (Secondary White) */
+#viewerFullscreenGate #btnViewerGateWatchVideo {
+  flex: 1 1 auto !important;
   background: #0f172a !important;
   border: 1px solid rgba(255, 255, 255, 0.14) !important;
   color: #ffffff !important;
-  font-size: 14px !important;
-  font-weight: 800 !important;
-  letter-spacing: -0.02em !important;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.32) !important;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.30) !important;
+  order: 1 !important;
+}
+
+#viewerFullscreenGate #btnViewerGateWatchVideo:hover {
+  background: #1e293b !important;
+}
+
+#viewerFullscreenGate #viewerGateActionGroup.has-dual-choice #btnViewerFullscreenGateStart {
+  flex: 0 0 auto !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+  font-size: 12.5px !important;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.12) !important;
+  order: 2 !important;
+}
+
+#viewerFullscreenGate #viewerGateActionGroup:not(.has-dual-choice) #btnViewerFullscreenGateStart {
+  flex: 1 1 auto !important;
+  max-width: 320px !important;
+  background: #0f172a !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.30) !important;
 }
 
 #viewerFullscreenGate #btnViewerFullscreenGateStart svg {
   display: none !important;
 }
 
-/* 4) 하단 단 하나의 통합 컨트롤 캡슐: [ ▶ 듣기 0:08 | N ▾ ]  [ ✏️ 덧붙이기 ] */
-.pc-viewer-bottom-capsule {
+@media (max-width: 480px) {
+  #viewerFullscreenGate #viewerGateActionGroup {
+    flex-direction: column !important;
+  }
+  #viewerFullscreenGate .viewer-gate-choice-btn,
+  #viewerFullscreenGate #viewerGateActionGroup.has-dual-choice #btnViewerFullscreenGateStart {
+    width: 100% !important;
+  }
+}
+
+/* 4) 좌측 세로 페이지 썸네일 바 (#pcViewerThumbRail — 본 프로그램 #penchatThumbBar 100% 동일) */
+.pc-v-thumb-rail {
   position: fixed;
-  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 43;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(148, 163, 184, 0.45);
-  box-shadow: 0 8px 26px rgba(15, 23, 42, 0.13);
-  border-radius: 999px;
-  padding: 4px;
-  display: inline-flex;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: calc(86px + env(safe-area-inset-left, 0px));
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 8px calc(14px + env(safe-area-inset-bottom, 0px)) calc(8px + env(safe-area-inset-left, 0px));
+  background: var(--pc-surface-rail, #f3f4f6);
+  border-right: 1px solid var(--pc-border-hairline, #e2e8f0);
+  display: none;
+  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  white-space: nowrap;
+  gap: 9px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  z-index: 42;
+  user-select: none;
+}
+
+.pc-v-thumb-rail::-webkit-scrollbar {
+  display: none;
+}
+
+#smartNoteViewerOverlay.pc-viewer-thumbs-open .pc-v-thumb-rail {
+  display: flex;
+}
+
+@media (min-width: 641px) {
+  #smartNoteViewerOverlay.pc-viewer-thumbs-open #smartNoteViewerViewport {
+    left: calc(86px + env(safe-area-inset-left, 0px)) !important;
+    width: calc(100% - 86px - env(safe-area-inset-left, 0px)) !important;
+    right: 0 !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .pc-v-thumb-rail {
+    top: calc(60px + env(safe-area-inset-top, 0px));
+    left: 0;
+    right: 0;
+    bottom: auto;
+    width: 100%;
+    height: 60px;
+    padding: 6px 12px;
+    flex-direction: row;
+    border-right: none;
+    border-bottom: 1px solid var(--pc-border-control, #cbd5e1);
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+}
+
+/* 5) 공통 플로팅 아일랜드 & 버튼 (본 프로그램 .pc-top-left / .pc-top-right 100% 일치) */
+.pc-v-island {
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid var(--pc-border-control, #cbd5e1);
+  border-radius: 12px;
+  box-shadow: 0 8px 20px -3px rgba(15, 23, 42, 0.09), 0 2px 6px rgba(15, 23, 42, 0.04);
   pointer-events: auto;
 }
 
-#smartNoteViewerOverlay.viewer-entry-gate-active .pc-viewer-bottom-capsule {
-  display: none !important;
+.pc-v-top-left-cluster {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: calc(14px + env(safe-area-inset-left, 0px));
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: left 0.14s ease;
+  pointer-events: none;
 }
 
-.pc-viewer-play-split-group {
+@media (min-width: 641px) {
+  #smartNoteViewerOverlay.pc-viewer-thumbs-open .pc-v-top-left-cluster {
+    left: calc(100px + env(safe-area-inset-left, 0px));
+  }
+}
+
+.pc-v-top-left-main {
+  height: 42px;
+  padding: 0 5px;
   display: inline-flex;
   align-items: center;
-  background: #0f172a;
-  border-radius: 999px;
-  overflow: hidden;
+  gap: 3px;
 }
 
-.pc-viewer-btn-play-primary {
-  height: 33px;
-  padding: 0 14px;
-  border: none;
+.pc-v-layers-btn {
+  height: 32px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid transparent;
   background: transparent;
-  color: #ffffff;
+  color: var(--pc-text-primary, #0f172a);
   font-family: inherit;
   font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  display: inline-flex;
+  align-items: center;
+  gap: 5.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.pc-v-layers-btn:hover,
+.pc-v-layers-btn.is-open {
+  background: var(--pc-surface-hover, #f1f5f9);
+  border-color: var(--pc-border-hairline, #e2e8f0);
+}
+
+.pc-v-layers-count {
+  min-width: 19px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: #e2e8f0;
+  color: #1e293b;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 좌상단 [기록 N ▾] 바로 옆: 상시 디지털 명함 배지 */
+.pc-v-biz-chip-btn {
+  --v-biz-accent: #0f172a;
+  height: 42px;
+  padding: 0 11px 0 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.pc-v-biz-chip-btn:hover,
+.pc-v-biz-chip-btn.is-open {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.pc-v-biz-chip-btn.theme-royal { --v-biz-accent: #2563eb; }
+.pc-v-biz-chip-btn.theme-violet { --v-biz-accent: #7c3aed; }
+.pc-v-biz-chip-btn.theme-emerald { --v-biz-accent: #059669; }
+.pc-v-biz-chip-btn.theme-amber { --v-biz-accent: #d97706; }
+
+.pc-v-biz-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--v-biz-accent);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pc-v-biz-texts {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.2;
+  max-width: 170px;
+}
+
+.pc-v-biz-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: #0f172a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-v-biz-org-inline {
+  font-weight: 600;
+  color: #64748b;
+}
+
+.pc-v-biz-sub {
+  font-size: 10.2px;
+  font-weight: 700;
+  color: var(--v-biz-accent);
+}
+
+/* 우상단 플로팅 아일랜드 ([1/N ▾] [▶ 듣기] [● 녹화] [✓ 업데이트] [⛶]) */
+.pc-v-top-right-island {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: calc(14px + env(safe-area-inset-right, 0px));
+  z-index: 45;
+  height: 42px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pc-v-play-btn {
+  height: 31px;
+  padding: 0 11px;
+  border-radius: 8.5px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5.5px;
   cursor: pointer;
-  transition: background 0.14s ease;
+  white-space: nowrap;
+  transition: background 0.12s ease, border-color 0.12s ease;
 }
 
-.pc-viewer-btn-play-primary:hover {
-  background: rgba(255, 255, 255, 0.11);
+.pc-v-play-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
 }
 
-.pc-viewer-play-tri {
-  font-size: 10.5px;
-  line-height: 1;
+.pc-v-update-btn {
+  height: 31px;
+  padding: 0 12px;
+  border-radius: 8.5px;
+  background: var(--pc-gp-active-bg, #e2e8f0);
+  color: var(--pc-text-primary, #0f172a);
+  border: 1px solid var(--pc-gp-active-border, #94a3b8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.84), 0 1px 2px rgba(15, 23, 42, 0.06);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
 }
 
-.pc-viewer-btn-clip-history {
+.pc-v-update-btn:hover {
+  background: var(--pc-gp-active-hover, #d8e1ec);
+  border-color: #64748b;
+}
+
+.pc-v-update-btn.has-draft {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
+}
+
+.pc-v-update-btn.has-draft:hover {
+  background: #1e293b;
+  border-color: #1e293b;
+}
+
+.pc-v-rec-pill {
+  display: none;
+  align-items: center;
   height: 33px;
-  padding: 0 10px 0 8px;
+  padding: 0 4px 0 10px;
+  border-radius: 999px;
+  background: #fef2f2;
+  border: 1.5px solid rgba(220, 38, 38, 0.45);
+  gap: 6px;
+}
+
+.pc-v-rec-pill.show {
+  display: inline-flex;
+}
+
+.pc-v-locked-group {
+  display: none;
+  align-items: center;
+  gap: 5px;
+}
+
+.pc-v-locked-group.show {
+  display: inline-flex;
+}
+
+.pc-v-locked-tag {
+  height: 31px;
+  padding: 0 10px;
+  border-radius: 8.5px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 11.5px;
+  font-weight: 750;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.pc-v-pdf-solid-btn {
+  height: 31px;
+  padding: 0 11px;
+  border-radius: 8.5px;
+  border: 1px solid #0f172a;
+  background: #0f172a;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pc-v-pdf-solid-btn:hover {
+  background: #1e293b;
+}
+
+/* 6) 좌상단 팝오버 3종 (☰ 보드 메뉴 · 기록 N ▾ 참여자별 눈 토글/음성 · 명함 상세 카드) */
+.pc-v-floating-pop {
+  position: fixed;
+  top: calc(60px + env(safe-area-inset-top, 0px));
+  left: calc(14px + env(safe-area-inset-left, 0px));
+  z-index: 54;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.13), 0 2px 6px rgba(15, 23, 42, 0.05);
+  display: none;
+  flex-direction: column;
+  pointer-events: auto;
+}
+
+.pc-v-floating-pop.show {
+  display: flex;
+}
+
+.pc-v-menu-pop {
+  width: min(216px, calc(100vw - 24px));
+  padding: 5px;
+  gap: 1px;
+}
+
+.pc-v-layers-pop {
+  width: min(296px, calc(100vw - 24px));
+  padding: 9px;
+  gap: 6px;
+}
+
+.pc-v-layers-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px 6px;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.pc-v-layers-showall {
   border: none;
-  border-left: 1px solid rgba(255, 255, 255, 0.18);
   background: transparent;
-  color: #cbd5e1;
+  padding: 0;
+  color: #2563eb;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.pc-v-layers-showall:hover {
+  text-decoration: underline;
+}
+
+.pc-v-layers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.pc-v-layer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 7px;
+  border-radius: 8.5px;
+  transition: background 0.12s ease, opacity 0.12s ease;
+}
+
+.pc-v-layer-row:hover {
+  background: #f8fafc;
+}
+
+.pc-v-layer-row.is-hidden-layer {
+  opacity: 0.48;
+  background: #f8fafc;
+}
+
+.pc-v-layer-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.pc-v-layer-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.pc-v-layer-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.pc-v-layer-author {
+  font-size: 12px;
+  font-weight: 750;
+  color: #0f172a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-v-layer-memo {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-v-layer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.pc-v-layer-play-chip {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: none;
+  background: #0f172a;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+}
+
+.pc-v-layer-play-chip:hover {
+  background: #1e293b;
+}
+
+.pc-v-layer-ink-tag {
+  padding: 0 5px;
+  font-size: 10.5px;
+  font-weight: 650;
+  color: #94a3b8;
+}
+
+.pc-v-layer-eye-btn {
+  width: 27px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.pc-v-layer-eye-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.pc-v-layer-eye-btn.is-off {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #94a3b8;
+}
+
+.pc-v-biz-pop-wrap {
+  position: fixed;
+  top: calc(60px + env(safe-area-inset-top, 0px));
+  left: calc(140px + env(safe-area-inset-left, 0px));
+  z-index: 54;
+  width: min(376px, calc(100vw - 24px));
+  display: none;
+  pointer-events: auto;
+}
+
+.pc-v-biz-pop-wrap.show {
+  display: block;
+}
+
+.pc-v-biz-pop-wrap .pc-biz-card {
+  max-width: 100%;
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+
+/* 7) 하단 일렬 필기바 (#pcViewerBottomInkBar — 본 프로그램 #inkFloatingToolbar 100% 동일) */
+.pc-v-bottom-inkbar {
+  position: fixed;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  height: 46px;
+  padding: 0 9px;
+  max-width: calc(100vw - 20px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.pc-v-bottom-inkbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (min-width: 641px) {
+  #smartNoteViewerOverlay.pc-viewer-thumbs-open .pc-v-bottom-inkbar,
+  #smartNoteViewerOverlay.pc-viewer-thumbs-open .pc-v-locked-zoom-dock {
+    left: calc(50% + 43px);
+  }
+}
+
+.pc-v-tool-btn {
+  width: 33px;
+  height: 33px;
+  border-radius: 8.5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.pc-v-tool-btn:hover:not(:disabled) {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.pc-v-tool-btn.active {
+  background: var(--pc-gp-active-bg, #e2e8f0);
+  border-color: var(--pc-gp-active-border, #94a3b8);
+  color: #0f172a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.pc-v-tool-btn:disabled {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+.pc-v-zoom-pct-btn {
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #334155;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.pc-v-zoom-pct-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.pc-v-zoom-pct-btn.active {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+/* 펜 굵기·점선 및 도형 5종 보조 팝오버 */
+.pc-v-sub-pop {
+  position: fixed;
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 52;
+  padding: 5px 8px;
+  border-radius: 999px;
+  display: none;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.pc-v-sub-pop.show {
+  display: inline-flex;
+}
+
+/* 8) 자유배치 미니 리모컨 (#pcViewerMiniPillRemote — 본 프로그램 #quickPillRemote 100% 동일) */
+.pc-v-mini-pill {
+  position: fixed;
+  right: 16px;
+  top: 70px;
+  width: 96px;
+  padding: 6px;
+  border-radius: 14px;
+  z-index: 48;
+  display: none;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pc-v-mini-pill.show {
+  display: flex;
+}
+
+.pc-v-pill-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 20px;
+  padding: 0 2px 3px;
+  border-bottom: 1px solid #f1f5f9;
+  cursor: grab;
+  touch-action: none;
+}
+
+.pc-v-pill-head:active {
+  cursor: grabbing;
+}
+
+.pc-v-pill-grip {
+  width: 28px;
+  height: 3.5px;
+  border-radius: 999px;
+  background: #cbd5e1;
+}
+
+.pc-v-pill-grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 3px;
+}
+
+.pc-v-pill-grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+}
+
+.pc-v-pill-btn {
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #334155;
   font-family: inherit;
   font-size: 11px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  justify-content: center;
   cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease;
+  transition: all 0.12s ease;
 }
 
-.pc-viewer-btn-clip-history:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
+.pc-v-pill-btn:hover:not(:disabled) {
+  background: #f1f5f9;
+  color: #0f172a;
 }
 
-.pc-viewer-btn-add-ink {
-  height: 33px;
-  padding: 0 13px;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
+.pc-v-pill-btn.active {
+  background: var(--pc-gp-active-bg, #e2e8f0);
+  border-color: var(--pc-gp-active-border, #94a3b8);
+  color: #0f172a;
+}
+
+.pc-v-pill-btn:disabled {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+.pc-v-pill-colors {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 3px;
+}
+
+.pc-v-pill-color-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.2);
+  cursor: pointer;
+  padding: 0;
+}
+
+.pc-v-pill-color-dot.active {
+  transform: scale(1.18);
+  box-shadow: 0 0 0 1.5px #ffffff, 0 0 0 3px #334155;
+}
+
+/* 잠긴 보드 하단 미니 줌 독 */
+.pc-v-locked-zoom-dock {
+  position: fixed;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  height: 40px;
+  padding: 0 6px;
+  display: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.pc-v-locked-zoom-dock.show {
+  display: inline-flex;
+}
+
+/* 9) 멀티클립 벡터 오버레이 캔버스 (이동 모드에서는 pointer-events:none으로 뷰포트 패닝·핫스팟 통과, 필기 도구 선택 시에만 드로잉!) */
+.pc-viewer-collab-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  pointer-events: none;
+  touch-action: none;
+}
+
+#smartNoteViewerOverlay.pc-viewer-draw-active .pc-viewer-collab-canvas {
+  pointer-events: auto;
+  cursor: crosshair;
+}
+
+/* 10) 비로그인 작성자 이름 + 한줄 메모 입력 [보드 업데이트] 미니 모달 */
+.pc-v-update-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 75;
+  background: rgba(15, 23, 42, 0.36);
+  backdrop-filter: blur(2.5px);
+  -webkit-backdrop-filter: blur(2.5px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  pointer-events: auto;
+}
+
+.pc-v-update-modal-backdrop.show {
+  display: flex;
+}
+
+.pc-v-update-card {
+  width: min(368px, calc(100vw - 24px));
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 16px;
+  padding: 18px 18px 16px;
+  box-shadow: 0 22px 48px rgba(15, 23, 42, 0.22), 0 4px 12px rgba(15, 23, 42, 0.08);
+  color: #0f172a;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.pc-v-update-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pc-v-update-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.pc-v-update-sub {
+  font-size: 11.5px;
+  color: #64748b;
+  margin: 3px 0 0;
+  line-height: 1.35;
+}
+
+.pc-v-update-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pc-v-update-label {
+  font-size: 11.5px;
+  font-weight: 750;
+  color: #334155;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pc-v-update-label-hint {
+  font-weight: 500;
+  color: #94a3b8;
+  font-size: 10.8px;
+}
+
+.pc-v-update-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
   color: #0f172a;
   font-family: inherit;
   font-size: 12.5px;
+  font-weight: 600;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.pc-v-update-input.is-memo {
+  height: 35px;
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  font-weight: 500;
+}
+
+.pc-v-update-input:focus {
+  background: #ffffff;
+  border-color: #0f172a;
+}
+
+.pc-v-update-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.pc-v-update-cancel {
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 12.5px;
   font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
   cursor: pointer;
-  transition: background 0.14s ease;
 }
 
-.pc-viewer-btn-add-ink:hover {
-  background: #f1f5f9;
+.pc-v-update-cancel:hover {
+  background: #f8fafc;
 }
 
-/* 5) 재생 모드(student-audio-video-only) 전용 1줄 슬림 다크 플레이어 바: [⏸] 00:00 ━━●━━ 00:12 [필기 전체보기] */
+.pc-v-update-submit {
+  height: 38px;
+  border-radius: 10px;
+  border: none;
+  background: #0f172a;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+}
+
+.pc-v-update-submit:hover:not(:disabled) {
+  background: #1e293b;
+}
+
+.pc-v-update-submit:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* 11) 재생 모드(student-audio-video-only) 전용 1줄 슬림 다크 플레이어 바 */
 body.student-audio-video-only #btnAudioCenterPlayPause,
 body.student-audio-video-only #audioHairlineProgress {
   display: none !important;
@@ -3985,341 +4789,29 @@ body.student-audio-video-only #audioSyncFloatingBar #btnAudioBackToViewer svg {
   display: none !important;
 }
 
-/* ============================================================================
-   [Step 3] 뷰어 인플레이스 [✏️ 덧붙이기] · 멀티클립 캔버스 · N ▾ 히스토리 · 토스트
-   ============================================================================ */
-
-/* 멀티클립 누적 및 라이브 덧붙이기 벡터 오버레이 캔버스 */
-.pc-viewer-collab-canvas {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 4;
-  pointer-events: none;
-  touch-action: none;
+/* 12) 상단 알림 토스트 알약 (실시간 팝인 ▶ 바로 듣기 · 카톡 알리기) */
+#smartNoteViewerOverlay.is-promo-draft-preview #btnExitPromoDraftPreview {
+  z-index: 260 !important;
 }
 
-#smartNoteViewerOverlay.pc-viewer-reply-active .pc-viewer-collab-canvas {
-  pointer-events: auto;
-  cursor: crosshair;
-}
-
-#smartNoteViewerOverlay.pc-viewer-reply-active .pc-viewer-floating-biz-wrap,
-#smartNoteViewerOverlay.pc-viewer-reply-active .pc-viewer-bottom-capsule,
-#smartNoteViewerOverlay.pc-viewer-reply-active .pc-viewer-history-popover {
-  display: none !important;
-}
-
-/* 필기 전용 보드에 2개 이상 클립이 쌓였을 때 단독 [N ▾] 히스토리 버튼 */
-.pc-viewer-btn-clip-history.is-solo-history {
-  border-left: none;
-  padding: 0 12px;
-  color: #ffffff;
-}
-
-/* 명함 없는 잠긴 보드 우상단 미니 잠금 배지 */
-.pc-viewer-locked-corner-badge {
-  position: fixed;
-  top: calc(12px + env(safe-area-inset-top, 0px));
-  right: calc(12px + env(safe-area-inset-right, 0px));
-  z-index: 43;
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(148, 163, 184, 0.42);
-  color: #475569;
-  font-size: 11px;
-  font-weight: 700;
-  align-items: center;
-  gap: 4px;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
-  pointer-events: none;
-}
-
-#smartNoteViewerOverlay.viewer-entry-gate-active .pc-viewer-locked-corner-badge {
-  display: none !important;
-}
-
-/* N ▾ 클릭 시 조용히 열리는 히스토리 목록 팝오버 */
-.pc-viewer-history-popover {
-  position: fixed;
-  bottom: calc(62px + env(safe-area-inset-bottom, 0px));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 48;
-  width: min(268px, calc(100vw - 24px));
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 14px;
-  padding: 7px;
-  box-shadow: 0 16px 38px rgba(15, 23, 42, 0.18);
-  display: none;
-  flex-direction: column;
-  gap: 3px;
-  pointer-events: auto;
-}
-
-.pc-viewer-history-popover.show {
-  display: flex;
-}
-
-.pc-viewer-history-head {
-  font-size: 11px;
-  font-weight: 700;
-  color: #64748b;
-  padding: 4px 8px 5px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.pc-viewer-history-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-height: 210px;
-  overflow-y: auto;
-}
-
-.pc-viewer-history-item {
-  width: 100%;
-  padding: 7px 9px;
-  border-radius: 9px;
-  border: none;
-  background: transparent;
-  font-family: inherit;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #1e293b;
-  cursor: pointer;
-  text-align: left;
-  transition: background 0.12s ease;
-}
-
-.pc-viewer-history-item:hover {
-  background: #f1f5f9;
-}
-
-.pc-viewer-history-left {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
-
-.pc-viewer-history-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.pc-viewer-history-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pc-viewer-history-meta {
-  font-size: 11px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: #64748b;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-/* [✏️ 덧붙이기] 모드 우상단 [취소 | 🎙️ 녹음 | 올리기] 미니 캡슐 */
-.pc-viewer-reply-submit-pill {
-  position: fixed;
-  top: calc(12px + env(safe-area-inset-top, 0px));
-  right: calc(12px + env(safe-area-inset-right, 0px));
-  z-index: 46;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid #cbd5e1;
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.12);
-  border-radius: 999px;
-  padding: 4px;
-  display: none;
-  align-items: center;
-  gap: 4px;
-  pointer-events: auto;
-}
-
-.pc-viewer-reply-submit-pill.show {
-  display: inline-flex;
-}
-
-.pc-reply-btn-cancel {
-  height: 29px;
-  padding: 0 11px;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  color: #64748b;
-  cursor: pointer;
-}
-
-.pc-reply-btn-cancel:hover {
-  background: #f1f5f9;
-  color: #0f172a;
-}
-
-.pc-reply-btn-mic {
-  height: 29px;
-  padding: 0 10px;
-  border: none;
-  border-radius: 999px;
-  background: #fef2f2;
-  font-family: inherit;
-  font-size: 11.5px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: #dc2626;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease;
-}
-
-.pc-reply-btn-mic.is-rec {
-  background: #dc2626;
-  color: #ffffff;
-}
-
-.pc-reply-btn-commit {
-  height: 29px;
-  padding: 0 13px;
-  border: none;
-  border-radius: 999px;
-  background: #0f172a;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 800;
-  color: #ffffff;
-  cursor: pointer;
-  transition: opacity 0.14s ease;
-}
-
-.pc-reply-btn-commit:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-/* [✏️ 덧붙이기] 모드 하단 미니 펜 캡슐 */
-.pc-viewer-reply-pen-capsule {
-  position: fixed;
-  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 46;
-  background: rgba(255, 255, 255, 0.98);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid #cbd5e1;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
-  border-radius: 999px;
-  padding: 5px 9px;
-  display: none;
-  align-items: center;
-  gap: 5px;
-  max-width: calc(100vw - 16px);
-  overflow-x: auto;
-  scrollbar-width: none;
-  pointer-events: auto;
-}
-
-.pc-viewer-reply-pen-capsule::-webkit-scrollbar {
-  display: none;
-}
-
-.pc-viewer-reply-pen-capsule.show {
-  display: inline-flex;
-}
-
-.pc-reply-tool-chip {
-  height: 28px;
-  padding: 0 8.5px;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  font-family: inherit;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #475569;
-  white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
-}
-
-.pc-reply-tool-chip:hover {
-  background: #f1f5f9;
-}
-
-.pc-reply-tool-chip.active {
-  background: #e2e8f0;
-  color: #0f172a;
-}
-
-.pc-reply-sep {
-  width: 1px;
-  height: 14px;
-  background: #cbd5e1;
-  flex-shrink: 0;
-  margin: 0 1px;
-}
-
-.pc-reply-swatch-dot {
-  width: 18px;
-  height: 18px;
-  border: none;
-  border-radius: 50%;
-  padding: 0;
-  flex-shrink: 0;
-  cursor: pointer;
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
-}
-
-.pc-reply-swatch-dot.active {
-  transform: scale(1.18);
-  box-shadow: 0 0 0 2px #ffffff, 0 0 0 3.5px #0f172a;
-}
-
-/* 상단 완료·실시간 팝인 토스트 알약 (이름 남기기 · 💬 카톡 알리기 · ▶ 바로 듣기) */
 .pc-viewer-action-toast {
   position: fixed;
-  top: calc(50px + env(safe-area-inset-top, 0px));
+  top: calc(14px + env(safe-area-inset-top, 0px));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 65;
+  z-index: 255;
   background: rgba(15, 23, 42, 0.94);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   color: #ffffff;
   font-size: 12px;
-  font-weight: 600;
-  padding: 6px 10px 6px 13px;
+  font-weight: 650;
+  padding: 6px 11px 6px 14px;
   border-radius: 999px;
   max-width: calc(100vw - 20px);
   display: none;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   white-space: nowrap;
   box-shadow: 0 10px 26px rgba(15, 23, 42, 0.24);
   pointer-events: auto;
@@ -4360,95 +4852,68 @@ body.student-audio-video-only #audioSyncFloatingBar #btnAudioBackToViewer svg {
   color: #ffffff;
 }
 
-.pc-viewer-toast-name-input {
-  height: 25px;
-  width: 124px;
-  padding: 0 9px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
-  font-family: inherit;
-  font-size: 11.5px;
-  font-weight: 600;
-  outline: none;
+/* 스마트폰 좁은 화면(<= 600px) 플로팅 아일랜드 간격 및 겹침 원천 방지 최적화 */
+@media (max-width: 600px) {
+  .pc-v-top-left-cluster {
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    gap: 5px;
+  }
+  .pc-v-top-right-island {
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    height: 38px;
+    padding: 0 4px;
+    gap: 3px;
+  }
+  .pc-v-top-left-main,
+  .pc-v-biz-chip-btn {
+    height: 38px;
+  }
+  .pc-v-layers-btn {
+    padding: 0 6px;
+    gap: 4px;
+    font-size: 11.5px;
+  }
+  .pc-v-biz-chip-btn {
+    padding: 0 7px 0 5px;
+    gap: 4px;
+  }
+  .pc-v-biz-sub,
+  .pc-v-biz-org-inline,
+  .pc-v-hide-xs,
+  #btnPcVFullscreen {
+    display: none !important;
+  }
+  .pc-v-biz-texts {
+    max-width: 64px;
+  }
+  .pc-v-play-btn,
+  .pc-v-update-btn,
+  .pc-v-top-right-island .pc-weapon-btn {
+    height: 29px;
+    padding: 0 7.5px;
+    font-size: 11.2px;
+    gap: 3.5px;
+  }
 }
 
-.pc-viewer-toast-name-input::placeholder {
-  color: #94a3b8;
+@media (max-width: 480px) {
+  .pc-v-biz-texts {
+    display: none !important;
+  }
 }
 
-/* ============================================================================
-   [Step 4] 발신자 보드 잠금(🔒) 스위치 · 생성자 뷰어 잠금/PDF · 새 답장(🔔) 배지
-   ============================================================================ */
-
-/* 1) 뷰어 우상단 생성자 잠금 토글 & 최종 합의본 [📄 PDF] 알약 그룹 */
-.pc-viewer-owner-corner-group {
-  position: fixed;
-  top: calc(12px + env(safe-area-inset-top, 0px));
-  right: calc(12px + env(safe-area-inset-right, 0px));
-  z-index: 44;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  pointer-events: auto;
-}
-
-/* 우상단에 미니 명함 칩이 있을 때는 명함 아래쪽이 아닌 왼쪽(또는 모바일 상단 2줄 방지 간격)으로 깔끔하게 나란히 배치 */
-.pc-viewer-owner-corner-group.has-biz-neighbor {
-  top: calc(46px + env(safe-area-inset-top, 0px));
-}
-
-#smartNoteViewerOverlay.viewer-entry-gate-active .pc-viewer-owner-corner-group,
-#smartNoteViewerOverlay.pc-viewer-reply-active .pc-viewer-owner-corner-group {
-  display: none !important;
-}
-
-.pc-viewer-owner-pill,
-.pc-viewer-guest-locked-tag {
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.42);
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  color: #334155;
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.07);
-}
-
-.pc-viewer-owner-pill {
-  cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
-}
-
-.pc-viewer-owner-pill:hover:not(:disabled) {
-  background: #ffffff;
-  color: #0f172a;
-}
-
-.pc-viewer-owner-pill.is-locked {
-  background: #fef2f2;
-  border-color: #fecaca;
-  color: #b91c1c;
-}
-
-.pc-viewer-owner-pill.is-pdf {
-  background: #0f172a;
-  border-color: #0f172a;
-  color: #ffffff;
-}
-
-.pc-viewer-owner-pill.is-pdf:hover:not(:disabled) {
-  background: #1e293b;
-  color: #ffffff;
+@media (max-width: 430px) {
+  #btnPcViewerLayers > span:not(.pc-v-layers-count) {
+    display: none !important;
+  }
+  #btnPcViewerBizChip > svg {
+    display: none !important;
+  }
+  .pc-v-biz-chip-btn {
+    padding: 0 5px;
+  }
 }
 
 /* 2) 발신자 올인원 마무리 허브(#penchatInstantLinkBanner) 내 [🔓 허용 중 ⇄ 🔒 잠금됨] 스위치 줄 */
