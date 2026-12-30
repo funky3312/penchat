@@ -847,11 +847,15 @@
     }
 
     setActiveInkTool(tool) {
-      const res = _origSetActiveInkTool ? _origSetActiveInkTool.apply(this, arguments) : undefined;
       if (this._isPenchatMode && typeof document !== 'undefined' && document.body) {
         const isSelectPan = (tool === 'select');
         this._isPenchatPanMode = isSelectPan;
         document.body.classList.toggle('pc-pan-mode-active', isSelectPan);
+        if (!isSelectPan) {
+          this.isPanning = false;
+          this.isBoardPanning = false;
+          document.body.classList.remove('space-pan-dragging');
+        }
         const dock = document.getElementById('penchatPanClutchDock');
         if (dock) dock.classList.toggle('is-pan-active', isSelectPan);
         const btn = document.getElementById('btnPenchatPanClutch');
@@ -864,6 +868,10 @@
         } else if (isSelectPan) {
           document.querySelectorAll('[data-pc-tool]').forEach(b => b.classList.remove('active'));
         }
+      }
+      const res = _origSetActiveInkTool ? _origSetActiveInkTool.apply(this, arguments) : undefined;
+      if (this._isPenchatMode && typeof this.updateInkCursor === 'function') {
+        this.updateInkCursor();
       }
       return res;
     }

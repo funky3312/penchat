@@ -3522,6 +3522,9 @@
         if (this.virtualStylusEl) this.virtualStylusEl.style.display = 'none';
         return;
       }
+      if (typeof document !== 'undefined' && document.body) {
+        document.body.classList.remove('space-pan-dragging');
+      }
       if (!this.isInkMode) {
         this.canvas.style.cursor = 'default';
         if (this.virtualStylusEl) this.virtualStylusEl.style.display = 'none';
@@ -3529,6 +3532,9 @@
         return;
       }
 
+      if (this.canvas.style.cursor === 'move') {
+        this.canvas.style.cursor = '';
+      }
       this._syncNativeHardwareInkCursor();
 
       if (this.activeInkTool === 'pen') {

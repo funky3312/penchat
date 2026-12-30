@@ -4859,6 +4859,17 @@
           nextCursor = 'default';
         } else if (this.isInkMode && !this.showVirtualStylus && (this.activeInkTool === 'pen' || this.activeInkTool === 'highlighter' || this.activeInkTool === 'eraser')) {
           nextCursor = 'crosshair';
+        } else if (this.isInkMode && this.activeInkTool !== 'select' && !this.isSpacePressed && !this._isPenchatPanMode && !this.isPanning && !this.isBoardPanning) {
+          nextCursor = '';
+          if (
+            this.canvas.classList.contains('ink-cursor-grab') ||
+            this.canvas.classList.contains('ink-cursor-grabbing') ||
+            (this.showVirtualStylus && (this.activeInkTool === 'pen' || this.activeInkTool === 'laser') && !this.canvas.classList.contains('ink-cursor-pen')) ||
+            (this.showVirtualStylus && this.activeInkTool === 'highlighter' && !this.canvas.classList.contains('ink-cursor-highlighter')) ||
+            (this.showVirtualStylus && this.activeInkTool === 'eraser' && !this.canvas.classList.contains('ink-cursor-eraser'))
+          ) {
+            this.updateInkCursor();
+          }
         }
         if (this.canvas.style.cursor !== nextCursor) {
           this.canvas.style.cursor = nextCursor;
@@ -6450,6 +6461,9 @@
             this._pinchHadActiveMoveInGesture = false;
             this._activePanPointerId = null;
             this._hasSceneFreeze = false;
+            if (typeof document !== 'undefined' && document.body) {
+              document.body.classList.remove('space-pan-dragging');
+            }
           }
           this.isPointerDownOnCanvas = true;
           this._pointerDownStart = { time: nowT, x: e.clientX, y: e.clientY };
