@@ -52,6 +52,8 @@
       this._penchatLastCanFitWidth = null;
       this._penchatLastZoomPctText = '';
       this._penchatIsWidthFitted = false;
+      this._penchatSharedZoom = 1.0;
+      this._penchatSharedWidthFit = false;
       this._lastPenchatChromeBottomPx = null;
       this._lastPenchatChromeLeftPx = 0;
       this._isPenchatLandscapeLayout = null;
@@ -490,9 +492,211 @@
     _syncPdfBoardResolvedAspectIfNeeded(pbd, resolvedCv) {
       const changed = _origSyncPdfBoardAspect ? _origSyncPdfBoardAspect.call(this, pbd, resolvedCv) : false;
       if (changed && this._isPenchatMode && pbd === this.pdfPageBoardData && this.isGraphCovered) {
-        this._fitPdfBoardToCurrentViewport({ forceResetFit: true });
+        if (this._hasPenchatCustomSharedZoom() && typeof this._pcApplySharedZoomOnSlideLoad === 'function') {
+          const activeSl = (this.isLessonPlaylistActive && Array.isArray(this.lessonPlaylistSlides))
+            ? this.lessonPlaylistSlides[this.lessonPlaylistIndex]
+            : null;
+          this._pcApplySharedZoomOnSlideLoad(activeSl);
+        } else {
+          this._fitPdfBoardToCurrentViewport({ forceResetFit: true });
+        }
       }
       return changed;
+    }
+
+    _isPenchatLiveAuthorCameraActive(allowDuringSlideDeserialize = false) {
+      if (!this._isPenchatMode || !this.isGraphCovered) return false;
+      if (!allowDuringSlideDeserialize && this._isDeserializingSlide) return false;
+      if (
+        this._isBuildingBatchCropSlide ||
+        this.isHistoryProcessing ||
+        this._isRestoringWorkspaceSnapshot ||
+        this._isCapturingExportSnapshots ||
+        this._isRenderingViewerCompositeTile ||
+        this._isRenderingGraphSnapshot ||
+        this.isStudentAudioVideoOnlyMode ||
+        this._isAudioReplayActive ||
+        this._isStudentLiveViewerActive ||
+        this._isApplyingAudioTimelineState ||
+        (typeof this._isFixedReplayStageActive === 'function' && this._isFixedReplayStageActive()) ||
+        (typeof this._isSmartNoteViewerOverlayOpen === 'function' && this._isSmartNoteViewerOverlayOpen()) ||
+        (typeof document !== 'undefined' && document.body && document.body.classList.contains('viewer-graph-touch-mode'))
+      ) {
+        return false;
+      }
+      return true;
+    }
+
+    _hasPenchatCustomSharedZoom() {
+      return Boolean(
+        this._penchatSharedWidthFit ||
+        Math.abs((Number(this._penchatSharedZoom) || 1.0) - 1.0) > 0.02
+      );
+    }
+
+    _recordPenchatUserZoom(zoomVal, isWidthFit = false) {
+      if (!this._isPenchatLiveAuthorCameraActive(false)) return;
+      const clamped = Math.max(0.75, Math.min(3.5, Math.round((Number(zoomVal) || 1.0) * 100) / 100));
+      this._penchatSharedZoom = clamped;
+      this._penchatSharedWidthFit = Boolean(isWidthFit);
+      if (!isWidthFit) {
+        this._penchatIsWidthFitted = false;
+      }
+    }
+
+    _resetPenchatSharedZoomState(clearSlideViews = true) {
+      this._penchatSharedZoom = 1.0;
+      this._penchatSharedWidthFit = false;
+      this._penchatIsWidthFitted = false;
+      if (clearSlideViews && Array.isArray(this.lessonPlaylistSlides)) {
+        this.lessonPlaylistSlides.forEach((sl) => {
+          if (sl && sl._pcSavedView) {
+            sl._pcSavedView = null;
+          }
+        });
+      }
+    }
+
+    _pcAttachSavedViewToSlide(slideObj, viewMeta) {
+      if (!slideObj || typeof slideObj !== 'object') return;
+      try {
+        Object.defineProperty(slideObj, '_pcSavedView', {
+          value: viewMeta || null,
+          writable: true,
+          configurable: true,
+          enumerable: false
+        });
+      } catch (_) {
+        slideObj._pcSavedView = viewMeta || null;
+      }
+    }
+
+    _pcCaptureSlideCameraView(slideObj) {
+      if (!slideObj || !this._isPenchatLiveAuthorCameraActive(false)) return null;
+      let viewMeta = null;
+      if (this.pdfPageBoardData && this.pdfPageBoardData.mathW > 0 && this.pdfPageBoardData.mathH > 0) {
+        const m = this._calcPenchatContainFitMetrics(this.pdfPageBoardData);
+        const curZ = Math.max(0.75, Math.min(3.5, Number(this.zoomLevel) || 1.0));
+        const curYSpan = Math.max(0.05, Number(this.ySpan) || m.fitYSpan);
+        const curUnitScale = ((m.sh / 2) / curYSpan) * curZ;
+        const focusMX = -(Number(this.panX) || 0) / Math.max(1e-4, curUnitScale);
+        const focusMY = (Number(this.panY) || 0) / Math.max(1e-4, curUnitScale);
+        viewMeta = {
+          kind: 'pdf',
+          zoom: curZ,
+          widthFit: Boolean(this._penchatIsWidthFitted),
+          focusMX,
+          focusMY
+        };
+      } else {
+        viewMeta = {
+          kind: 'board',
+          zoom: Math.max(1.0, Math.min(3.5, Number(this.boardZoom) || 1.0)),
+          boardPanX: Number(this.boardPanX) || 0,
+          boardPanY: Number(this.boardPanY) || 0,
+          boardZoomOffsetX: Number(this.boardZoomOffsetX) || 0,
+          boardZoomOffsetY: Number(this.boardZoomOffsetY) || 0
+        };
+      }
+      this._pcAttachSavedViewToSlide(slideObj, viewMeta);
+      return viewMeta;
+    }
+
+    _pcApplySharedZoomOnSlideLoad(slideData) {
+      if (!this._isPenchatLiveAuthorCameraActive(true)) return false;
+      const sharedZ = Math.max(0.75, Math.min(3.5, Number(this._penchatSharedZoom) || 1.0));
+      const sharedWF = Boolean(this._penchatSharedWidthFit);
+      const saved = (slideData && slideData._pcSavedView) ? slideData._pcSavedView : null;
+
+      if (this.pdfPageBoardData && this.pdfPageBoardData.mathW > 0 && this.pdfPageBoardData.mathH > 0) {
+        const pbd = this.pdfPageBoardData;
+        const m = this._calcPenchatContainFitMetrics(pbd);
+        this.ySpan = m.fitYSpan;
+        pbd.baseYSpan = m.fitYSpan;
+        const cx = pbd.centerX || 0;
+        const cy = pbd.centerY || 0;
+        const halfW = pbd.mathW * 0.5;
+        const halfH = pbd.mathH * 0.5;
+
+        if (sharedWF && m.canOfferWidthFit) {
+          this._applyPenchatWidthFitCamera(pbd, m);
+          if (saved && saved.kind === 'pdf' && saved.widthFit && Number.isFinite(saved.focusMX) && Number.isFinite(saved.focusMY)) {
+            const effScale = m.unitScale100 * this.zoomLevel;
+            const safeMX = Math.max(cx - halfW, Math.min(cx + halfW, saved.focusMX));
+            const safeMY = Math.max(cy - halfH, Math.min(cy + halfH, saved.focusMY));
+            this.panX = -safeMX * effScale;
+            this.panY = safeMY * effScale;
+          }
+        } else if (Math.abs(sharedZ - 1.0) <= 0.02 && !sharedWF) {
+          this._penchatIsWidthFitted = false;
+          this.setZoomLevel(1.0);
+          if (saved && saved.kind === 'pdf' && Math.abs((saved.zoom || 1.0) - 1.0) <= 0.02 && Number.isFinite(saved.focusMX) && Number.isFinite(saved.focusMY)) {
+            const safeMX = Math.max(cx - halfW, Math.min(cx + halfW, saved.focusMX));
+            const safeMY = Math.max(cy - halfH, Math.min(cy + halfH, saved.focusMY));
+            this.panX = -safeMX * m.unitScale100;
+            this.panY = safeMY * m.unitScale100;
+          } else {
+            this.panX = m.homePanX;
+            this.panY = m.homePanY;
+          }
+        } else {
+          this._penchatIsWidthFitted = false;
+          this.setZoomLevel(sharedZ);
+          const effScale = m.unitScale100 * this.zoomLevel;
+          if (saved && saved.kind === 'pdf' && Number.isFinite(saved.focusMX) && Number.isFinite(saved.focusMY)) {
+            const safeMX = Math.max(cx - halfW, Math.min(cx + halfW, saved.focusMX));
+            const safeMY = Math.max(cy - halfH, Math.min(cy + halfH, saved.focusMY));
+            this.panX = -safeMX * effScale;
+            this.panY = safeMY * effScale;
+          } else {
+            // 확대 상태로 새 페이지를 처음 열 때는 가로 중앙 + 문서 상단부터 깔끔하게 정렬
+            this.panX = -cx * effScale;
+            const docH = pbd.mathH * effScale;
+            if (docH > m.availH + 4) {
+              const topPad = Math.max(10, m.padY + 2);
+              const pageTopMY = cy + halfH;
+              this.panY = topPad - (m.sh / 2) + pageTopMY * effScale;
+            } else {
+              const verticalBiasPx = (m.homePanY - cy * m.unitScale100);
+              this.panY = cy * effScale + verticalBiasPx;
+            }
+          }
+        }
+
+        if (typeof this._setPdfBoardFittedStageMeta === 'function') {
+          this._setPdfBoardFittedStageMeta(pbd, m.sw, m.sh);
+        }
+        this._restoredAuthorStageW = m.sw;
+        this._restoredAuthorStageH = m.sh;
+        if (typeof this._invalidatePdfBoardHiResTile === 'function') {
+          this._invalidatePdfBoardHiResTile(true);
+        }
+        this._inkBakeDirty = true;
+        this.syncPenchatClutchViewportUI();
+        return true;
+      }
+
+      // 빈 페이지(칠판 보드): 공통 배율(>= 100%) 연동
+      const targetBZ = Math.max(1.0, Math.min(3.5, sharedZ));
+      if (saved && saved.kind === 'board' && Math.abs((saved.zoom || 1.0) - targetBZ) <= 0.02) {
+        this.boardZoom = targetBZ;
+        this.boardPanX = saved.boardPanX || 0;
+        this.boardPanY = saved.boardPanY || 0;
+        this.boardZoomOffsetX = saved.boardZoomOffsetX || 0;
+        this.boardZoomOffsetY = saved.boardZoomOffsetY || 0;
+      } else {
+        this.boardPanX = 0;
+        this.boardPanY = 0;
+        this.boardZoom = 1.0;
+        this.boardZoomOffsetX = 0;
+        this.boardZoomOffsetY = 0;
+        if (targetBZ > 1.005 && typeof this.setBoardZoom === 'function') {
+          this.setBoardZoom(targetBZ);
+        }
+      }
+      this._inkBakeDirty = true;
+      this.syncPenchatClutchViewportUI();
+      return true;
     }
 
     _applyPenchatWidthFitCamera(pbd, metrics = null) {
@@ -514,6 +718,7 @@
     fitPenchatViewportWidth() {
       if (!this.isGraphCovered || !this.pdfPageBoardData) return;
       this._applyPenchatWidthFitCamera(this.pdfPageBoardData);
+      this._recordPenchatUserZoom(this.zoomLevel, true);
       if (typeof this._invalidatePdfBoardHiResTile === 'function') {
         this._invalidatePdfBoardHiResTile(true);
       }
@@ -581,7 +786,10 @@
     }
 
     resetPenchatViewportFit() {
-      this._penchatIsWidthFitted = false;
+      if (this._isPanInertiaActive && typeof this._stopPanInertia === 'function') {
+        this._stopPanInertia(false);
+      }
+      this._resetPenchatSharedZoomState(true);
       this.boardPanX = 0;
       this.boardPanY = 0;
       this.boardZoom = 1.0;
@@ -1022,7 +1230,14 @@
 
             if (this.pdfPageBoardData && this.pdfPageBoardData.dataUrl === dataUrl) {
               if (changedLive) {
-                this._fitPdfBoardToCurrentViewport({ forceResetFit: true });
+                if (this._hasPenchatCustomSharedZoom() && typeof this._pcApplySharedZoomOnSlideLoad === 'function') {
+                  const activeSl = (this.isLessonPlaylistActive && Array.isArray(this.lessonPlaylistSlides))
+                    ? this.lessonPlaylistSlides[this.lessonPlaylistIndex]
+                    : null;
+                  this._pcApplySharedZoomOnSlideLoad(activeSl);
+                } else {
+                  this._fitPdfBoardToCurrentViewport({ forceResetFit: true });
+                }
               }
               this._inkBakeDirty = true;
               this.render();
@@ -1052,6 +1267,10 @@
       if (!this._isPenchatMode || typeof _origOpenMultiPdfOnBoard !== 'function') {
         return _origOpenMultiPdfOnBoard ? _origOpenMultiPdfOnBoard.call(this, pageNumbers, options) : false;
       }
+      const hadExistingBoardContent = this._hasPenchatActiveBoardContent();
+      if (!hadExistingBoardContent) {
+        this._resetPenchatSharedZoomState(true);
+      }
       this._syncPenchatChromeTopVar();
       if (typeof this.resizeCanvas === 'function') {
         this.resizeCanvas();
@@ -1074,7 +1293,14 @@
           this.pdfPageBoardData.centerX = 0;
           this.pdfPageBoardData.centerY = 0;
         }
-        this._fitPdfBoardToCurrentViewport({ forceResetFit: true });
+        if (hadExistingBoardContent && this._hasPenchatCustomSharedZoom()) {
+          const curSl = (this.isLessonPlaylistActive && Array.isArray(this.lessonPlaylistSlides))
+            ? this.lessonPlaylistSlides[this.lessonPlaylistIndex]
+            : null;
+          this._pcApplySharedZoomOnSlideLoad(curSl);
+        } else {
+          this._fitPdfBoardToCurrentViewport({ forceResetFit: true });
+        }
         if (this.isLessonPlaylistActive && typeof this.saveCurrentSlideIntoPlaylist === 'function') {
           this.saveCurrentSlideIntoPlaylist();
         }
@@ -1193,6 +1419,7 @@
       this._penchatManualThumbPref = null;
       this._penchatBlankBoardStarted = false;
       this._lastPenchatBoardShareMeta = null;
+      this._resetPenchatSharedZoomState(true);
 
       if (typeof this.clearAllSlidesAndReset === 'function') {
         this.clearAllSlidesAndReset();
@@ -1235,9 +1462,15 @@
       if (typeof this.updateAxesUI === 'function') {
         this.updateAxesUI();
       }
-      if (this.isLessonPlaylistActive && Array.isArray(this.lessonPlaylistSlides) && this.lessonPlaylistSlides[this.lessonPlaylistIndex]) {
-        this.lessonPlaylistSlides[this.lessonPlaylistIndex].showAxes = false;
-        this.lessonPlaylistSlides[this.lessonPlaylistIndex].isGraphCovered = true;
+      const curSl = (this.isLessonPlaylistActive && Array.isArray(this.lessonPlaylistSlides))
+        ? this.lessonPlaylistSlides[this.lessonPlaylistIndex]
+        : null;
+      if (curSl) {
+        curSl.showAxes = false;
+        curSl.isGraphCovered = true;
+      }
+      if (this._hasPenchatCustomSharedZoom()) {
+        this._pcApplySharedZoomOnSlideLoad(curSl);
       }
       this.refreshPenchatThumbnails();
       this.syncPenchatEmptyGuideUI();
@@ -2972,6 +3205,9 @@
     }
 
     _finalizeDirectWorkspaceOpenAfterLoad() {
+      if (this._isPenchatMode) {
+        this._resetPenchatSharedZoomState(true);
+      }
       const res = _origFinalizeDirectWorkspaceOpen
         ? _origFinalizeDirectWorkspaceOpen.apply(this, arguments)
         : undefined;
@@ -3279,6 +3515,15 @@
         const b = document.getElementById(id);
         if (b) b.disabled = redoDisabled;
       });
+    }
+
+    dismissPenchatEmptyGuide() {
+      if (this._penchatBlankBoardStarted) return false;
+      const guide = document.getElementById('penchatEmptyGuide');
+      if (!guide || guide.classList.contains('is-hidden')) return false;
+      this._penchatBlankBoardStarted = true;
+      this.syncPenchatEmptyGuideUI();
+      return true;
     }
 
     syncPenchatEmptyGuideUI() {
@@ -4449,6 +4694,7 @@
     }
 
     _togglePenchatPopover(id, anchorEl = null) {
+      this.dismissPenchatEmptyGuide();
       const el = document.getElementById(id);
       if (!el) return;
       const wasOpen = el.classList.contains('show');
@@ -4479,6 +4725,7 @@
     }
 
     _selectPenchatTool(toolName) {
+      this.dismissPenchatEmptyGuide();
       this._closeAllPenchatPopovers();
       if (!this.isInkMode && typeof this.toggleInkMode === 'function') {
         this.toggleInkMode(true);
@@ -4736,10 +4983,14 @@
         }
       };
 
-      // 열린 팝오버 및 서랍(#railDrawer) 바깥 영역 클릭 시 자동 닫기
+      // 열린 팝오버 및 서랍(#railDrawer) 바깥 영역 클릭 시 자동 닫기 + 초기 4칸 시작 메뉴 외 타 버튼/캔버스 조작 시 즉시 숨김
       document.addEventListener('pointerdown', (e) => {
         const t = e.target;
         if (!t || typeof t.closest !== 'function') return;
+
+        if (!t.closest('#penchatEmptyGuide') && !t.closest('#toastNotification')) {
+          this.dismissPenchatEmptyGuide();
+        }
 
         if (
           !this.isDrawerCollapsed &&
@@ -5147,14 +5398,7 @@
 
       cv.addEventListener('pointerdown', (e) => {
         this._closeAllPenchatPopovers();
-
-        const guide = document.getElementById('penchatEmptyGuide');
-        if (guide && !guide.classList.contains('is-hidden') && !this._isPenchatSwipeMode && !this._isPenchatPanMode && this.activeInkTool !== 'select' && !this._isPenchatClutchHeld && !this.isSpacePressed) {
-          this._penchatBlankBoardStarted = true;
-          guide.classList.add('is-hidden');
-          document.body.classList.remove('pc-empty-board-idle');
-          if (typeof this.render === 'function') this.render();
-        }
+        this.dismissPenchatEmptyGuide();
 
         if (e.pointerType === 'touch') {
           activeTouchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });

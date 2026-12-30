@@ -1494,6 +1494,9 @@
         );
 
       if (e.type === 'pointerdown') {
+        if (this._isPanInertiaActive && typeof this._stopPanInertia === 'function') {
+          this._stopPanInertia(false);
+        }
         if (isWithinPenGuard) {
           if (this.activePointers) this.activePointers.clear();
           this._pinchState = null;
@@ -1701,19 +1704,26 @@
           this.isPanning = false;
           this.isBoardPanning = false;
           if (!this._pinchState && (wasPinchStateActive || this._pinchHadActiveMoveInGesture || allFingersUp)) {
+            let launchedTwoFingerInertia = false;
+            if (wasPinchStateActive && e.type !== 'pointercancel' && typeof this._launchPanInertiaFromTracker === 'function') {
+              const targetLayer = (this.isGraphCovered && !this.pdfPageBoardData) ? 'board' : 'main';
+              launchedTwoFingerInertia = this._launchPanInertiaFromTracker(targetLayer, true);
+            }
             if (allFingersUp) {
               this._pinchHadActiveMoveInGesture = false;
             }
-            if (this.isGraphCovered) {
-              this.updateProblemCardPosition(false);
+            if (!launchedTwoFingerInertia) {
+              if (this.isGraphCovered) {
+                this.updateProblemCardPosition(false);
+              }
+              this._hasSceneFreeze = false;
+              if (this._inkBakeDirty) {
+                const settleMs = allFingersUp ? 40 : 135;
+                this._lastCameraSettleDeferUntil = nowT + settleMs + 10;
+                this._scheduleIdleInkCacheRebuild(settleMs);
+              }
+              this.requestRender();
             }
-            this._hasSceneFreeze = false;
-            if (this._inkBakeDirty) {
-              const settleMs = allFingersUp ? 40 : 135;
-              this._lastCameraSettleDeferUntil = nowT + settleMs + 10;
-              this._scheduleIdleInkCacheRebuild(settleMs);
-            }
-            this.requestRender();
           }
           return true;
         }
@@ -11434,6 +11444,7 @@
           this.isBoardPanning ||
           this._isZoomAnimating ||
           this._isWheelZooming ||
+          this._isPanInertiaActive ||
           this._isDraggingOrResizingAnyCard ||
           (typeof this.isActivelyWritingOrInteracting === 'function' && this.isActivelyWritingOrInteracting()) ||
           (this._lastPenActiveTime && (nowMs - this._lastPenActiveTime < 260))
@@ -11724,6 +11735,10 @@
     captureSceneFreeze() {
       this._lassoDragSprite = null;
       if (!this.canvas || !this.sceneFreezeCanvas || !this.sceneFreezeCtx) return;
+      if (this._isPanInertiaActive && typeof this._stopPanInertia === 'function') {
+        this._stopPanInertia(false);
+        this._canvasHasLowResCameraFrame = true;
+      }
       if (this._isWheelZooming) {
         this._isWheelZooming = false;
         if (this._wheelZoomIdleTimer) {
@@ -14112,6 +14127,7 @@
           this._pinchState ||
           this._isZoomAnimating ||
           this._isWheelZooming ||
+          this._isPanInertiaActive ||
           (this._lastPenActiveTime && (nowT - this._lastPenActiveTime < 300))
         ) {
           this._scheduleIdleInkCacheRebuild(180);
@@ -15480,7 +15496,7 @@
         const useFastCachedRect = Boolean(
           !isExport &&
           !isFixedStage &&
-          (this.isPanning || this.isBoardPanning || this._pinchState || this._isZoomAnimating || this._isWheelZooming)
+          (this.isPanning || this.isBoardPanning || this._pinchState || this._isZoomAnimating || this._isWheelZooming || this._isPanInertiaActive)
         );
         let canvasRect = null;
         const getCanvasRectLazy = () => {
@@ -15942,7 +15958,8 @@
         this.isPanning ||
         this.isBoardPanning ||
         this._isZoomAnimating ||
-        this._isWheelZooming
+        this._isWheelZooming ||
+        this._isPanInertiaActive
       );
       const { dpr, sw, sh, padX: curPadX, padY: curPadY } = this._getInkBakeMetrics();
       const layerModeMismatch = Boolean(

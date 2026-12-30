@@ -13485,6 +13485,9 @@
     // 직렬화된 슬라이드 JSON 객체를 현재 워크스페이스에 100% 무손실 복원
     deserializeFullSlideState(slideData) {
       if (!slideData) return;
+      if (this._isPanInertiaActive && typeof this._stopPanInertia === 'function') {
+        this._stopPanInertia(false);
+      }
       if (typeof this._rebindLassoSelectionAfterHistoryRestore === 'function') {
         this._rebindLassoSelectionAfterHistoryRestore(true);
       }
@@ -14111,6 +14114,10 @@
           this.syncToolbarHiddenIconsDOM();
         }
         this.syncAudioRecordUI();
+      }
+
+      if (typeof this._pcApplySharedZoomOnSlideLoad === 'function') {
+        this._pcApplySharedZoomOnSlideLoad(slideData);
       }
 
       this.updateProblemCardPosition();

@@ -4279,7 +4279,8 @@
         this.isBoardPanning ||
         this._isZoomAnimating ||
         this._pinchState ||
-        this._isWheelZooming
+        this._isWheelZooming ||
+        this._isPanInertiaActive
       );
       const isActivelyInkingAny = !isExport && Boolean(this.isDrawingInk || this.isStylusDrawing || this._isDrawingCardInk);
       const snapToCssPixel = !isExport && !isActivelyMovingCamera;
@@ -5534,6 +5535,7 @@
             this._pinchState ||
             this._isZoomAnimating ||
             this._isWheelZooming ||
+            this._isPanInertiaActive ||
             this.isDrawingInk ||
             !liveVecDoc
           ) {
@@ -8934,7 +8936,8 @@
         this.isPanning ||
         this.isBoardPanning ||
         this._isZoomAnimating ||
-        this._isWheelZooming
+        this._isWheelZooming ||
+        this._isPanInertiaActive
       );
       let needCardHiDpiSchedule = false;
       if (!singleEl && !isLassoBusy && !(transformOnly && isCameraMovingLive) && Array.isArray(this.inkStrokes) && this.inkStrokes.length > 0) {
@@ -9197,7 +9200,7 @@
       if (typeof this._isSmartNoteViewerOverlayOpen === 'function' && this._isSmartNoteViewerOverlayOpen()) return;
       if (
         this._settledCardHiDpiTimer &&
-        (this.isPanning || this.isBoardPanning || this._pinchState || this._isZoomAnimating || this._isWheelZooming || this.isDraggingLassoSelection || this.isResizingLassoSelection || this.isRotatingLassoSelection || this.isLassoSelecting)
+        (this.isPanning || this.isBoardPanning || this._pinchState || this._isZoomAnimating || this._isWheelZooming || this._isPanInertiaActive || this.isDraggingLassoSelection || this.isResizingLassoSelection || this.isRotatingLassoSelection || this.isLassoSelecting)
       ) {
         return;
       }
@@ -9215,6 +9218,7 @@
           this._pinchState ||
           this._isZoomAnimating ||
           this._isWheelZooming ||
+          this._isPanInertiaActive ||
           this._isDraggingOrResizingAnyCard ||
           this.isDrawingInk ||
           this.isDraggingLassoSelection ||
@@ -9296,6 +9300,7 @@
         this._pinchState ||
         this._isZoomAnimating ||
         this._isWheelZooming ||
+        this._isPanInertiaActive ||
         this._isDraggingOrResizingAnyCard ||
         this.isDrawingInk ||
         this.isStylusDrawing ||

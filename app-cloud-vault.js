@@ -8328,6 +8328,10 @@
       }
       const curSlide = this.lessonPlaylistSlides[this.lessonPlaylistIndex];
       const keepSlideUid = curSlide ? this._ensureSlideHasUid(curSlide) : this._allocateSlideUid();
+      let capturedPcView = (curSlide && curSlide._pcSavedView) ? curSlide._pcSavedView : null;
+      if (curSlide && typeof this._pcCaptureSlideCameraView === 'function') {
+        capturedPcView = this._pcCaptureSlideCameraView(curSlide) || capturedPcView;
+      }
       if (curSlide && typeof this._saveCurrentSlideInkBakeToLru === 'function') {
         this._saveCurrentSlideInkBakeToLru(curSlide);
       }
@@ -8345,6 +8349,9 @@
       }
       const title = curSlide ? curSlide.slideTitle : `페이지 ${this.lessonPlaylistIndex + 1}`;
       const nextSlideObj = this.serializeFullSlideState(title, keepSlideUid);
+      if (capturedPcView && typeof this._pcAttachSavedViewToSlide === 'function') {
+        this._pcAttachSavedViewToSlide(nextSlideObj, capturedPcView);
+      }
       if (curSlide && typeof curSlide._originSharedSlideIdx === 'number' && Number.isFinite(curSlide._originSharedSlideIdx)) {
         nextSlideObj._originSharedSlideIdx = curSlide._originSharedSlideIdx;
       }

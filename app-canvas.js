@@ -1730,9 +1730,11 @@
         if (this.isGraphCovered && !this.pdfPageBoardData) {
           this.isBoardPanning = true;
           this.boardPanStart = { x: pos.x - (this.boardPanX || 0), y: pos.y - (this.boardPanY || 0) };
+          this._resetPanVelocityTracker(pos.x, pos.y, 'board');
         } else {
           this.isPanning = true;
           this.panStart = { x: pos.x - this.panX, y: pos.y - this.panY };
+          this._resetPanVelocityTracker(pos.x, pos.y, 'main');
         }
         document.body.classList.add('space-pan-dragging');
         this.canvas.style.cursor = 'move';
@@ -2026,9 +2028,11 @@
         if (this.isGraphCovered && !this.pdfPageBoardData) {
           this.isBoardPanning = true;
           this.boardPanStart = { x: pos.x - (this.boardPanX || 0), y: pos.y - (this.boardPanY || 0) };
+          this._resetPanVelocityTracker(pos.x, pos.y, 'board');
         } else {
           this.isPanning = true;
           this.panStart = { x: pos.x - this.panX, y: pos.y - this.panY };
+          this._resetPanVelocityTracker(pos.x, pos.y, 'main');
         }
         this.canvas.style.cursor = 'move';
         return;
@@ -2351,9 +2355,11 @@
         if (this.isGraphCovered && !this.pdfPageBoardData) {
           this.isBoardPanning = true;
           this.boardPanStart = { x: pos.x - (this.boardPanX || 0), y: pos.y - (this.boardPanY || 0) };
+          this._resetPanVelocityTracker(pos.x, pos.y, 'board');
         } else {
           this.isPanning = true;
           this.panStart = { x: pos.x - this.panX, y: pos.y - this.panY };
+          this._resetPanVelocityTracker(pos.x, pos.y, 'main');
         }
         this.canvas.style.cursor = 'move';
         if (
@@ -3260,10 +3266,12 @@
         if (this.isGraphCovered && !this.pdfPageBoardData) {
           this.isBoardPanning = true;
           this.boardPanStart = { x: pos.x - (this.boardPanX || 0), y: pos.y - (this.boardPanY || 0) };
+          this._resetPanVelocityTracker(pos.x, pos.y, 'board');
           this.canvas.style.cursor = 'move';
         } else {
           this.isPanning = true;
           this.panStart = { x: pos.x - this.panX, y: pos.y - this.panY };
+          this._resetPanVelocityTracker(pos.x, pos.y, 'main');
           this.canvas.style.cursor = 'move';
         }
       }
@@ -3437,6 +3445,7 @@
           }
           this.panX = pos.x - this.panStart.x;
           this.panY = pos.y - this.panStart.y;
+          this._recordPanVelocitySample(pos.x, pos.y, 'main', 0);
           this.snapActiveX = false;
           this.snapActiveY = false;
           this.requestRender();
@@ -3449,6 +3458,7 @@
           }
           this.boardPanX = Math.round(pos.x - this.boardPanStart.x);
           this.boardPanY = Math.round(pos.y - this.boardPanStart.y);
+          this._recordPanVelocitySample(pos.x, pos.y, 'board', 0);
           this._inkBakeDirty = true;
           this.requestRender();
           return;
@@ -6116,12 +6126,20 @@
       if (this.isBoardPanning) {
         this.updateProblemCardPosition();
       }
+      const wasBoardPanning = Boolean(this.isBoardPanning);
       const wasPanningAny = Boolean(this.isPanning || this.isBoardPanning);
+      const isCancelUp = Boolean(e && (e.type === 'pointercancel' || e.type === 'touchcancel'));
       const prevDownInfo = this.downInfo;
       this.isPanning = false;
       this.isBoardPanning = false;
-      if (wasPanningAny && this._inkBakeDirty && typeof this._scheduleIdleInkCacheRebuild === 'function') {
-        this._scheduleIdleInkCacheRebuild(140);
+      const launchedInertia = (wasPanningAny && !isCancelUp)
+        ? this._launchPanInertiaFromTracker(wasBoardPanning ? 'board' : 'main', false)
+        : false;
+      if (!launchedInertia) {
+        this._panVelocitySamples = null;
+        if (wasPanningAny && this._inkBakeDirty && typeof this._scheduleIdleInkCacheRebuild === 'function') {
+          this._scheduleIdleInkCacheRebuild(140);
+        }
       }
       this.boardPanStart = null;
       document.body.classList.remove('space-pan-dragging');
@@ -6186,6 +6204,9 @@
 
     if (window.PointerEvent) {
       window.addEventListener('pointerdown', (e) => {
+        if (this._isPanInertiaActive) {
+          this._stopPanInertia(false);
+        }
         if (this.isPdfModalOpen) return;
         if (this._penchatClutchPointerIds && e.pointerId !== undefined && this._penchatClutchPointerIds.has(e.pointerId)) {
           return;
@@ -7782,6 +7803,9 @@
 
     // 휠 줌 및 칠판 무한 패닝
     this.canvas.addEventListener('wheel', (e) => {
+      if (this._isPanInertiaActive) {
+        this._stopPanInertia(false);
+      }
       if (this.isScreenAnnotateMode) return;
       this._quickShapeHoverSuppressGate = null;
       e.preventDefault();
@@ -7811,6 +7835,9 @@
         };
         this._wheelZoomIdleTimer = setTimeout(finishWheelZoomWhenIdle, 110);
         this.setBoardZoom((this.boardZoom || 1.0) * factor, pos.x, pos.y);
+        if (typeof this._recordPenchatUserZoom === 'function') {
+          this._recordPenchatUserZoom(this.boardZoom, false);
+        }
         this.requestRender();
         return;
       }
@@ -7839,6 +7866,9 @@
         ? (this._isPenchatMode ? 0.75 : 1.0)
         : 0.5;
       this.targetZoom = Math.max(minWheelZ, Math.min(3.5, this.targetZoom * factor));
+      if (typeof this._recordPenchatUserZoom === 'function') {
+        this._recordPenchatUserZoom(this.targetZoom, false);
+      }
 
       if (!this._isZoomAnimating) {
         this._isZoomAnimating = true;
@@ -8278,7 +8308,8 @@
         this.isBoardPanning ||
         this._pinchState ||
         this._isZoomAnimating ||
-        this._isWheelZooming
+        this._isWheelZooming ||
+        this._isPanInertiaActive
       );
     }
 
@@ -8756,7 +8787,8 @@
     const isZoomingCameraNow = Boolean(
       this._pinchState ||
       this._isZoomAnimating ||
-      this._isWheelZooming
+      this._isWheelZooming ||
+      this._isPanInertiaActive
     );
     if (
       this._intersectionMathCacheSig === mathSig &&
@@ -8929,7 +8961,7 @@
         }
         const skipHeavyIntersectionGlow = Boolean(
           !isExport &&
-          (this._pinchState || this.isPanning || this._isZoomAnimating || this._isWheelZooming)
+          (this._pinchState || this.isPanning || this._isZoomAnimating || this._isWheelZooming || this._isPanInertiaActive)
         );
         ctx.strokeStyle = ringColor;
         ctx.fillStyle = mainColor;
@@ -8985,7 +9017,7 @@
 
         const skipOffIntersectionGlow = Boolean(
           !isExport &&
-          (this._pinchState || this.isPanning || this._isZoomAnimating || this._isWheelZooming)
+          (this._pinchState || this.isPanning || this._isZoomAnimating || this._isWheelZooming || this._isPanInertiaActive)
         );
         ctx.save();
         ctx.strokeStyle = offAccent;
@@ -9101,6 +9133,9 @@
   }
 
   setBoardZoom(nextZoom, pivotScreenX = null, pivotScreenY = null) {
+    if (this._isPanInertiaActive) {
+      this._stopPanInertia(false);
+    }
     const oldZoom = this.boardZoom || 1.0;
     const clamped = Math.max(1.0, Math.min(3.5, Math.round(nextZoom * 100) / 100));
     if (Math.abs(clamped - oldZoom) < 0.001) return clamped;
@@ -9501,6 +9536,7 @@
       st.startPanY = this.panY || 0;
       st.startBoardPanX = this.boardPanX || 0;
       st.startBoardPanY = this.boardPanY || 0;
+      this._resetPanVelocityTracker(rawMidX, rawMidY, (this.isGraphCovered && !this.pdfPageBoardData) ? 'board' : 'main');
     }
 
     this._pinchHadActiveMoveInGesture = true;
@@ -9525,15 +9561,23 @@
       if (this.isGraphCovered && !this.pdfPageBoardData) {
         this.boardPanX = st.startBoardPanX + dx;
         this.boardPanY = st.startBoardPanY + dy;
+        this._recordPanVelocitySample(midX, midY, 'board', 0);
       } else {
         this.panX = st.startPanX + dx;
         this.panY = st.startPanY + dy;
+        this._recordPanVelocitySample(midX, midY, 'main', 0);
       }
       this._inkBakeDirty = true;
       return true;
     }
 
     const distDelta = curDist - st.startDist;
+    this._recordPanVelocitySample(
+      midX,
+      midY,
+      (this.isGraphCovered && !this.pdfPageBoardData) ? 'board' : 'main',
+      curDist - (st.initDist || st.startDist)
+    );
     const deadzonePx = 2.5;
     const effDelta = Math.abs(distDelta) <= deadzonePx
       ? 0
@@ -9556,6 +9600,9 @@
       this.boardZoom = nextBZ;
       this.boardZoomOffsetX = midX - this.boardPanX - startBx * nextBZ;
       this.boardZoomOffsetY = midY - this.boardPanY - startBy * nextBZ;
+      if (Math.abs(nextBZ - oldBZ) > 0.002 && typeof this._recordPenchatUserZoom === 'function') {
+        this._recordPenchatUserZoom(nextBZ, false);
+      }
 
       // 최소(100%)/최대(350%) 배율 한계 도달 후 반대 방향으로 손가락을 되돌릴 때 유격 0px 즉시 반응
       if (rawBZ !== nextBZ) {
@@ -9587,6 +9634,9 @@
       this.zoomLevel = nextZoom;
       this.targetZoom = nextZoom;
       this._isZoomAnimating = false;
+      if (!isViewerGraphTouch && Math.abs(nextZoom - oldZoom) > 0.002 && typeof this._recordPenchatUserZoom === 'function') {
+        this._recordPenchatUserZoom(nextZoom, false);
+      }
       const pct = Math.round(nextZoom * 100);
       if (st._lastDomZoomPct !== pct) {
         st._lastDomZoomPct = pct;
@@ -9653,6 +9703,9 @@
       if (delta > 0 && currBZ < 0.99 && nextBZ >= 0.96) nextBZ = 1.0;
       else if (delta < 0 && currBZ > 1.01 && nextBZ <= 1.04) nextBZ = 1.0;
       this.setBoardZoom(nextBZ);
+      if (typeof this._recordPenchatUserZoom === 'function') {
+        this._recordPenchatUserZoom(this.boardZoom, false);
+      }
       this.render();
       return;
     }
@@ -9661,6 +9714,9 @@
     if (delta > 0 && currZ < 0.99 && nextZ >= 0.96) nextZ = 1.0;
     else if (delta < 0 && currZ > 1.01 && nextZ <= 1.04) nextZ = 1.0;
     this.setZoomLevel(nextZ);
+    if (typeof this._recordPenchatUserZoom === 'function') {
+      this._recordPenchatUserZoom(this.zoomLevel, false);
+    }
     if (this.isGraphCovered && this.pdfPageBoardData) {
       const actualNextZ = Math.max(0.05, Number(this.zoomLevel) || 1.0);
       if (Math.abs(actualNextZ - currZ) > 1e-6) {
@@ -9673,8 +9729,231 @@
     this.render();
   }
 
+  // 🌟 [절제된 문서형 안전 관성 스크롤 엔진 (0ms 펜 접촉 즉시 정지 + 2손가락 이탈 노이즈 차단)] 🌟
+  _stopPanInertia(renderOnStop = false) {
+    if (this._panInertiaRaf) {
+      cancelAnimationFrame(this._panInertiaRaf);
+      this._panInertiaRaf = null;
+    }
+    const wasActive = Boolean(this._isPanInertiaActive);
+    this._isPanInertiaActive = false;
+    this._panVelocitySamples = null;
+    this._panPinchZoomTriggered = false;
+    if (wasActive) {
+      if (this.isGraphCovered && typeof this.updateProblemCardPosition === 'function') {
+        this.updateProblemCardPosition(false);
+      }
+      if (this._inkBakeDirty && typeof this._scheduleIdleInkCacheRebuild === 'function') {
+        this._scheduleIdleInkCacheRebuild(45);
+      }
+      if (renderOnStop) {
+        this.requestRender();
+      }
+    }
+  }
+
+  _resetPanVelocityTracker(x, y, target = 'main') {
+    this._stopPanInertia(false);
+    if (!this._isPenchatMode) return;
+    const now = (typeof performance !== 'undefined') ? performance.now() : Date.now();
+    this._panVelocityTarget = target;
+    this._panPinchZoomTriggered = false;
+    this._panVelocityOrigin = { x, y, t: now };
+    this._panVelocitySamples = [{ x, y, t: now, dist: 0 }];
+  }
+
+  _recordPanVelocitySample(x, y, target = 'main', pinchDistDelta = 0) {
+    if (!this._isPenchatMode) return;
+    const now = (typeof performance !== 'undefined') ? performance.now() : Date.now();
+    if (!Array.isArray(this._panVelocitySamples) || this._panVelocityTarget !== target) {
+      this._panVelocityTarget = target;
+      this._panPinchZoomTriggered = false;
+      this._panVelocityOrigin = { x, y, t: now };
+      this._panVelocitySamples = [{ x, y, t: now, dist: pinchDistDelta }];
+      return;
+    }
+    if (Math.abs(pinchDistDelta) > 22) {
+      this._panPinchZoomTriggered = true;
+    }
+    const samples = this._panVelocitySamples;
+    const last = samples[samples.length - 1];
+    if (last && (now - last.t) < 2.5 && Math.hypot(x - last.x, y - last.y) < 0.5) {
+      return;
+    }
+    samples.push({ x, y, t: now, dist: pinchDistDelta });
+    const cutoff = now - 115;
+    while (samples.length > 2 && samples[0].t < cutoff) {
+      samples.shift();
+    }
+  }
+
+  _launchPanInertiaFromTracker(expectedTarget = null, isTwoFingerLift = false) {
+    const samples = this._panVelocitySamples;
+    const origin = this._panVelocityOrigin;
+    const target = this._panVelocityTarget || 'main';
+    const pinchZoomed = Boolean(this._panPinchZoomTriggered);
+    this._panVelocitySamples = null;
+    this._panPinchZoomTriggered = false;
+
+    if (!this._isPenchatMode || pinchZoomed) return false;
+    if (expectedTarget && target !== expectedTarget) return false;
+    if (
+      this.isDrawingInk ||
+      this.isStylusDrawing ||
+      this.isLassoSelecting ||
+      this._isAudioReplayActive ||
+      this.isStudentAudioVideoOnlyMode ||
+      this.isScreenAnnotateMode
+    ) {
+      return false;
+    }
+    if (!Array.isArray(samples) || samples.length < 2) return false;
+
+    const now = (typeof performance !== 'undefined') ? performance.now() : Date.now();
+    let endIdx = samples.length - 1;
+    let endSample = samples[endIdx];
+
+    // 드래그 끝에서 손을 멈추고 정밀 배치한 뒤 뗀 경우 관성 0px 즉시 정지
+    if ((now - endSample.t) > 54) return false;
+
+    if (origin && Math.hypot(endSample.x - origin.x, endSample.y - origin.y) < 14) {
+      return false;
+    }
+
+    // 두 손가락 패닝 후 손가락을 하나씩 뗄 때 마지막 1프레임 중심점 튕김(peel-off spike) 제거
+    if (isTwoFingerLift && samples.length >= 3) {
+      const prev1 = samples[endIdx - 1];
+      const prev2 = samples[endIdx - 2];
+      const dtLast = Math.max(1, endSample.t - prev1.t);
+      const dtPrev = Math.max(1, prev1.t - prev2.t);
+      if (dtLast <= 28 && dtPrev >= 4) {
+        const vxLast = (endSample.x - prev1.x) / dtLast;
+        const vyLast = (endSample.y - prev1.y) / dtLast;
+        const vxPrev = (prev1.x - prev2.x) / dtPrev;
+        const vyPrev = (prev1.y - prev2.y) / dtPrev;
+        const spLast = Math.hypot(vxLast, vyLast);
+        const spPrev = Math.hypot(vxPrev, vyPrev);
+        const dot = (spLast > 0.05 && spPrev > 0.05)
+          ? ((vxLast * vxPrev + vyLast * vyPrev) / (spLast * spPrev))
+          : 1;
+        if (dot < 0.25 || (spPrev > 0.08 && spLast > spPrev * 2.4)) {
+          endIdx -= 1;
+          endSample = samples[endIdx];
+        }
+      }
+    }
+
+    let anchor = samples[0];
+    for (let i = endIdx - 1; i >= 0; i--) {
+      anchor = samples[i];
+      const spanMs = endSample.t - anchor.t;
+      if (spanMs >= 26) break;
+    }
+
+    const dtSpan = endSample.t - anchor.t;
+    if (dtSpan < 8 || dtSpan > 130) return false;
+
+    let vx = (endSample.x - anchor.x) / dtSpan;
+    let vy = (endSample.y - anchor.y) / dtSpan;
+    const rawSpeed = Math.hypot(vx, vy);
+    if (rawSpeed < 0.34) return false;
+
+    // 과도하게 미끄러지지 않는 짧고 묵직한 문서형 초기 속도 상한 (최대 2.25 px/ms)
+    const MAX_LAUNCH_SPEED = 2.25;
+    const launchGain = 0.88;
+    vx *= launchGain;
+    vy *= launchGain;
+    const effSpeed = Math.hypot(vx, vy);
+    if (effSpeed > MAX_LAUNCH_SPEED) {
+      const s = MAX_LAUNCH_SPEED / effSpeed;
+      vx *= s;
+      vy *= s;
+    }
+
+    this._stopPanInertia(false);
+    this._isPanInertiaActive = true;
+    let velX = vx;
+    let velY = vy;
+    let lastTs = now;
+    let floatBoardX = this.boardPanX || 0;
+    let floatBoardY = this.boardPanY || 0;
+
+    const stepInertia = (ts) => {
+      if (
+        !this._isPanInertiaActive ||
+        this.isDrawingInk ||
+        this.isStylusDrawing ||
+        this.isPanning ||
+        this.isBoardPanning ||
+        this._pinchState
+      ) {
+        this._stopPanInertia(false);
+        return;
+      }
+
+      const dt = Math.min(34, Math.max(1, ts - lastTs));
+      lastTs = ts;
+      const decay = Math.pow(0.855, dt / 16.667);
+      const avgFactor = (1 + decay) * 0.5;
+      const dx = velX * dt * avgFactor;
+      const dy = velY * dt * avgFactor;
+      velX *= decay;
+      velY *= decay;
+
+      if (target === 'board' && this.isGraphCovered && !this.pdfPageBoardData) {
+        floatBoardX += dx;
+        floatBoardY += dy;
+        this.boardPanX = Math.round(floatBoardX);
+        this.boardPanY = Math.round(floatBoardY);
+      } else {
+        let nextPanX = (this.panX || 0) + dx;
+        let nextPanY = (this.panY || 0) + dy;
+
+        if (this.isGraphCovered && this.pdfPageBoardData && this.pdfPageBoardData.mathW > 0 && this.pdfPageBoardData.mathH > 0) {
+          const sw = Math.max(240, this.screenWidth || (typeof window !== 'undefined' ? window.innerWidth : 1280) || 1280);
+          const sh = Math.max(180, this.screenHeight || (typeof window !== 'undefined' ? window.innerHeight : 800) || 800);
+          const unitScale = ((sh / 2) / Math.max(0.05, this.ySpan || 8.4)) * (this.zoomLevel || 1.0);
+          const pbd = this.pdfPageBoardData;
+          const docHalfW = (pbd.mathW * unitScale) * 0.5;
+          const docHalfH = (pbd.mathH * unitScale) * 0.5;
+          const cxPx = (pbd.centerX || 0) * unitScale;
+          const cyPx = -(pbd.centerY || 0) * unitScale;
+          const maxAbsX = Math.max(Math.abs(docHalfW - sw * 0.5) + 110, sw * 0.25);
+          const maxAbsY = Math.max(Math.abs(docHalfH - sh * 0.5) + 110, sh * 0.25);
+          const minPanX = -cxPx - maxAbsX;
+          const maxPanX = -cxPx + maxAbsX;
+          const minPanY = -cyPx - maxAbsY;
+          const maxPanY = -cyPx + maxAbsY;
+
+          if (nextPanX > maxPanX && velX > 0) { nextPanX = maxPanX; velX = 0; }
+          if (nextPanX < minPanX && velX < 0) { nextPanX = minPanX; velX = 0; }
+          if (nextPanY > maxPanY && velY > 0) { nextPanY = maxPanY; velY = 0; }
+          if (nextPanY < minPanY && velY < 0) { nextPanY = minPanY; velY = 0; }
+        }
+
+        this.panX = nextPanX;
+        this.panY = nextPanY;
+      }
+
+      this._inkBakeDirty = true;
+      this.render();
+
+      if (Math.hypot(velX, velY) < 0.035) {
+        this._stopPanInertia(true);
+        return;
+      }
+      this._panInertiaRaf = requestAnimationFrame(stepInertia);
+    };
+
+    this._panInertiaRaf = requestAnimationFrame(stepInertia);
+    return true;
+  }
+
   // 🌟 [통합 줌 배율 제어 및 UI 실시간 동기화] 🌟
   setZoomLevel(val, options = null) {
+    if (this._isPanInertiaActive) {
+      this._stopPanInertia(false);
+    }
     const defaultMinZ = (this.isGraphCovered && this.pdfPageBoardData)
       ? (this._isPenchatMode ? 0.75 : 1.0)
       : 0.5;
@@ -12806,7 +13085,7 @@
       this.curveContextBar = document.getElementById('curveContextBar');
     }
     if (
-      (this.isPanning || this.isBoardPanning || this._pinchState || this._isZoomAnimating || this._isWheelZooming) &&
+      (this.isPanning || this.isBoardPanning || this._pinchState || this._isZoomAnimating || this._isWheelZooming || this._isPanInertiaActive) &&
       this.curveContextBar &&
       this.curveContextBar.style.display === 'none' &&
       (this.isGraphCovered || !this.isCurveSelected)
