@@ -87,6 +87,7 @@
       this._injectPenchatViewerTapToHearDOM();
       this._syncPenchatChromeTopVar();
       this._bindPenchatEvents();
+      this._initPenchatPwaInstallController();
       this._bindPenchatCanvasSwipeAndGuideDismiss();
 
       // 공유 뷰어(?s=...) 또는 실시간 시청자(?live=...) 링크로 진입한 경우 초기 보드 리셋 생략
@@ -4610,6 +4611,14 @@
               <span>환경 설정</span>
             </span>
           </button>
+          <div class="pc-pop-sep" id="sepPcMenuInstallApp"></div>
+          <button type="button" class="pc-pop-item" id="btnPcMenuInstallApp">
+            <span class="pc-pop-item-left">
+              <span class="pc-pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 8v6"/><path d="m9.5 11.5 2.5 2.5 2.5-2.5"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span>
+              <span>앱 설치</span>
+            </span>
+            <span class="pc-kbd-tag" id="lblPcMenuInstallHint">홈 화면</span>
+          </button>
         </div>
 
         <!-- 좌상단 [+ 자료추가] 초간결 1줄 팝오버 (파일 열기 통합) -->
@@ -4852,6 +4861,45 @@
             <button type="button" class="pc-clutch-width-btn" id="btnPenchatFitWidth" title="세로 문서를 와이드 화면 가로폭에 맞춰 크게 보기">가로맞춤</button>
           </div>
         </div>
+
+        <!-- [☰ ➔ 앱 설치] 기기·브라우저 맞춤 안내 모달 (아이패드 우상단 포인팅 / 아이폰 하단 포인팅 / 인앱 브라우저 외부열기) -->
+        <div id="penchatPwaInstallModal" role="dialog" aria-modal="true" aria-labelledby="lblPcPwaGuideTitle">
+          <div class="pc-pwa-guide-card">
+            <div class="pc-pwa-arrow-top">
+              <span id="lblPcPwaTopArrow">바로 위 주소창 옆 공유 아이콘을 눌러주세요</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
+            </div>
+            <div class="pc-pwa-head">
+              <div class="pc-pwa-brand">
+                <svg class="pc-pwa-app-icon" viewBox="0 0 120 120" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="pcPwaIconGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#2563EB"/>
+                      <stop offset="100%" stop-color="#4338CA"/>
+                    </linearGradient>
+                  </defs>
+                  <rect width="120" height="120" rx="26" fill="url(#pcPwaIconGrad)"/>
+                  <g transform="skewX(-12) translate(11.2, -1)">
+                    <path fill="#FFFFFF" fill-rule="evenodd" d="M40 27 H68 C83 27 93 36.5 93 50.5 C93 64.5 83 74 68 74 H54 V84 L40 97 V27 Z M54 40 V61 H66.5 C74 61 78.5 56.5 78.5 50.5 C78.5 44.5 74 40 66.5 40 H54 Z"/>
+                  </g>
+                </svg>
+                <div>
+                  <div class="pc-pwa-title" id="lblPcPwaGuideTitle">홈 화면에 앱 추가</div>
+                  <div class="pc-pwa-sub" id="lblPcPwaGuideSub">주소창 없이 넓은 풀화면 앱으로 바로 열립니다</div>
+                </div>
+              </div>
+              <button type="button" class="pc-pwa-close-btn" id="btnClosePcPwaGuide" aria-label="닫기" title="닫기">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+            <div class="pc-pwa-steps" id="boxPcPwaGuideSteps"></div>
+            <div class="pc-pwa-actions" id="boxPcPwaGuideActions"></div>
+            <div class="pc-pwa-arrow-bottom">
+              <span>하단 주소창의 공유 아이콘을 눌러주세요</span>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+            </div>
+          </div>
+        </div>
       `;
 
       while (wrap.firstElementChild) {
@@ -4878,6 +4926,9 @@
       if (!wasOpen) {
         if (!this.isDrawerCollapsed && typeof this.closeDrawer === 'function') {
           this.closeDrawer();
+        }
+        if (id === 'pcMainMenuPopover') {
+          this.syncPenchatPwaInstallMenuUI();
         }
         if (id === 'pcMoreSharePopover') {
           this.syncPenchatMorePopoverUI();
@@ -5070,6 +5121,10 @@
         }
         if (typeof this.openDrawer === 'function') this.openDrawer('panelSettings');
       };
+      const btnMenuInstall = document.getElementById('btnPcMenuInstallApp');
+      if (btnMenuInstall) {
+        btnMenuInstall.onclick = () => this.handlePenchatInstallAppClick();
+      }
 
       // 자료추가 팝오버 & 빈 화면 시작 4칸 카드 액션
       const btnPopCam = document.getElementById('btnPcPopCamera');
@@ -5633,6 +5688,325 @@
       }, { capture: true, passive: true });
       cv.addEventListener('pointerup', finishPointer, { capture: true });
       cv.addEventListener('pointercancel', finishPointer, { capture: true });
+    }
+
+    // =========================================================================
+    // 9. [☰ 메뉴 ➔ 앱 설치] 기기·브라우저 정밀 감지 & 원클릭 설치 / 아이패드 포인팅 가이드
+    // =========================================================================
+    _isPenchatRunningStandalone() {
+      if (typeof window === 'undefined') return false;
+      if (window.__penchatPwaInstalled || this._pwaAppInstalledSession) return true;
+      try {
+        if (window.navigator && window.navigator.standalone === true) return true;
+        if (window.matchMedia) {
+          if (window.matchMedia('(display-mode: standalone)').matches) return true;
+          if (window.matchMedia('(display-mode: window-controls-overlay)').matches) return true;
+        }
+        if (typeof document !== 'undefined' && typeof document.referrer === 'string' && document.referrer.startsWith('android-app://')) {
+          return true;
+        }
+      } catch (_) { }
+      return false;
+    }
+
+    _detectPenchatPwaPlatform() {
+      const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+      const maxTouch = (typeof navigator !== 'undefined' && Number(navigator.maxTouchPoints)) || 0;
+      const isIPad = /iPad/i.test(ua) || (/Macintosh/i.test(ua) && maxTouch > 1);
+      const isIPhone = !isIPad && /iPhone|iPod/i.test(ua);
+      const isAndroid = /Android/i.test(ua);
+      const isInApp = /KAKAOTALK|Instagram|NAVER\(inapp|Line\/|FBAN|FBAV|DaumApps/i.test(ua);
+      const isKakao = /KAKAOTALK/i.test(ua);
+      const isMacSafari = !isIPad && !isIPhone && /Macintosh/i.test(ua) && /Safari/i.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|Whale/i.test(ua);
+
+      if (isInApp) {
+        return { kind: (isIPad || isIPhone) ? 'inapp-ios' : 'inapp-android', isIPad, isIPhone, isAndroid, isKakao };
+      }
+      if (isIPad) return { kind: 'ipad', isIPad: true, isIPhone: false, isAndroid: false, isKakao: false };
+      if (isIPhone) return { kind: 'iphone', isIPad: false, isIPhone: true, isAndroid: false, isKakao: false };
+      if (isAndroid) return { kind: 'android', isIPad: false, isIPhone: false, isAndroid: true, isKakao: false };
+      if (isMacSafari) return { kind: 'mac-safari', isIPad: false, isIPhone: false, isAndroid: false, isKakao: false };
+      return { kind: 'desktop', isIPad: false, isIPhone: false, isAndroid: false, isKakao: false };
+    }
+
+    syncPenchatPwaInstallMenuUI() {
+      if (typeof document === 'undefined') return;
+      const sep = document.getElementById('sepPcMenuInstallApp');
+      const btn = document.getElementById('btnPcMenuInstallApp');
+      const hint = document.getElementById('lblPcMenuInstallHint');
+      if (!btn) return;
+
+      const hideInstall = this._isPenchatRunningStandalone();
+      if (sep) sep.style.display = hideInstall ? 'none' : '';
+      btn.style.display = hideInstall ? 'none' : '';
+      if (hideInstall) return;
+
+      if (hint) {
+        const pf = this._detectPenchatPwaPlatform();
+        if (pf.isIPad || pf.isIPhone || pf.isAndroid) {
+          hint.textContent = '홈 화면';
+        } else if (pf.kind === 'mac-safari') {
+          hint.textContent = 'Dock';
+        } else {
+          hint.textContent = '바탕화면';
+        }
+      }
+    }
+
+    _initPenchatPwaInstallController() {
+      if (typeof window === 'undefined' || typeof document === 'undefined') return;
+      this.syncPenchatPwaInstallMenuUI();
+
+      window.addEventListener('penchat:pwa-prompt-ready', () => this.syncPenchatPwaInstallMenuUI());
+      window.addEventListener('penchat:pwa-installed', () => {
+        this._pwaAppInstalledSession = true;
+        this.closePenchatPwaInstallModal();
+        this.syncPenchatPwaInstallMenuUI();
+        if (typeof this.showToast === 'function') {
+          this.showToast('Penchat 앱 설치가 완료되었습니다.');
+        }
+      });
+
+      try {
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(display-mode: standalone)');
+          if (mq && typeof mq.addEventListener === 'function') {
+            mq.addEventListener('change', () => this.syncPenchatPwaInstallMenuUI());
+          }
+        }
+      } catch (_) { }
+
+      const modal = document.getElementById('penchatPwaInstallModal');
+      const btnClose = document.getElementById('btnClosePcPwaGuide');
+      if (btnClose) {
+        btnClose.onclick = () => this.closePenchatPwaInstallModal();
+      }
+      if (modal) {
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) this.closePenchatPwaInstallModal();
+        });
+      }
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modal && modal.classList.contains('is-open')) {
+          this.closePenchatPwaInstallModal();
+        }
+      });
+    }
+
+    closePenchatPwaInstallModal() {
+      const modal = document.getElementById('penchatPwaInstallModal');
+      if (modal) {
+        modal.classList.remove('is-open', 'mode-ipad', 'mode-iphone');
+      }
+    }
+
+    async handlePenchatInstallAppClick() {
+      this._closeAllPenchatPopovers();
+      if (this._isPenchatRunningStandalone()) {
+        this.syncPenchatPwaInstallMenuUI();
+        return;
+      }
+
+      // 1) Chrome / Edge / Samsung Internet 등 beforeinstallprompt 원클릭 설치 지원 브라우저
+      const deferred = (typeof window !== 'undefined') ? window.__penchatDeferredInstallPrompt : null;
+      if (deferred && typeof deferred.prompt === 'function') {
+        try {
+          window.__penchatDeferredInstallPrompt = null;
+          await deferred.prompt();
+          const choice = deferred.userChoice ? await deferred.userChoice : null;
+          if (choice && choice.outcome === 'accepted') {
+            this._pwaAppInstalledSession = true;
+            this.syncPenchatPwaInstallMenuUI();
+          }
+          return;
+        } catch (_) { }
+      }
+
+      // 2) 아이패드 / 아이폰 / 인앱 브라우저 / 데스크톱 폴백 맞춤 비주얼 가이드 표시
+      this._openPenchatPwaInstallGuideModal();
+    }
+
+    _openPenchatPwaInstallGuideModal() {
+      const modal = document.getElementById('penchatPwaInstallModal');
+      const titleEl = document.getElementById('lblPcPwaGuideTitle');
+      const subEl = document.getElementById('lblPcPwaGuideSub');
+      const stepsEl = document.getElementById('boxPcPwaGuideSteps');
+      const actionsEl = document.getElementById('boxPcPwaGuideActions');
+      const topArrowLbl = document.getElementById('lblPcPwaTopArrow');
+      if (!modal || !titleEl || !subEl || !stepsEl || !actionsEl) return;
+
+      modal.className = 'is-open';
+      const pf = this._detectPenchatPwaPlatform();
+
+      const shareSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>';
+      const addBoxSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>';
+      const installMonitorSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 7v6"/><path d="m9.5 10.5 2.5 2.5 2.5-2.5"/><line x1="8" y1="21" x2="16" y2="21"/></svg>';
+
+      actionsEl.innerHTML = '';
+
+      const appendCopyUrlBtn = (label = '주소 복사') => {
+        const btnCopy = document.createElement('button');
+        btnCopy.type = 'button';
+        btnCopy.className = 'pc-pwa-btn-sec';
+        btnCopy.textContent = label;
+        btnCopy.onclick = async () => {
+          const targetUrl = 'https://penchat.net/';
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(targetUrl);
+            }
+          } catch (_) { }
+          if (typeof this.showToast === 'function') {
+            this.showToast('penchat.net 주소가 복사되었습니다.');
+          }
+        };
+        actionsEl.appendChild(btnCopy);
+      };
+
+      const appendConfirmBtn = (label = '확인') => {
+        const btnOk = document.createElement('button');
+        btnOk.type = 'button';
+        btnOk.className = 'pc-pwa-btn-pri';
+        btnOk.textContent = label;
+        btnOk.onclick = () => this.closePenchatPwaInstallModal();
+        actionsEl.appendChild(btnOk);
+      };
+
+      if (pf.kind === 'ipad') {
+        modal.classList.add('mode-ipad');
+        if (topArrowLbl) topArrowLbl.textContent = '바로 위 주소창 옆 공유 아이콘을 눌러주세요';
+        titleEl.textContent = '아이패드 홈 화면에 앱 추가';
+        subEl.textContent = '주소창 없이 100% 넓은 풀화면 필기 앱으로 실행됩니다';
+        stepsEl.innerHTML = `
+          <div class="pc-pwa-step-row">
+            <span class="pc-pwa-step-num">1</span>
+            <span>우측 상단 주소창 옆 <span class="pc-pwa-inline-chip">${shareSvg} 공유</span> 아이콘을 누릅니다.</span>
+          </div>
+          <div class="pc-pwa-step-row">
+            <span class="pc-pwa-step-num">2</span>
+            <span>메뉴에서 <span class="pc-pwa-inline-chip">${addBoxSvg} 홈 화면에 추가</span> ➔ <strong>추가</strong>를 누르면 완료!</span>
+          </div>
+        `;
+        appendConfirmBtn();
+        return;
+      }
+
+      if (pf.kind === 'iphone') {
+        modal.classList.add('mode-iphone');
+        titleEl.textContent = '아이폰 홈 화면에 앱 추가';
+        subEl.textContent = '홈 화면 아이콘으로 1초 만에 풀화면으로 열 수 있습니다';
+        stepsEl.innerHTML = `
+          <div class="pc-pwa-step-row">
+            <span class="pc-pwa-step-num">1</span>
+            <span>Safari 주소창 바의 <span class="pc-pwa-inline-chip">${shareSvg} 공유</span> 아이콘을 누릅니다.</span>
+          </div>
+          <div class="pc-pwa-step-row">
+            <span class="pc-pwa-step-num">2</span>
+            <span>메뉴 아래쪽 <span class="pc-pwa-inline-chip">${addBoxSvg} 홈 화면에 추가</span> ➔ <strong>추가</strong>를 누르면 완료!</span>
+          </div>
+        `;
+        appendConfirmBtn();
+        return;
+      }
+
+      if (pf.kind === 'inapp-android') {
+        titleEl.textContent = '외부 브라우저(Chrome)로 열기';
+        subEl.textContent = '메신저 내부 창에서는 홈 화면 앱 설치가 제한됩니다';
+        stepsEl.innerHTML = `
+          <div class="pc-pwa-step-row">
+            <span class="pc-pwa-step-num">1</span>
+            <span>아래 <strong>Chrome으로 열기</strong>를 누르면 외부 브라우저로 바로 이동합니다.</span>
+          </div>
+          <div class="pc-pwa-step-row">
+            <span class="pc-pwa-step-num">2</span>
+            <span>이동한 창에서 다시 <strong>[☰ 메뉴 ➔ 앱 설치]</strong>를 눌러주세요.</span>
+          </div>
+        `;
+        appendCopyUrlBtn();
+        const btnExt = document.createElement('button');
+        btnExt.type = 'button';
+        btnExt.className = 'pc-pwa-btn-pri';
+        btnExt.textContent = 'Chrome으로 열기 ↗';
+        btnExt.onclick = () => {
+          const cleanUrl = 'https://penchat.net/';
+          if (pf.isKakao) {
+            window.location.href = `kakaotalk://web/openExternal?url=${encodeURIComponent(cleanUrl)}`;
+          } else {
+            window.location.href = 'intent://penchat.net/#Intent;scheme=https;package=com.android.chrome;end';
+          }
+        };
+        actionsEl.appendChild(btnExt);
+        return;
+      }
+
+      if (pf.kind === 'inapp-ios') {
+        titleEl.textContent = 'Safari 브라우저에서 열어주세요';
+        subEl.textContent = '메신저 내부 창에서는 홈 화면에 추가 메뉴가 숨겨져 있습니다';
+        stepsEl.innerHTML = `
+          <div class="pc-pwa-step-row">
+            <span class="pc-pwa-step-num">1</span>
+            <span>화면 구석의 공유 메뉴에서 <strong>[Safari로 열기]</strong>(또는 기본 브라우저로 열기)를 먼저 눌러주세요.</span>
+          </div>
+          <div class="pc-pwa-step-row">
+            <span class="pc-pwa-step-num">2</span>
+            <span>Safari에서 열리면 <span class="pc-pwa-inline-chip">${shareSvg} 공유</span> ➔ <span class="pc-pwa-inline-chip">${addBoxSvg} 홈 화면에 추가</span>를 누르면 완료!</span>
+          </div>
+        `;
+        appendCopyUrlBtn();
+        appendConfirmBtn();
+        return;
+      }
+
+      if (pf.kind === 'mac-safari') {
+        modal.classList.add('mode-ipad');
+        if (topArrowLbl) topArrowLbl.textContent = '우측 상단 Safari 공유 아이콘을 눌러주세요';
+        titleEl.textContent = 'Mac Dock에 앱 추가';
+        subEl.textContent = '독립된 전용 앱 창으로 언제든 바로 실행됩니다';
+        stepsEl.innerHTML = `
+          <div class="pc-pwa-step-row">
+            <span class="pc-pwa-step-num">1</span>
+            <span>Safari 우측 상단 <span class="pc-pwa-inline-chip">${shareSvg} 공유</span> 버튼(또는 상단 <strong>파일</strong> 메뉴)을 누릅니다.</span>
+          </div>
+          <div class="pc-pwa-step-row">
+            <span class="pc-pwa-step-num">2</span>
+            <span><strong>[Dock에 추가]</strong>를 선택하면 독립 앱으로 설치됩니다.</span>
+          </div>
+        `;
+        appendConfirmBtn();
+        return;
+      }
+
+      if (pf.kind === 'android') {
+        titleEl.textContent = '홈 화면에 앱 설치';
+        subEl.textContent = '홈 화면에 Penchat 앱 아이콘이 생성됩니다';
+        stepsEl.innerHTML = `
+          <div class="pc-pwa-step-row">
+            <span class="pc-pwa-step-num">1</span>
+            <span>브라우저 우측 상단(또는 하단) 메뉴 <strong>[⋮]</strong> 또는 <strong>[≡]</strong> 버튼을 누릅니다.</span>
+          </div>
+          <div class="pc-pwa-step-row">
+            <span class="pc-pwa-step-num">2</span>
+            <span><strong>[앱 설치]</strong> 또는 <strong>[홈 화면에 추가]</strong>를 선택하면 완료됩니다.</span>
+          </div>
+        `;
+        appendConfirmBtn();
+        return;
+      }
+
+      // 데스크톱 브라우저 폴백 (이미 설치된 상태거나 시크릿 모드 / Firefox 등)
+      titleEl.textContent = 'PC 바탕화면에 앱 설치';
+      subEl.textContent = '주소창 없이 독립된 풀화면 앱으로 실행됩니다';
+      stepsEl.innerHTML = `
+        <div class="pc-pwa-step-row">
+          <span class="pc-pwa-step-num">1</span>
+          <span>브라우저 주소창 우측 끝의 <span class="pc-pwa-inline-chip">${installMonitorSvg} 앱 설치</span> (이미 설치된 경우 <strong>앱에서 열기</strong>) 아이콘을 클릭하세요.</span>
+        </div>
+        <div class="pc-pwa-step-row">
+          <span class="pc-pwa-step-num">2</span>
+          <span>아이콘이 안 보이면 우측 상단 <strong>[⋮ 메뉴 ➔ 전송, 저장, 공유 ➔ 페이지를 앱으로 설치]</strong>에서 설치할 수 있습니다.</span>
+        </div>
+      `;
+      appendConfirmBtn();
     }
 
   }.prototype);

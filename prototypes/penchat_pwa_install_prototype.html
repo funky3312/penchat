@@ -1,0 +1,1900 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Penchat — [앱 설치] 버튼 위치 비교 & 아이패드/PC/안드로이드 설치 가이드 프로토타입</title>
+  <style>
+    :root {
+      --pc-accent-ink: #0f172a;
+      --pc-accent-ink-hover: #1e293b;
+      --pc-gp-active-bg: #e2e8f0;
+      --pc-gp-active-hover: #d8e1ec;
+      --pc-gp-active-border: #94a3b8;
+      --pc-surface-desk: #e7e7e9;
+      --pc-surface-subtle: #f8fafc;
+      --pc-surface-hover: #f1f5f9;
+      --pc-border-hairline: #e2e8f0;
+      --pc-border-control: #cbd5e1;
+      --pc-text-primary: #0f172a;
+      --pc-text-secondary: #334155;
+      --pc-text-muted: #64748b;
+      --pc-rec-red: #dc2626;
+      --pc-brand-blue: #2563eb;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif;
+      background: #0f172a;
+      color: var(--pc-text-primary);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* =========================================================================
+       상단 프로토타입 컨트롤 바 (시안 / 기기 / OS 설치동작 원클릭 비교)
+       ========================================================================= */
+    .proto-ctrl-header {
+      background: #0b1120;
+      color: #f8fafc;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 8px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+      z-index: 3000;
+    }
+
+    .ctrl-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .ctrl-badge {
+      font-size: 11px;
+      font-weight: 700;
+      color: #93c5fd;
+      background: rgba(37, 99, 235, 0.2);
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      padding: 2px 7px;
+      border-radius: 5px;
+      margin-right: 3px;
+      white-space: nowrap;
+    }
+
+    .ctrl-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #94a3b8;
+      margin-right: 2px;
+      white-space: nowrap;
+    }
+
+    .sim-chip {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      background: rgba(255, 255, 255, 0.06);
+      color: #cbd5e1;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: all 0.13s ease;
+    }
+
+    .sim-chip:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+    }
+
+    .sim-chip.active {
+      background: #2563eb;
+      border-color: #60a5fa;
+      color: #ffffff;
+      box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.25);
+    }
+
+    .sim-chip.os-chip.active {
+      background: #059669;
+      border-color: #34d399;
+    }
+
+    .sim-chip.state-chip.active {
+      background: #475569;
+      border-color: #94a3b8;
+    }
+
+    .sim-star {
+      color: #fbbf24;
+      font-size: 11px;
+    }
+
+    /* 현재 선택 시안 한 줄 코멘트 바 */
+    .proto-commentary {
+      background: #172033;
+      color: #e2e8f0;
+      font-size: 12px;
+      padding: 6px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .proto-commentary strong {
+      color: #93c5fd;
+    }
+
+    .installed-pill-indicator {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: #6ee7b7;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .installed-pill-indicator.is-visible {
+      display: inline-flex;
+    }
+
+    .btn-reset-sim {
+      background: transparent;
+      border: 1px solid rgba(110, 231, 183, 0.45);
+      color: #a7f3d0;
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-size: 10.5px;
+      cursor: pointer;
+    }
+
+    /* =========================================================================
+       시뮬레이션 디바이스 프레임 영역
+       ========================================================================= */
+    .proto-stage-outer {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 100%);
+    }
+
+    .device-frame {
+      position: relative;
+      background: var(--pc-surface-desk);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.12);
+      transition: width 0.24s cubic-bezier(0.16, 1, 0.3, 1), height 0.24s cubic-bezier(0.16, 1, 0.3, 1), border-radius 0.2s ease;
+    }
+
+    /* 뷰포트 프리셋 */
+    .device-frame.vp-studio {
+      width: min(1180px, 100%);
+      height: min(740px, 100%);
+      border-radius: 16px;
+    }
+
+    .device-frame.vp-ipad-portrait {
+      width: 720px;
+      max-width: 100%;
+      height: min(860px, 100%);
+      border-radius: 22px;
+      border: 6px solid #1e293b;
+    }
+
+    .device-frame.vp-phone {
+      width: 386px;
+      max-width: 100%;
+      height: min(780px, 100%);
+      border-radius: 30px;
+      border: 7px solid #1e293b;
+    }
+
+    /* =========================================================================
+       가짜 브라우저 주소창 (미설치 브라우저 상태 vs 설치 후 Standalone 앱 상태 체감용)
+       ========================================================================= */
+    .sim-browser-bar {
+      height: 36px;
+      background: #f1f5f9;
+      border-bottom: 1px solid #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      font-size: 12px;
+      color: #475569;
+      flex-shrink: 0;
+      z-index: 1500;
+    }
+
+    .device-frame.is-standalone-app .sim-browser-bar,
+    .device-frame.is-standalone-app .sim-iphone-bottom-bar {
+      display: none !important;
+    }
+
+    .sim-browser-left,
+    .sim-browser-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sim-traffic-dots {
+      display: inline-flex;
+      gap: 5px;
+      margin-right: 4px;
+    }
+
+    .sim-traffic-dots span {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #cbd5e1;
+    }
+
+    .sim-traffic-dots span:nth-child(1) { background: #f87171; }
+    .sim-traffic-dots span:nth-child(2) { background: #fbbf24; }
+    .sim-traffic-dots span:nth-child(3) { background: #34d399; }
+
+    .sim-url-pill {
+      height: 24px;
+      padding: 0 14px;
+      border-radius: 7px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #1e293b;
+      min-width: 170px;
+      justify-content: center;
+    }
+
+    .sim-safari-share-ico {
+      width: 28px;
+      height: 26px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #2563eb;
+      background: transparent;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+    }
+
+    .device-frame.guide-open.os-ipad .sim-safari-share-ico {
+      background: rgba(37, 99, 235, 0.14);
+      border-color: rgba(37, 99, 235, 0.45);
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.16);
+    }
+
+    /* 아이폰 하단 Safari 툴바 시뮬레이션 */
+    .sim-iphone-bottom-bar {
+      display: none;
+      height: 44px;
+      background: rgba(248, 250, 252, 0.96);
+      border-top: 1px solid #cbd5e1;
+      align-items: center;
+      justify-content: space-around;
+      padding: 0 16px;
+      color: #2563eb;
+      flex-shrink: 0;
+      z-index: 1500;
+    }
+
+    .device-frame.os-iphone .sim-iphone-bottom-bar {
+      display: flex;
+    }
+
+    .device-frame.guide-open.os-iphone .sim-iphone-share-target {
+      background: rgba(37, 99, 235, 0.14);
+      border-radius: 8px;
+      padding: 4px 10px;
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.16);
+    }
+
+    /* =========================================================================
+       실제 Penchat v2.0 스튜디오 영역
+       ========================================================================= */
+    .penchat-viewport {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--pc-surface-desk);
+    }
+
+    /* 상단 크롬 (#penchatTopChrome) */
+    .pc-top-chrome {
+      background: #ffffff;
+      z-index: 1200;
+      flex-shrink: 0;
+    }
+
+    .pc-action-bar {
+      height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      gap: 6px;
+      border-bottom: 1px solid var(--pc-border-hairline);
+    }
+
+    .pc-top-left,
+    .pc-top-right {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    /* 플로팅 스튜디오 모드 (PC / 패드 가로) */
+    .device-frame.vp-studio .pc-top-chrome {
+      height: 0;
+      background: transparent;
+    }
+
+    .device-frame.vp-studio .pc-action-bar {
+      height: 0;
+      padding: 0;
+      border-bottom: none;
+    }
+
+    .device-frame.vp-studio .pc-top-left {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      height: 42px;
+      padding: 0 5px;
+      background: rgba(255, 255, 255, 0.98);
+      border: 1px solid var(--pc-border-control);
+      border-radius: 12px;
+      box-shadow: 0 8px 20px -3px rgba(15, 23, 42, 0.09), 0 2px 6px rgba(15, 23, 42, 0.04);
+      gap: 3px;
+      z-index: 1210;
+    }
+
+    .device-frame.vp-studio .pc-top-right {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      height: 42px;
+      padding: 0 6px;
+      background: rgba(255, 255, 255, 0.98);
+      border: 1px solid var(--pc-border-control);
+      border-radius: 12px;
+      box-shadow: 0 8px 20px -3px rgba(15, 23, 42, 0.09), 0 2px 6px rgba(15, 23, 42, 0.04);
+      gap: 5px;
+      z-index: 1210;
+    }
+
+    .device-frame.vp-studio .pc-ink-bar,
+    .device-frame.vp-studio .pc-pan-clutch-dock,
+    .device-frame.vp-studio .pc-touch-cam-only {
+      display: none !important;
+    }
+
+    .device-frame:not(.vp-studio) .quick-pill-remote {
+      display: none !important;
+    }
+
+    /* 공통 상단 버튼 디자인 (실제 penchat.css 100% 동일) */
+    .pc-icon-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--pc-text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .pc-icon-btn:hover {
+      background: var(--pc-surface-hover);
+      color: var(--pc-text-primary);
+    }
+
+    .pc-v-sep {
+      width: 1px;
+      height: 16px;
+      background: var(--pc-border-hairline);
+      margin: 0 1px;
+    }
+
+    .pc-quick-import-btn {
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--pc-border-hairline);
+      background: var(--pc-surface-subtle);
+      color: var(--pc-text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .device-frame.vp-studio .pc-top-left .pc-quick-import-btn {
+      border-color: transparent;
+      background: transparent;
+    }
+
+    .device-frame.vp-studio .pc-top-left .pc-quick-import-btn:hover {
+      background: var(--pc-surface-hover);
+      border-color: var(--pc-border-hairline);
+    }
+
+    .pc-weapon-btn {
+      height: 31px;
+      padding: 0 11px;
+      border-radius: 8.5px;
+      font-size: 12.5px;
+      font-weight: 650;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .pc-weapon-rec {
+      background: #ffffff;
+      color: var(--pc-text-primary);
+      border: 1px solid rgba(203, 213, 225, 0.9);
+    }
+
+    .pc-rec-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--pc-rec-red);
+    }
+
+    .pc-weapon-live {
+      background: var(--pc-gp-active-bg);
+      color: var(--pc-text-primary);
+      border: 1px solid var(--pc-gp-active-border);
+    }
+
+    /* 스마트폰 세로 시 상단바 텍스트 압축 */
+    .device-frame.vp-phone .pc-import-lbl {
+      font-size: 11.5px;
+    }
+    .device-frame.vp-phone .pc-weapon-btn {
+      padding: 0 8px;
+      font-size: 11.5px;
+      gap: 4px;
+    }
+
+    /* 2단 고정 필기바 (세로 모드 전용) */
+    .pc-ink-bar {
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      border-bottom: 1px solid var(--pc-border-hairline);
+      background: #ffffff;
+      gap: 6px;
+    }
+
+    .pc-ink-scroll {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+    }
+
+    .pc-tool-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--pc-text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .pc-tool-btn.active {
+      background: var(--pc-gp-active-bg);
+      border-color: var(--pc-gp-active-border);
+      color: var(--pc-text-primary);
+    }
+
+    .pc-color-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.2);
+      flex-shrink: 0;
+    }
+
+    .pc-color-dot.active {
+      box-shadow: 0 0 0 2px #0f172a;
+    }
+
+    .pc-page-pill {
+      height: 27px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: 1px solid var(--pc-border-hairline);
+      background: var(--pc-surface-subtle);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--pc-text-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    /* 우측 미니 리모컨 (플로팅 스튜디오 전용) */
+    .quick-pill-remote {
+      position: absolute;
+      top: 66px;
+      right: 16px;
+      width: 82px;
+      background: rgba(255, 255, 255, 0.97);
+      border: 1px solid var(--pc-border-control);
+      border-radius: 14px;
+      padding: 7px;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.09);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 1100;
+    }
+
+    .pill-drag-bar {
+      height: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #94a3b8;
+      font-size: 10px;
+    }
+
+    .pill-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px;
+    }
+
+    .pill-cell {
+      height: 29px;
+      border-radius: 7px;
+      border: 1px solid var(--pc-border-hairline);
+      background: var(--pc-surface-subtle);
+      color: var(--pc-text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .pill-cell.active {
+      background: var(--pc-gp-active-bg);
+      border-color: var(--pc-gp-active-border);
+      color: var(--pc-text-primary);
+    }
+
+    .pill-colors {
+      display: flex;
+      justify-content: space-around;
+      padding: 3px 0;
+    }
+
+    /* 세로 모드 좌측 [필기] 클러치 버튼 */
+    .pc-pan-clutch-dock {
+      position: absolute;
+      left: 14px;
+      top: 110px;
+      z-index: 1150;
+    }
+
+    .pc-clutch-btn {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      border: 1px solid var(--pc-border-control);
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--pc-text-primary);
+    }
+
+    /* =========================================================================
+       캔버스 본문: [빈 첫 화면 (#penchatEmptyGuide)] vs [문서 필기 중 화면]
+       ========================================================================= */
+    .pc-stage-body {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* 빈 화면 4칸 시작 카드 */
+    .pc-empty-guide {
+      width: min(440px, calc(100% - 28px));
+      background: #ffffff;
+      border: 1px solid var(--pc-border-control);
+      border-radius: 15px;
+      padding: 18px 20px 20px;
+      box-shadow: 0 10px 28px -4px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+      z-index: 900;
+    }
+
+    .device-frame.board-working .pc-empty-guide {
+      display: none !important;
+    }
+
+    .pc-empty-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 13px;
+      min-height: 26px;
+    }
+
+    .pc-empty-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--pc-text-primary);
+    }
+
+    .pc-empty-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+    }
+
+    .device-frame.vp-phone .pc-empty-grid {
+      grid-template-columns: 1fr;
+      gap: 7px;
+    }
+
+    .pc-empty-tile {
+      height: 54px;
+      padding: 0 12px;
+      border-radius: 10.5px;
+      border: 1px solid rgba(203, 213, 225, 0.85);
+      background: var(--pc-surface-subtle);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .pc-empty-tile:hover {
+      background: var(--pc-gp-active-bg);
+      border-color: var(--pc-gp-active-border);
+    }
+
+    .pc-empty-ico {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: #ffffff;
+      border: 1px solid rgba(203, 213, 225, 0.8);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--pc-text-secondary);
+      flex-shrink: 0;
+    }
+
+    .pc-empty-name {
+      font-size: 13px;
+      font-weight: 650;
+      color: var(--pc-text-primary);
+    }
+
+    /* 문서 필기 중 시뮬레이션 시트 */
+    .mock-doc-sheet {
+      display: none;
+      width: min(640px, calc(100% - 44px));
+      height: min(540px, calc(100% - 36px));
+      background: #ffffff;
+      border-radius: 6px;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.1);
+      padding: 28px 32px;
+      position: relative;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .device-frame.board-working .mock-doc-sheet {
+      display: flex;
+    }
+
+    .mock-doc-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #1e293b;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 10px;
+    }
+
+    .mock-doc-line {
+      height: 10px;
+      border-radius: 5px;
+      background: #e2e8f0;
+      width: 92%;
+    }
+
+    .mock-doc-line.short { width: 64%; }
+    .mock-doc-line.mid { width: 78%; }
+
+    .mock-doc-box {
+      margin-top: 6px;
+      flex: 1;
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 10px;
+      background: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      color: #64748b;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .mock-red-ink {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    /* 좌상단 [☰ 메뉴] 팝오버 (모든 시안에서 메뉴 안에는 [앱으로 설치] 기본 포함!) */
+    .pc-menu-popover {
+      display: none;
+      position: absolute;
+      top: 58px;
+      left: 14px;
+      width: 204px;
+      background: #ffffff;
+      border: 1px solid var(--pc-border-control);
+      border-radius: 12px;
+      padding: 5px;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14);
+      z-index: 1600;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .device-frame:not(.vp-studio) .pc-menu-popover {
+      top: 48px;
+      left: 10px;
+    }
+
+    .pc-menu-popover.is-open {
+      display: flex;
+    }
+
+    .pc-pop-item {
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--pc-text-primary);
+      font-size: 12.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .pc-pop-item:hover {
+      background: var(--pc-surface-hover);
+    }
+
+    .pc-pop-item-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pc-pop-sep {
+      height: 1px;
+      background: var(--pc-border-hairline);
+      margin: 3px 4px;
+    }
+
+    .pc-pop-install-item {
+      color: #1d4ed8;
+      background: rgba(37, 99, 235, 0.05);
+    }
+
+    .pc-pop-install-item:hover {
+      background: rgba(37, 99, 235, 0.11);
+    }
+
+    /* 설치 완료(standalone) 상태면 모든 설치 버튼 자동 소멸! */
+    .device-frame.is-standalone-app .pwa-install-trigger,
+    .device-frame.is-standalone-app .pc-pop-install-wrap {
+      display: none !important;
+    }
+
+    /* =========================================================================
+       ★ 5가지 [앱 설치] 위치 시안 스타일 비교 ★
+       ========================================================================= */
+    .pwa-slot {
+      display: none;
+    }
+
+    /* 시안 하이라이트 링 (위치 식별이 잘 되도록 은은한 블루 펄스 표시) */
+    @keyframes slotPulse {
+      0%, 100% { box-shadow: 0 4px 14px rgba(37, 99, 235, 0.16), 0 0 0 0 rgba(37, 99, 235, 0.28); }
+      50% { box-shadow: 0 4px 14px rgba(37, 99, 235, 0.22), 0 0 0 5px rgba(37, 99, 235, 0); }
+    }
+
+    /* [시안 A] 좌하단 구석 슬림 플로팅 캡슐 (상단바 길이 증가 0px!) */
+    .device-frame.pos-a .slot-bottom-left {
+      display: inline-flex;
+    }
+
+    .slot-bottom-left {
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      z-index: 1180;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid var(--pc-border-control);
+      border-radius: 10px;
+      height: 34px;
+      padding: 0 4px 0 10px;
+      gap: 4px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+      animation: slotPulse 2.4s infinite;
+    }
+
+    .slot-bottom-left.is-dismissed {
+      display: none !important;
+    }
+
+    .btn-bl-install {
+      border: none;
+      background: transparent;
+      color: var(--pc-text-primary);
+      font-size: 12px;
+      font-weight: 650;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      height: 100%;
+      padding-right: 4px;
+    }
+
+    .btn-bl-install svg {
+      color: var(--pc-brand-blue);
+    }
+
+    .btn-bl-install:hover {
+      color: var(--pc-brand-blue);
+    }
+
+    .btn-bl-dismiss {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .btn-bl-dismiss:hover {
+      background: var(--pc-surface-hover);
+      color: var(--pc-text-primary);
+    }
+
+    /* [시안 B] 첫 화면 중앙 4칸 카드 우상단 칩 (+ 작업 중엔 [☰ 메뉴] 안) */
+    .device-frame.pos-b .slot-card-header {
+      display: inline-flex;
+    }
+
+    .slot-card-header {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(37, 99, 235, 0.3);
+      background: rgba(37, 99, 235, 0.06);
+      color: #1d4ed8;
+      font-size: 11.5px;
+      font-weight: 650;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      animation: slotPulse 2.4s infinite;
+      transition: background 0.14s ease;
+    }
+
+    .slot-card-header:hover {
+      background: rgba(37, 99, 235, 0.13);
+    }
+
+    /* [시안 C] 좌상단 [+ 자료추가] 옆 */
+    .device-frame.pos-c .slot-top-left {
+      display: inline-flex;
+    }
+
+    .btn-top-install-chip {
+      height: 31px;
+      padding: 0 9px;
+      border-radius: 8px;
+      border: 1px solid rgba(37, 99, 235, 0.32);
+      background: rgba(37, 99, 235, 0.06);
+      color: #1d4ed8;
+      font-size: 12px;
+      font-weight: 650;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      animation: slotPulse 2.4s infinite;
+    }
+
+    .btn-top-install-chip:hover {
+      background: rgba(37, 99, 235, 0.13);
+    }
+
+    .device-frame.vp-phone .slot-top-left .install-chip-lbl {
+      display: none;
+    }
+    .device-frame.vp-phone .slot-top-left {
+      padding: 0 7px;
+    }
+
+    /* [시안 D-1] 우상단 [⛶ 전체화면] 옆 — 아이콘만 (32x32) */
+    .device-frame.pos-d1 .slot-top-right-icon {
+      display: inline-flex;
+    }
+
+    .slot-top-right-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid rgba(37, 99, 235, 0.28);
+      background: rgba(37, 99, 235, 0.06);
+      color: #1d4ed8;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      animation: slotPulse 2.4s infinite;
+    }
+
+    .slot-top-right-icon:hover {
+      background: rgba(37, 99, 235, 0.14);
+    }
+
+    /* [시안 D-2] 우상단 [⛶ 전체화면] 옆 — 아이콘 + 글자 (바가 길어지는 정도 직접 비교) */
+    .device-frame.pos-d2 .slot-top-right-text {
+      display: inline-flex;
+    }
+
+    /* =========================================================================
+       ★ 클릭 시 뜨는 OS별 맞춤 앱 설치 모달 / 아이패드 화살표 포인팅 가이드 ★
+       ========================================================================= */
+    .pwa-guide-backdrop {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.36);
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
+      z-index: 2200;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .pwa-guide-backdrop.is-open {
+      display: flex;
+    }
+
+    /* 아이패드 Safari 전용: 우측 상단 공유 아이콘 바로 아래 포인팅 배치! */
+    .pwa-guide-backdrop.mode-ipad {
+      align-items: flex-start;
+      justify-content: flex-end;
+      padding-top: 14px;
+      padding-right: 16px;
+    }
+
+    /* 아이폰 Safari 전용: 하단 중앙 공유 아이콘 바로 위 포인팅 배치! */
+    .pwa-guide-backdrop.mode-iphone {
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 14px;
+    }
+
+    .pwa-guide-card {
+      position: relative;
+      width: min(360px, 100%);
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 22px 50px rgba(15, 23, 42, 0.26);
+      color: var(--pc-text-primary);
+      animation: popIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(6px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* 아이패드 우상단 포인팅 바운스 화살표 배지 */
+    .ipad-pointing-arrow {
+      display: none;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      margin-bottom: 8px;
+      color: #2563eb;
+      font-size: 12px;
+      font-weight: 750;
+      animation: bounceUpRight 1s ease-in-out infinite;
+    }
+
+    .pwa-guide-backdrop.mode-ipad .ipad-pointing-arrow {
+      display: flex;
+    }
+
+    @keyframes bounceUpRight {
+      0%, 100% { transform: translate(0, 0); }
+      50% { transform: translate(3px, -5px); }
+    }
+
+    /* 아이폰 하단 포인팅 바운스 화살표 배지 */
+    .iphone-pointing-arrow {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 10px;
+      color: #2563eb;
+      font-size: 12px;
+      font-weight: 750;
+      animation: bounceDown 1s ease-in-out infinite;
+    }
+
+    .pwa-guide-backdrop.mode-iphone .iphone-pointing-arrow {
+      display: flex;
+    }
+
+    @keyframes bounceDown {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(5px); }
+    }
+
+    .guide-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 13px;
+    }
+
+    .guide-brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .guide-app-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      flex-shrink: 0;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
+    }
+
+    .guide-head-title {
+      font-size: 14.5px;
+      font-weight: 750;
+      color: #0f172a;
+      line-height: 1.25;
+    }
+
+    .guide-head-sub {
+      font-size: 11.5px;
+      color: #64748b;
+      margin-top: 2px;
+    }
+
+    .guide-close-x {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: none;
+      background: #f1f5f9;
+      color: #475569;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .guide-close-x:hover {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+
+    .guide-steps-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .guide-step-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      color: #1e293b;
+      line-height: 1.4;
+    }
+
+    .guide-step-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 750;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .ios-inline-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      font-weight: 700;
+      font-size: 12px;
+      color: #0f172a;
+      vertical-align: middle;
+    }
+
+    .ios-inline-chip svg {
+      color: #2563eb;
+    }
+
+    .guide-action-row {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .btn-guide-secondary {
+      height: 34px;
+      padding: 0 13px;
+      border-radius: 9px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-size: 12.5px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .btn-guide-primary {
+      height: 34px;
+      padding: 0 15px;
+      border-radius: 9px;
+      border: none;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-guide-primary:hover {
+      background: #1d4ed8;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. 상단 시뮬레이터 제어 바 -->
+  <header class="proto-ctrl-header">
+    <div class="ctrl-row">
+      <div class="ctrl-group">
+        <span class="ctrl-badge">1. 버튼 위치 비교</span>
+        <button type="button" class="sim-chip pos-chip active" data-pos="pos-a">
+          <span class="sim-star">★</span> A. 좌하단 구석 캡슐 (상단바 0px)
+        </button>
+        <button type="button" class="sim-chip pos-chip" data-pos="pos-b">
+          <span class="sim-star">★</span> B. 첫 화면 카드 우상단 + [☰ 메뉴]
+        </button>
+        <button type="button" class="sim-chip pos-chip" data-pos="pos-c">
+          C. 좌상단 [+ 자료추가] 옆
+        </button>
+        <button type="button" class="sim-chip pos-chip" data-pos="pos-d1">
+          D-1. 우상단 [⛶] 옆 (아이콘만)
+        </button>
+        <button type="button" class="sim-chip pos-chip" data-pos="pos-d2">
+          D-2. 우상단 [⛶] 옆 (글자 포함·길이 비교)
+        </button>
+      </div>
+    </div>
+
+    <div class="ctrl-row">
+      <div class="ctrl-group">
+        <span class="ctrl-label">2. 화면 크기:</span>
+        <button type="button" class="sim-chip vp-chip active" data-vp="vp-studio">💻 PC / 아이패드 가로</button>
+        <button type="button" class="sim-chip vp-chip" data-vp="vp-ipad-portrait">📱 아이패드 세로</button>
+        <button type="button" class="sim-chip vp-chip" data-vp="vp-phone">📱 스마트폰 세로</button>
+
+        <span class="ctrl-label" style="margin-left:8px;">화면 상태:</span>
+        <button type="button" class="sim-chip state-chip active" data-board="empty">첫 진입 (자료추가 카드)</button>
+        <button type="button" class="sim-chip state-chip" data-board="working">문서 필기 중</button>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-badge" style="background:rgba(16,185,129,0.18);border-color:rgba(52,211,153,0.4);color:#6ee7b7;">3. 클릭 시 OS 동작 체험</span>
+        <button type="button" class="sim-chip os-chip active" data-os="os-ipad">🍎 아이패드 Safari</button>
+        <button type="button" class="sim-chip os-chip" data-os="os-desktop">💻 PC / 안드로이드 (원클릭)</button>
+        <button type="button" class="sim-chip os-chip" data-os="os-iphone">📱 아이폰 Safari</button>
+        <button type="button" class="sim-chip os-chip" data-os="os-kakao">💬 카톡 인앱 브라우저</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 시안 설명 한 줄 요약 -->
+  <div class="proto-commentary">
+    <div id="lblCommentary">
+      <strong>[시안 A · 좌하단 구석 캡슐]</strong> 우상단 바 길이는 <strong>1px도 안 늘어나고</strong>, 오른손 필기 손날이 안 닿는 좌하단 빈 구석에 조용히 위치합니다. (✕로 닫아도 [☰ 메뉴]에서 언제든 설치 가능 / 앱 설치 후엔 자동 소멸)
+    </div>
+    <div class="installed-pill-indicator" id="installedBadge">
+      <span>✓ 앱 설치 완료 (주소창·설치버튼 자동 소멸됨!)</span>
+      <button type="button" class="btn-reset-sim" id="btnResetBrowserMode">미설치 상태로 되돌리기</button>
+    </div>
+  </div>
+
+  <!-- 2. 디바이스 뷰포트 시뮬레이션 스테이지 -->
+  <main class="proto-stage-outer">
+    <div class="device-frame vp-studio pos-a os-ipad" id="deviceFrame">
+
+      <!-- 브라우저 상단 주소창 시뮬레이션 (아이패드 공유 아이콘 위치 확인 & 앱 설치 시 주소창 사라짐 체감용) -->
+      <div class="sim-browser-bar">
+        <div class="sim-browser-left">
+          <div class="sim-traffic-dots"><span></span><span></span><span></span></div>
+          <span style="font-size:11px;color:#64748b;" id="lblSimBrowserName">iPad Safari</span>
+        </div>
+        <div class="sim-url-pill">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>penchat.net</span>
+        </div>
+        <div class="sim-browser-right">
+          <span class="sim-safari-share-ico" id="icoTopSafariShare" title="Safari 공유 버튼">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
+              <polyline points="16 6 12 2 8 6"/>
+              <line x1="12" y1="2" x2="12" y2="15"/>
+            </svg>
+          </span>
+        </div>
+      </div>
+
+      <!-- 실제 Penchat v2.0 스튜디오 화면 -->
+      <div class="penchat-viewport" id="penchatViewport">
+
+        <!-- 상단 크롬 -->
+        <div class="pc-top-chrome">
+          <div class="pc-action-bar">
+            <!-- 좌상단 바: [☰ | + 자료추가 | (시안 C 위치)] -->
+            <div class="pc-top-left">
+              <button type="button" class="pc-icon-btn" id="btnMenuToggle" title="메뉴 열기 (메뉴 안에도 [앱으로 설치] 포함)">
+                <svg width="17.5" height="17.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+              </button>
+              <div class="pc-v-sep"></div>
+              <button type="button" class="pc-quick-import-btn" id="btnAddMediaSim">
+                <svg width="14.5" height="14.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                <span class="pc-import-lbl">자료추가</span>
+              </button>
+              <button type="button" class="pc-quick-import-btn pc-touch-cam-only">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                <span class="pc-import-lbl">촬영</span>
+              </button>
+
+              <!-- ★ [시안 C] 좌상단 [+ 자료추가] 옆 배치 ★ -->
+              <button type="button" class="pwa-slot slot-top-left btn-top-install-chip pwa-install-trigger" title="앱으로 설치">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 8v6"/><path d="m9.5 11.5 2.5 2.5 2.5-2.5"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                <span class="install-chip-lbl">앱 설치</span>
+              </button>
+            </div>
+
+            <!-- 우상단 바: [녹화 | 화면공유 | ⋯ | ⛶ | (시안 D-1 / D-2 위치)] -->
+            <div class="pc-top-right">
+              <button type="button" class="pc-weapon-btn pc-weapon-rec">
+                <span class="pc-rec-dot"></span>
+                <span>녹화</span>
+              </button>
+              <button type="button" class="pc-weapon-btn pc-weapon-live">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></svg>
+                <span>화면공유</span>
+              </button>
+              <button type="button" class="pc-icon-btn" title="필기 링크 복사 · 저장">
+                <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/><circle cx="5" cy="12" r="1.2" fill="currentColor"/></svg>
+              </button>
+              <button type="button" class="pc-icon-btn" title="전체화면 전환">
+                <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+              </button>
+
+              <!-- ★ [시안 D-1] 우상단 [⛶] 옆 (32px 아이콘만) ★ -->
+              <button type="button" class="pwa-slot slot-top-right-icon pwa-install-trigger" title="앱 설치 (바탕화면 · 홈 화면에 추가)">
+                <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 8v6"/><path d="m9.5 11.5 2.5 2.5 2.5-2.5"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+              </button>
+
+              <!-- ★ [시안 D-2] 우상단 [⛶] 옆 (아이콘 + 텍스트: 바가 길어지는 정도 비교용) ★ -->
+              <button type="button" class="pwa-slot slot-top-right-text btn-top-install-chip pwa-install-trigger" title="앱 설치">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 8v6"/><path d="m9.5 11.5 2.5 2.5 2.5-2.5"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                <span>앱 설치</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 세로 모드 전용 2단 필기바 -->
+          <div class="pc-ink-bar">
+            <div class="pc-ink-scroll">
+              <span class="pc-tool-btn active">
+                <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
+              </span>
+              <span class="pc-tool-btn">
+                <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
+              </span>
+              <span class="pc-tool-btn">
+                <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+              </span>
+              <span class="pc-tool-btn">
+                <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L13.8 2.4c.8-.8 2-.8 2.8 0L21 6.8c.8.8.8 2 0 2.8L11 19.6"/></svg>
+              </span>
+              <div class="pc-v-sep"></div>
+              <span class="pc-color-dot active" style="background:#dc2626;"></span>
+              <span class="pc-color-dot" style="background:#2563eb;"></span>
+              <span class="pc-color-dot" style="background:#18181b;"></span>
+            </div>
+            <span class="pc-page-pill">1 / 1 ▾</span>
+          </div>
+        </div>
+
+        <!-- 좌상단 [☰ 메뉴] 팝오버 -->
+        <div class="pc-menu-popover" id="menuPopover">
+          <button type="button" class="pc-pop-item" id="btnPopNewBoard">
+            <span class="pc-pop-item-left">
+              <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+              <span>새 보드</span>
+            </span>
+          </button>
+          <button type="button" class="pc-pop-item">
+            <span class="pc-pop-item-left">
+              <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+              <span>클라우드 보관함</span>
+            </span>
+          </button>
+          <div class="pc-pop-sep"></div>
+          <button type="button" class="pc-pop-item">
+            <span class="pc-pop-item-left">
+              <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/></svg>
+              <span>배경 · 펜 스타일</span>
+            </span>
+          </button>
+          <button type="button" class="pc-pop-item">
+            <span class="pc-pop-item-left">
+              <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+              <span>환경 설정</span>
+            </span>
+          </button>
+          <!-- 모든 시안 공통: [☰ 메뉴] 하단에 항상 앱 설치 항목 내장 (설치 완료 시 자동 소멸) -->
+          <div class="pc-pop-install-wrap">
+            <div class="pc-pop-sep"></div>
+            <button type="button" class="pc-pop-item pc-pop-install-item pwa-install-trigger" style="width:100%;">
+              <span class="pc-pop-item-left">
+                <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 8v6"/><path d="m9.5 11.5 2.5 2.5 2.5-2.5"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                <span>앱으로 설치</span>
+              </span>
+              <span style="font-size:10.5px;color:#2563eb;font-weight:700;">전체화면</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 우측 미니 리모컨 (PC · 아이패드 가로 전용) -->
+        <aside class="quick-pill-remote">
+          <div class="pill-drag-bar">•••</div>
+          <div class="pill-grid-2">
+            <div class="pill-cell active">펜</div>
+            <div class="pill-cell">이동</div>
+            <div class="pill-cell">↩</div>
+            <div class="pill-cell">↪</div>
+          </div>
+          <div class="pill-colors">
+            <span class="pc-color-dot active" style="background:#dc2626;width:15px;height:15px;"></span>
+            <span class="pc-color-dot" style="background:#2563eb;width:15px;height:15px;"></span>
+            <span class="pc-color-dot" style="background:#18181b;width:15px;height:15px;"></span>
+          </div>
+          <div class="pill-grid-2" style="grid-template-columns:1fr 1.3fr 1fr;">
+            <div class="pill-cell">−</div>
+            <div class="pill-cell" style="font-size:10px;">100%</div>
+            <div class="pill-cell">+</div>
+          </div>
+        </aside>
+
+        <!-- 세로 모드 좌측 [필기] 플로팅 토글 -->
+        <div class="pc-pan-clutch-dock">
+          <div class="pc-clutch-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
+            <span>필기</span>
+          </div>
+        </div>
+
+        <!-- 스튜디오 메인 캔버스 영역 -->
+        <div class="pc-stage-body">
+
+          <!-- 1) 빈 첫 화면 4칸 시작 카드 -->
+          <div class="pc-empty-guide">
+            <div class="pc-empty-head">
+              <div class="pc-empty-title">자료 추가</div>
+
+              <!-- ★ [시안 B] 첫 화면 카드 헤더 우상단 칩 배치 ★ -->
+              <button type="button" class="pwa-slot slot-card-header pwa-install-trigger" title="바탕화면 · 홈 화면에 앱으로 설치">
+                <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 8v6"/><path d="m9.5 11.5 2.5 2.5 2.5-2.5"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                <span>앱으로 설치</span>
+              </button>
+            </div>
+
+            <div class="pc-empty-grid">
+              <div class="pc-empty-tile" data-enter-work="1">
+                <span class="pc-empty-ico">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                </span>
+                <span class="pc-empty-name">붙여넣기</span>
+              </div>
+              <div class="pc-empty-tile" data-enter-work="1">
+                <span class="pc-empty-ico">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                </span>
+                <span class="pc-empty-name">파일 열기</span>
+              </div>
+              <div class="pc-empty-tile" data-enter-work="1">
+                <span class="pc-empty-ico">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+                </span>
+                <span class="pc-empty-name">클라우드 보관함</span>
+              </div>
+              <div class="pc-empty-tile" data-enter-work="1">
+                <span class="pc-empty-ico">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
+                </span>
+                <span class="pc-empty-name">빈 화면 시작</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2) 문서 필기 중 화면 시뮬레이션 -->
+          <div class="mock-doc-sheet">
+            <div class="mock-doc-title">2027학년도 수학 모의문항 / 업무 시안 검토서.pdf</div>
+            <div class="mock-doc-line"></div>
+            <div class="mock-doc-line mid"></div>
+            <div class="mock-doc-line short"></div>
+            <div class="mock-doc-box">
+              <span>문서 필기 중 화면 (캔버스 가림 여부 확인)</span>
+              <svg class="mock-red-ink" viewBox="0 0 500 260" fill="none">
+                <path d="M 85 155 C 125 90, 210 75, 295 135 S 410 175, 435 95" stroke="#dc2626" stroke-width="3.2" stroke-linecap="round"/>
+                <circle cx="295" cy="135" r="24" stroke="#dc2626" stroke-width="2.6" stroke-dasharray="5 4"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- ★ [시안 A] 좌하단 구석 독립 슬림 캡슐 (상단바 변화 0px · 오른손 필기 간섭 0%) ★ -->
+        <div class="pwa-slot slot-bottom-left pwa-install-trigger-wrap" id="bottomLeftCapsule">
+          <button type="button" class="btn-bl-install pwa-install-trigger" title="바탕화면 · 아이패드 홈 화면에 앱으로 추가">
+            <svg width="14.5" height="14.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 8v6"/><path d="m9.5 11.5 2.5 2.5 2.5-2.5"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+            <span>앱 설치</span>
+          </button>
+          <button type="button" class="btn-bl-dismiss" id="btnDismissBottomLeft" title="숨기기 ([☰ 메뉴]에서 언제든 다시 설치 가능)">
+            <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <!-- ★ 클릭 시 기기별로 분기되는 스마트 설치 모달 / 아이패드 화살표 포인팅 오버레이 ★ -->
+        <div class="pwa-guide-backdrop" id="pwaModalBackdrop">
+          <div class="pwa-guide-card">
+            <!-- 아이패드 Safari 전용 우상단 포인팅 화살표 -->
+            <div class="ipad-pointing-arrow">
+              <span>바로 위 Safari 공유 아이콘을 눌러주세요</span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
+            </div>
+
+            <div class="guide-card-head">
+              <div class="guide-brand-row">
+                <!-- Penchat 공식 사선 펜촉 P 아이콘 -->
+                <svg class="guide-app-icon" viewBox="0 0 120 120">
+                  <defs>
+                    <linearGradient id="pg" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#2563EB"/>
+                      <stop offset="100%" stop-color="#4338CA"/>
+                    </linearGradient>
+                  </defs>
+                  <rect width="120" height="120" rx="26" fill="url(#pg)"/>
+                  <g transform="skewX(-12) translate(11.2, -1)">
+                    <path fill="#FFFFFF" fill-rule="evenodd" d="M40 27 H68 C83 27 93 36.5 93 50.5 C93 64.5 83 74 68 74 H54 V84 L40 97 V27 Z M54 40 V61 H66.5 C74 61 78.5 56.5 78.5 50.5 C78.5 44.5 74 40 66.5 40 H54 Z"/>
+                  </g>
+                </svg>
+                <div>
+                  <div class="guide-head-title" id="guideModalTitle">아이패드 홈 화면에 앱 추가</div>
+                  <div class="guide-head-sub" id="guideModalSub">주소창 없이 넓은 100% 풀화면 앱으로 실행됩니다</div>
+                </div>
+              </div>
+              <button type="button" class="guide-close-x" id="btnCloseGuideX" aria-label="닫기">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+
+            <div class="guide-steps-box" id="guideModalBody"></div>
+
+            <div class="guide-action-row" id="guideModalActions"></div>
+
+            <!-- 아이폰 Safari 전용 하단 포인팅 화살표 -->
+            <div class="iphone-pointing-arrow">
+              <span>바로 아래 Safari 공유 아이콘을 눌러주세요</span>
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 아이폰 하단 Safari 바 시뮬레이션 -->
+      <div class="sim-iphone-bottom-bar">
+        <span style="color:#94a3b8;">‹</span>
+        <span style="color:#94a3b8;">›</span>
+        <span class="sim-iphone-share-target">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
+            <polyline points="16 6 12 2 8 6"/>
+            <line x1="12" y1="2" x2="12" y2="15"/>
+          </svg>
+        </span>
+        <span style="color:#94a3b8;">📖</span>
+        <span style="color:#94a3b8;">⧉</span>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    const frame = document.getElementById('deviceFrame');
+    const lblCommentary = document.getElementById('lblCommentary');
+    const lblSimBrowserName = document.getElementById('lblSimBrowserName');
+    const menuPopover = document.getElementById('menuPopover');
+    const bottomLeftCapsule = document.getElementById('bottomLeftCapsule');
+    const pwaModalBackdrop = document.getElementById('pwaModalBackdrop');
+    const guideModalTitle = document.getElementById('guideModalTitle');
+    const guideModalSub = document.getElementById('guideModalSub');
+    const guideModalBody = document.getElementById('guideModalBody');
+    const guideModalActions = document.getElementById('guideModalActions');
+    const installedBadge = document.getElementById('installedBadge');
+
+    let currentPos = 'pos-a';
+    let currentVp = 'vp-studio';
+    let currentOs = 'os-ipad';
+    let isBoardWorking = false;
+
+    const COMMENTARIES = {
+      'pos-a': '<strong>[시안 A · 좌하단 구석 캡슐 ⭐추천]</strong> 상단바 길이는 <strong>1px도 늘어나지 않고</strong>, 오른손 필기 손날이 안 닿는 좌하단 빈 구석에 조용히 위치합니다. (✕로 숨겨도 [☰ 메뉴]에서 설치 가능 / 앱 설치 후엔 자동 소멸)',
+      'pos-b': '<strong>[시안 B · 첫 화면 카드 우상단 + ☰메뉴 ⭐추천]</strong> 상단바도 그대로, 필기 캔버스 구석 버튼도 <strong>0개</strong>입니다. 첫 화면 [자료 추가] 카드에서만 유도하고 필기를 시작하면 즉시 사라집니다. (작업 중엔 좌상단 [☰] 메뉴에서 설치)',
+      'pos-c': '<strong>[시안 C · 좌상단 +자료추가 옆]</strong> 우상단 긴 바 대신 버튼이 적은 좌상단 캡슐에 둔 형태입니다. PC에서는 깔끔하지만 스마트폰 세로에서는 [+자료추가 | 촬영] 옆이라 공간이 다소 타이트해집니다.',
+      'pos-d1': '<strong>[시안 D-1 · 우상단 ⛶ 옆 아이콘만]</strong> 글자 없이 32×32px 아이콘만 추가해 바 길이 증가를 최소화(+36px)한 형태입니다. 단, 아이콘만으로는 앱 설치인지 직관성이 살짝 약할 수 있습니다.',
+      'pos-d2': '<strong>[시안 D-2 · 우상단 ⛶ 옆 글자 포함]</strong> 대표님이 우려하신 케이스입니다. 확실히 눈에 띄지만 우상단 바가 길어지고 스마트폰 세로 화면에서는 상단바가 빡빡해집니다.'
+    };
+
+    const BROWSER_LABELS = {
+      'os-ipad': 'iPad Safari',
+      'os-desktop': 'Chrome / Edge (Windows · Mac · Android)',
+      'os-iphone': 'iPhone Safari',
+      'os-kakao': '카카오톡 인앱 브라우저'
+    };
+
+    function syncFrameClasses() {
+      const isStandalone = frame.classList.contains('is-standalone-app');
+      frame.className = `device-frame ${currentVp} ${currentPos} ${currentOs}` +
+        (isBoardWorking ? ' board-working' : '') +
+        (isStandalone ? ' is-standalone-app' : '');
+      lblCommentary.innerHTML = COMMENTARIES[currentPos] || '';
+      lblSimBrowserName.textContent = BROWSER_LABELS[currentOs] || 'Browser';
+    }
+
+    // 1) 위치 시안 전환
+    document.querySelectorAll('.pos-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.pos-chip').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentPos = btn.dataset.pos;
+        bottomLeftCapsule.classList.remove('is-dismissed');
+        // 시안 B 선택 시 카드에서 바로 보이도록 첫 진입 화면으로 자동 전환
+        if (currentPos === 'pos-b' && isBoardWorking) {
+          setBoardState(false);
+        }
+        closeGuideModal();
+        syncFrameClasses();
+      });
+    });
+
+    // 2) 기기 뷰포트 전환
+    document.querySelectorAll('.vp-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.vp-chip').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentVp = btn.dataset.vp;
+        if (currentVp === 'vp-phone' && currentOs === 'os-ipad') {
+          selectOs('os-iphone');
+        } else if (currentVp === 'vp-ipad-portrait' && currentOs === 'os-iphone') {
+          selectOs('os-ipad');
+        }
+        closeGuideModal();
+        syncFrameClasses();
+      });
+    });
+
+    // 3) 화면 상태 (빈 첫 화면 vs 문서 필기 중)
+    function setBoardState(working) {
+      isBoardWorking = working;
+      document.querySelectorAll('.state-chip').forEach(b => {
+        b.classList.toggle('active', (b.dataset.board === 'working') === working);
+      });
+      syncFrameClasses();
+    }
+
+    document.querySelectorAll('.state-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        setBoardState(btn.dataset.board === 'working');
+      });
+    });
+
+    document.querySelectorAll('[data-enter-work]').forEach(tile => {
+      tile.addEventListener('click', () => setBoardState(true));
+    });
+
+    document.getElementById('btnPopNewBoard').addEventListener('click', () => {
+      menuPopover.classList.remove('is-open');
+      setBoardState(false);
+    });
+
+    // 4) OS 시뮬레이션 모드 선택
+    function selectOs(osKey) {
+      currentOs = osKey;
+      document.querySelectorAll('.os-chip').forEach(b => {
+        b.classList.toggle('active', b.dataset.os === osKey);
+      });
+      syncFrameClasses();
+    }
+
+    document.querySelectorAll('.os-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectOs(btn.dataset.os);
+        if (pwaModalBackdrop.classList.contains('is-open')) {
+          openInstallExperience();
+        }
+      });
+    });
+
+    // 좌상단 [☰ 메뉴] 열기/닫기
+    document.getElementById('btnMenuToggle').addEventListener('click', (e) => {
+      e.stopPropagation();
+      menuPopover.classList.toggle('is-open');
+    });
+
+    document.getElementById('penchatViewport').addEventListener('click', (e) => {
+      if (!e.target.closest('#menuPopover') && !e.target.closest('#btnMenuToggle')) {
+        menuPopover.classList.remove('is-open');
+      }
+    });
+
+    // 시안 A 좌하단 [✕] 닫기 체험
+    document.getElementById('btnDismissBottomLeft').addEventListener('click', (e) => {
+      e.stopPropagation();
+      bottomLeftCapsule.classList.add('is-dismissed');
+    });
+
+    // [앱 설치] 클릭 시 OS별 실제 동작 시뮬레이션 오픈!
+    function openInstallExperience() {
+      menuPopover.classList.remove('is-open');
+      pwaModalBackdrop.className = 'pwa-guide-backdrop is-open';
+      frame.classList.add('guide-open');
+
+      const shareSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>`;
+      const plusBoxSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="4"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>`;
+
+      if (currentOs === 'os-desktop') {
+        guideModalTitle.textContent = 'Penchat 앱을 설치하시겠습니까?';
+        guideModalSub.textContent = 'penchat.net · Chrome/Edge 공식 원클릭 앱 설치 창';
+        guideModalBody.innerHTML = `
+          <div class="guide-step-row">
+            <span>바탕화면과 작업표시줄(안드로이드는 홈 화면)에 <strong>Penchat</strong> 아이콘이 즉시 생성되며, 주소창 없이 독립된 풀화면 앱으로 빠르게 실행됩니다.</span>
+          </div>
+        `;
+        guideModalActions.innerHTML = `
+          <button type="button" class="btn-guide-secondary" onclick="closeGuideModal()">취소</button>
+          <button type="button" class="btn-guide-primary" onclick="simulateCompleteInstall()">설치 (클릭 시 앱 모드 체험)</button>
+        `;
+      } else if (currentOs === 'os-ipad') {
+        pwaModalBackdrop.classList.add('mode-ipad');
+        guideModalTitle.textContent = '아이패드 홈 화면에 앱 추가';
+        guideModalSub.textContent = '주소창 없이 100% 넓은 풀화면 필기 앱으로 실행됩니다';
+        guideModalBody.innerHTML = `
+          <div class="guide-step-row">
+            <span class="guide-step-num">1</span>
+            <span>우측 상단 주소창 옆 <span class="ios-inline-chip">${shareSvg} 공유</span> 아이콘을 누릅니다.</span>
+          </div>
+          <div class="guide-step-row">
+            <span class="guide-step-num">2</span>
+            <span>메뉴에서 <span class="ios-inline-chip">${plusBoxSvg} 홈 화면에 추가</span> ➔ <strong>[추가]</strong>를 누르면 끝!</span>
+          </div>
+        `;
+        guideModalActions.innerHTML = `
+          <button type="button" class="btn-guide-secondary" onclick="simulateCompleteInstall()">설치 후 앱 화면 미리보기</button>
+          <button type="button" class="btn-guide-primary" onclick="closeGuideModal()">확인</button>
+        `;
+      } else if (currentOs === 'os-iphone') {
+        pwaModalBackdrop.classList.add('mode-iphone');
+        guideModalTitle.textContent = '아이폰 홈 화면에 앱 추가';
+        guideModalSub.textContent = '언제든 홈 화면에서 1초 만에 바로 열 수 있습니다';
+        guideModalBody.innerHTML = `
+          <div class="guide-step-row">
+            <span class="guide-step-num">1</span>
+            <span>화면 하단 바의 <span class="ios-inline-chip">${shareSvg} 공유</span> 아이콘을 누릅니다.</span>
+          </div>
+          <div class="guide-step-row">
+            <span class="guide-step-num">2</span>
+            <span>아래로 내려 <span class="ios-inline-chip">${plusBoxSvg} 홈 화면에 추가</span>를 누르면 완료!</span>
+          </div>
+        `;
+        guideModalActions.innerHTML = `
+          <button type="button" class="btn-guide-primary" onclick="closeGuideModal()">확인</button>
+        `;
+      } else if (currentOs === 'os-kakao') {
+        guideModalTitle.textContent = '외부 브라우저(Safari · Chrome)로 열기';
+        guideModalSub.textContent = '카카오톡 내부 창에서는 홈 화면 앱 추가가 제한됩니다';
+        guideModalBody.innerHTML = `
+          <div class="guide-step-row">
+            <span class="guide-step-num">1</span>
+            <span>안드로이드는 아래 버튼 클릭 시 <strong>Chrome으로 즉시 이동</strong>합니다.</span>
+          </div>
+          <div class="guide-step-row">
+            <span class="guide-step-num">2</span>
+            <span>아이패드·아이폰은 우측 하단(또는 상단) 공유 메뉴에서 <strong>[Safari로 열기]</strong>를 눌러주세요.</span>
+          </div>
+        `;
+        guideModalActions.innerHTML = `
+          <button type="button" class="btn-guide-secondary" onclick="closeGuideModal()">닫기</button>
+          <button type="button" class="btn-guide-primary" onclick="selectOs('os-ipad');openInstallExperience();">Safari로 열었다고 가정 ↗</button>
+        `;
+      }
+    }
+
+    function closeGuideModal() {
+      pwaModalBackdrop.classList.remove('is-open', 'mode-ipad', 'mode-iphone');
+      frame.classList.remove('guide-open');
+    }
+
+    function simulateCompleteInstall() {
+      closeGuideModal();
+      frame.classList.add('is-standalone-app');
+      installedBadge.classList.add('is-visible');
+    }
+
+    document.getElementById('btnResetBrowserMode').addEventListener('click', () => {
+      frame.classList.remove('is-standalone-app');
+      installedBadge.classList.remove('is-visible');
+      bottomLeftCapsule.classList.remove('is-dismissed');
+    });
+
+    document.querySelectorAll('.pwa-install-trigger').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openInstallExperience();
+      });
+    });
+
+    document.getElementById('btnCloseGuideX').addEventListener('click', closeGuideModal);
+    pwaModalBackdrop.addEventListener('click', (e) => {
+      if (e.target === pwaModalBackdrop) closeGuideModal();
+    });
+
+    window.closeGuideModal = closeGuideModal;
+    window.simulateCompleteInstall = simulateCompleteInstall;
+    window.selectOs = selectOs;
+    window.openInstallExperience = openInstallExperience;
+  </script>
+</body>
+</html>
