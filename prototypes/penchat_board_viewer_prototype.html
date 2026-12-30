@@ -1,0 +1,1804 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Penchat — 초심플 1장 보드 & 자동 매칭 Tap-to-Hear 프로토타입</title>
+  <style>
+    :root {
+      --pc-ink: #0f172a;
+      --pc-desk: #e5e7eb;
+      --pc-border: #cbd5e1;
+      --pc-blue: #2563eb;
+      --pc-red: #dc2626;
+      --pc-green: #059669;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      background: #0b1120;
+      color: var(--pc-ink);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    /* =========================================================================
+       상단 시뮬레이터 컨트롤 바 (단 1줄로 슬림화)
+       ========================================================================= */
+    .proto-bar {
+      background: #0f172a;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+      z-index: 2000;
+    }
+
+    .proto-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .proto-tag {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #93c5fd;
+      background: rgba(37, 99, 235, 0.2);
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+
+    .sim-btn {
+      height: 26px;
+      padding: 0 9px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      background: rgba(255, 255, 255, 0.05);
+      color: #cbd5e1;
+      font-size: 11.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: all 0.12s;
+    }
+
+    .sim-btn:hover {
+      background: rgba(255, 255, 255, 0.13);
+      color: #fff;
+    }
+
+    .sim-btn.active {
+      background: #2563eb;
+      border-color: #60a5fa;
+      color: #fff;
+    }
+
+    .sim-btn.is-locked {
+      background: #dc2626;
+      border-color: #f87171;
+      color: #fff;
+    }
+
+    .sim-sep {
+      width: 1px;
+      height: 14px;
+      background: rgba(255, 255, 255, 0.15);
+      margin: 0 3px;
+    }
+
+    /* =========================================================================
+       시뮬레이션 디바이스 프레임
+       ========================================================================= */
+    .stage-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #1e293b 0%, #090d16 100%);
+    }
+
+    .device-frame {
+      position: relative;
+      background: #dfe3e8;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: width 0.2s ease, height 0.2s ease, border-radius 0.2s ease;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    }
+
+    .device-frame.is-mobile {
+      width: 392px;
+      max-width: 100%;
+      height: min(760px, 100%);
+      border-radius: 26px;
+      border: 5px solid #263147;
+    }
+
+    .device-frame.is-desktop {
+      width: min(1080px, 100%);
+      height: 100%;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    /* 카톡 인앱 브라우저 상·하단 바 (전체화면 진입 전 상태) */
+    .kakao-top {
+      height: 44px;
+      background: #f8f9fa;
+      border-bottom: 1px solid #dcdfe4;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      flex-shrink: 0;
+    }
+
+    .kakao-bottom {
+      height: 40px;
+      background: #f8f9fa;
+      border-top: 1px solid #dcdfe4;
+      display: none;
+      align-items: center;
+      justify-content: space-around;
+      color: #64748b;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    .device-frame.kakao-cramped .kakao-top,
+    .device-frame.kakao-cramped .kakao-bottom {
+      display: flex;
+    }
+
+    /* =========================================================================
+       초심플 뷰어 본체 (탭 0개 · 배지 0개 · 깨끗한 종이 1장)
+       ========================================================================= */
+    .viewer-body {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #e2e5ea;
+    }
+
+    /* 상단 코너는 최소 정보만 (좌: 다중 페이지일 때만 1/2, 우: 미니 명함 또는 잠금 표시) */
+    .corner-top-left {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 25;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      border-radius: 999px;
+      padding: 3px 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+
+    .page-arrow {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #475569;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .page-arrow:hover {
+      background: #f1f5f9;
+    }
+
+    .page-num {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #0f172a;
+      padding: 0 3px;
+    }
+
+    .corner-top-right {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 25;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mini-biz-btn {
+      height: 28px;
+      padding: 0 10px 0 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #334155;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+
+    .mini-avatar {
+      width: 19px;
+      height: 19px;
+      border-radius: 50%;
+      background: #0f172a;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .biz-card-pop {
+      position: absolute;
+      top: 46px;
+      right: 12px;
+      z-index: 45;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 11px 13px;
+      width: 220px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .biz-card-pop.show {
+      display: flex;
+    }
+
+    /* 종이 캔버스 스테이지 */
+    .paper-viewport {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 46px 14px 64px;
+      overflow: hidden;
+    }
+
+    .paper-sheet {
+      position: relative;
+      background: #ffffff;
+      border-radius: 6px;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.1), 0 0 0 1px rgba(15, 23, 42, 0.05);
+      overflow: hidden;
+    }
+
+    #boardCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* 투명 필기 터치 레이어 — 평소엔 점선도 배지도 0개! 마우스 올렸을 때만 손가락 커서 & 은은한 광채 */
+    .hotspot-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    .clean-hotspot {
+      position: absolute;
+      pointer-events: auto;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .clean-hotspot:hover {
+      background: rgba(37, 99, 235, 0.07);
+    }
+
+    /* 첫 진입 시 1.2초 동안만 "필기를 누르면 소리가 난다"는 걸 무언어로 알려주는 은은한 1회 물결 */
+    .hotspot-layer.gentle-cue .clean-hotspot {
+      animation: gentleGlow 1.3s ease-out 1;
+    }
+
+    @keyframes gentleGlow {
+      0% { background: rgba(37, 99, 235, 0); }
+      40% { background: rgba(37, 99, 235, 0.11); }
+      100% { background: rgba(37, 99, 235, 0); }
+    }
+
+    /* =========================================================================
+       하단 단 하나의 미니멀 컨트롤 캡슐: [ ▶ 듣기 0:08 | ▾ ]  [ ✏️ 덧붙이기 ]
+       ========================================================================= */
+    .bottom-main-capsule {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 35;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.45);
+      box-shadow: 0 8px 26px rgba(15, 23, 42, 0.13);
+      border-radius: 999px;
+      padding: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .play-split-group {
+      display: inline-flex;
+      align-items: center;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .btn-play-primary {
+      height: 33px;
+      padding: 0 13px;
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-play-primary:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    /* 녹음이 2개 이상 쌓였을 때만 조용히 붙는 히스토리 드롭다운 버튼 */
+    .btn-clip-history {
+      height: 33px;
+      padding: 0 10px 0 8px;
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 700;
+      border-left: 1px solid rgba(255, 255, 255, 0.18);
+      display: none;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .btn-clip-history.show {
+      display: inline-flex;
+    }
+
+    .btn-clip-history:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+    }
+
+    .btn-add-ink {
+      height: 33px;
+      padding: 0 13px;
+      border-radius: 999px;
+      color: #0f172a;
+      background: transparent;
+      font-size: 12.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .btn-add-ink:hover {
+      background: #f1f5f9;
+    }
+
+    /* ▾ 눌렀을 때만 열리는 숨은 녹음·업데이트 히스토리 팝오버 */
+    .history-popover {
+      position: absolute;
+      bottom: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 48;
+      width: 256px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 7px;
+      box-shadow: 0 16px 38px rgba(15, 23, 42, 0.18);
+      display: none;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .history-popover.show {
+      display: flex;
+    }
+
+    .history-head {
+      font-size: 11px;
+      font-weight: 700;
+      color: #64748b;
+      padding: 4px 8px 5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .history-item {
+      padding: 7px 9px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: #1e293b;
+      cursor: pointer;
+    }
+
+    .history-item:hover {
+      background: #f1f5f9;
+    }
+
+    .history-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .history-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .history-meta {
+      font-size: 11px;
+      font-weight: 700;
+      color: #64748b;
+    }
+
+    /* =========================================================================
+       ✏️ 덧붙이기 모드 — 상단 바 없이 우상단 [취소/올리기] + 하단 펜 캡슐만으로 끝!
+       ========================================================================= */
+    .reply-submit-pill {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 42;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.12);
+      border-radius: 999px;
+      padding: 4px;
+      display: none;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .reply-submit-pill.show {
+      display: inline-flex;
+    }
+
+    .btn-pill-cancel {
+      height: 29px;
+      padding: 0 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #64748b;
+    }
+
+    .btn-pill-cancel:hover {
+      background: #f1f5f9;
+    }
+
+    .btn-pill-mic {
+      height: 29px;
+      padding: 0 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #dc2626;
+      background: #fef2f2;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .btn-pill-mic.is-rec {
+      background: #dc2626;
+      color: #ffffff;
+    }
+
+    .btn-pill-done {
+      height: 29px;
+      padding: 0 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      background: #0f172a;
+      color: #ffffff;
+    }
+
+    .reply-pen-capsule {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 42;
+      background: rgba(255, 255, 255, 0.98);
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+      border-radius: 999px;
+      padding: 5px 10px;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      max-width: calc(100% - 16px);
+    }
+
+    .reply-pen-capsule.show {
+      display: inline-flex;
+    }
+
+    .tool-chip {
+      height: 29px;
+      padding: 0 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #475569;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .tool-chip.active {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+
+    .swatch-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      transition: transform 0.12s;
+    }
+
+    .swatch-dot.active {
+      transform: scale(1.18);
+      box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #0f172a;
+    }
+
+    /* =========================================================================
+       🎬 재생 모드 하단 슬림 바
+       ========================================================================= */
+    .voice-caption {
+      position: absolute;
+      top: 48px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 38;
+      background: rgba(15, 23, 42, 0.88);
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 13px;
+      border-radius: 999px;
+      max-width: 88%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: none;
+    }
+
+    .voice-caption.show {
+      display: block;
+    }
+
+    .player-capsule {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      width: min(400px, calc(100% - 24px));
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(12px);
+      color: #fff;
+      border-radius: 999px;
+      padding: 6px 10px 6px 12px;
+      display: none;
+      align-items: center;
+      gap: 9px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+    }
+
+    .player-capsule.show {
+      display: flex;
+    }
+
+    .player-toggle {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 11.5px;
+      font-weight: 800;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .player-time {
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+
+    .player-scrub {
+      flex: 1;
+      accent-color: #60a5fa;
+      height: 4px;
+      cursor: pointer;
+    }
+
+    .player-close {
+      height: 26px;
+      padding: 0 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* 카톡 첫 진입 1탭 전체화면 게이트 */
+    .kakao-gate {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.22);
+      backdrop-filter: blur(4px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .kakao-gate.show {
+      display: flex;
+    }
+
+    .btn-gate-open {
+      height: 46px;
+      padding: 0 22px;
+      border-radius: 999px;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 800;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.32);
+    }
+
+    /* 심플 토스트 */
+    .mini-toast {
+      position: absolute;
+      top: 48px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 70;
+      background: rgba(15, 23, 42, 0.92);
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 999px;
+      white-space: nowrap;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+      display: none;
+    }
+
+    .mini-toast.show {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 🎛️ 단 1줄 시뮬레이터 바 -->
+  <header class="proto-bar">
+    <div class="proto-group">
+      <span class="proto-tag">DIET VER</span>
+      <button type="button" class="sim-btn" id="btnScKakao" onclick="setScenario('kakao')">① 카톡 진입</button>
+      <button type="button" class="sim-btn" id="btnScSingle" onclick="setScenario('single')">② 첫 전달 (1명)</button>
+      <button type="button" class="sim-btn active" id="btnScCollab" onclick="setScenario('collab')">③ 협업 누적 (3명)</button>
+      <div class="sim-sep"></div>
+      <button type="button" class="sim-btn" id="btnInkOnly" onclick="toggleAudioPresence()">🎙️ 음성 포함</button>
+    </div>
+
+    <div class="proto-group">
+      <button type="button" class="sim-btn active" id="btnDevMob" onclick="setDevice('mobile')">📱 모바일</button>
+      <button type="button" class="sim-btn" id="btnDevPc" onclick="setDevice('desktop')">💻 PC·패드</button>
+      <div class="sim-sep"></div>
+      <button type="button" class="sim-btn" id="btnLockToggle" onclick="toggleLock()">🔓 덧붙이기 허용</button>
+    </div>
+  </header>
+
+  <!-- 📱/💻 보드 뷰어 무대 -->
+  <main class="stage-wrap">
+    <div id="deviceFrame" class="device-frame is-mobile">
+
+      <div class="kakao-top">
+        <span style="font-size:14px;font-weight:700;color:#334155;">✕</span>
+        <span style="font-size:12px;font-weight:700;color:#1e293b;">주방·거실 시공 견적 협의서</span>
+        <span style="font-size:15px;font-weight:800;color:#334155;">⋮</span>
+      </div>
+
+      <div class="viewer-body" onclick="closePopovers()">
+
+        <!-- 좌상단: 여러 페이지일 때만 조용히 표시되는 페이지 번호 -->
+        <div id="cornerPageNav" class="corner-top-left">
+          <button type="button" class="page-arrow" onclick="event.stopPropagation(); flipPage()">‹</button>
+          <span id="lblPageNum" class="page-num">1 / 2</span>
+          <button type="button" class="page-arrow" onclick="event.stopPropagation(); flipPage()">›</button>
+        </div>
+
+        <!-- 우상단: 평소엔 작은 명함 칩만, 잠긴 보드면 🔒 표시 -->
+        <div id="cornerTopRight" class="corner-top-right">
+          <button type="button" id="btnMiniBiz" class="mini-biz-btn" onclick="event.stopPropagation(); toggleBizPop()">
+            <span class="mini-avatar">김</span>
+            <span id="lblMiniBiz">김민수 실장</span>
+          </button>
+        </div>
+
+        <div id="bizCardPop" class="biz-card-pop" onclick="event.stopPropagation()">
+          <span style="font-size:12.5px;font-weight:800;color:#0f172a;">김민수 수석실장</span>
+          <span style="font-size:11px;color:#64748b;">한빛 인테리어 시공팀</span>
+          <span style="font-size:11.5px;font-weight:700;color:#2563eb;margin-top:2px;">📞 010-2849-1104</span>
+        </div>
+
+        <!-- ✏️ 덧붙이기 모드일 때만 우상단에 뜨는 [취소 | 🎙️ | 올리기] 캡슐 -->
+        <div id="replySubmitPill" class="reply-submit-pill" onclick="event.stopPropagation()">
+          <button type="button" class="btn-pill-cancel" onclick="cancelReply()">취소</button>
+          <button type="button" id="btnReplyMic" class="btn-pill-mic" onclick="toggleMic()">🎙️ 녹음</button>
+          <button type="button" class="btn-pill-done" onclick="commitReply()">올리기</button>
+        </div>
+
+        <!-- 재생 중 음성 자막 표시 (프로토타입 소리 확인용) -->
+        <div id="voiceCaption" class="voice-caption"></div>
+
+        <!-- 깨끗한 종이 1장 (차수 탭 0개 · 시간표 배지 0개 · 점선 0개) -->
+        <div class="paper-viewport">
+          <div id="paperSheet" class="paper-sheet">
+            <canvas id="boardCanvas"></canvas>
+            <div id="hotspotLayer" class="hotspot-layer"></div>
+          </div>
+        </div>
+
+        <!-- 하단 단 하나의 통합 컨트롤 캡슐 -->
+        <div id="bottomMainCapsule" class="bottom-main-capsule" onclick="event.stopPropagation()">
+          <div id="playSplitGroup" class="play-split-group">
+            <button type="button" class="btn-play-primary" onclick="playLatestClip()">
+              <span>▶</span>
+              <span id="lblPlayBtn">듣기 0:08</span>
+            </button>
+            <button type="button" id="btnClipHistory" class="btn-clip-history" onclick="toggleHistoryPop()" title="음성·필기 업데이트 내역">
+              <span id="lblClipCount">3</span>
+              <span>▾</span>
+            </button>
+          </div>
+          <button type="button" id="btnAddInk" class="btn-add-ink" onclick="startReply()">
+            <span>✏️ 덧붙이기</span>
+          </button>
+        </div>
+
+        <!-- ▾ 눌렀을 때만 조용히 열리는 히스토리 목록 -->
+        <div id="historyPopover" class="history-popover" onclick="event.stopPropagation()">
+          <div class="history-head">
+            <span>업데이트 기록 (필기 직접 터치도 가능)</span>
+          </div>
+          <div id="historyListBox"></div>
+        </div>
+
+        <!-- 🎬 재생 중 슬림 플레이어 바 (한 줄) -->
+        <div id="playerCapsule" class="player-capsule" onclick="event.stopPropagation()">
+          <button type="button" id="btnPlayerToggle" class="player-toggle" onclick="togglePause()">⏸</button>
+          <span id="lblPlayerTime" class="player-time">0:00</span>
+          <input type="range" id="playerScrub" class="player-scrub" min="0" max="10000" value="0" oninput="scrubTo(this.value)" />
+          <button type="button" class="player-close" onclick="stopPlayback()">필기 전체보기</button>
+        </div>
+
+        <!-- ✏️ 덧붙이기 모드 전용 하단 펜 캡슐 -->
+        <div id="replyPenCapsule" class="reply-pen-capsule" onclick="event.stopPropagation()">
+          <button type="button" class="tool-chip active" id="chipPen" onclick="setTool('pen')">펜</button>
+          <button type="button" class="tool-chip" id="chipHl" onclick="setTool('hl')">형광</button>
+          <button type="button" class="tool-chip" id="chipEraser" onclick="setTool('eraser')">지우개</button>
+          <div style="width:1px;height:14px;background:#cbd5e1;flex-shrink:0;"></div>
+          <button type="button" class="swatch-dot" data-c="#2563eb" style="background:#2563eb;" onclick="setColor('#2563eb')"></button>
+          <button type="button" class="swatch-dot" data-c="#059669" style="background:#059669;" onclick="setColor('#059669')"></button>
+          <button type="button" class="swatch-dot" data-c="#dc2626" style="background:#dc2626;" onclick="setColor('#dc2626')"></button>
+          <button type="button" class="swatch-dot" data-c="#7c3aed" style="background:#7c3aed;" onclick="setColor('#7c3aed')"></button>
+          <div style="width:1px;height:14px;background:#cbd5e1;flex-shrink:0;"></div>
+          <button type="button" class="tool-chip" onclick="undoDraft()">↩</button>
+        </div>
+
+        <!-- 카톡 좁은 화면 1탭 전체화면 오픈 -->
+        <div id="kakaoGate" class="kakao-gate">
+          <button type="button" class="btn-gate-open" onclick="openFromKakaoGate()">⤢ 화면 크게 열기</button>
+        </div>
+
+        <div id="miniToast" class="mini-toast"></div>
+
+      </div>
+
+      <div class="kakao-bottom">
+        <span>‹</span><span>›</span><span>↻</span><span>📤</span>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    const DOC_W = 600;
+    const DOC_H = 780;
+    const AUTO_COLORS = ['#dc2626', '#2563eb', '#059669', '#7c3aed'];
+
+    const state = {
+      device: 'mobile',
+      kakaoGate: false,
+      page: 1,
+      isLocked: false,
+      audioEnabled: true,
+      mode: 'view',     // 'view' | 'replay' | 'reply'
+      clips: [],        // 내부적으로만 보관하는 업데이트 클립들 (겉에는 탭 노출 0%)
+      previewUpToId: null,
+      replay: {
+        clipId: 1,
+        curMs: 0,
+        durMs: 10000,
+        playing: false,
+        rafId: null,
+        lastNow: 0
+      },
+      draft: {
+        tool: 'pen',
+        color: '#2563eb',
+        strokes: [],
+        curStroke: null,
+        drawing: false,
+        recActive: false,
+        recStart: 0,
+        recMs: 0,
+        timerId: null
+      }
+    };
+
+    function curvePts(pts, t0, t1) {
+      const arr = [];
+      const seg = 14;
+      for (let i = 0; i < pts.length - 1; i++) {
+        for (let s = 0; s < seg; s++) {
+          const u = s / seg;
+          arr.push({
+            x: pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u,
+            y: pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u
+          });
+        }
+      }
+      arr.push({ x: pts[pts.length - 1][0], y: pts[pts.length - 1][1] });
+      return arr.map((p, idx) => ({
+        x: p.x,
+        y: p.y,
+        t: Math.round(t0 + (t1 - t0) * (idx / Math.max(1, arr.length - 1)))
+      }));
+    }
+
+    function ovalPts(cx, cy, rx, ry, t0, t1) {
+      const n = 42;
+      const arr = [];
+      for (let i = 0; i <= n; i++) {
+        const a = -0.3 + Math.PI * 2.06 * (i / n);
+        arr.push({
+          x: cx + Math.cos(a) * rx,
+          y: cy + Math.sin(a) * ry,
+          t: Math.round(t0 + (t1 - t0) * (i / n))
+        });
+      }
+      return arr;
+    }
+
+    function makeInitialClip1() {
+      return {
+        id: 1,
+        title: '김민수 실장 (첫 설명)',
+        color: '#dc2626',
+        hasAudio: state.audioEnabled,
+        durationMs: 12000,
+        captions: [
+          { from: 0, to: 4200, text: '🎙️ 김민수 실장: "1번 주방 아일랜드 시공 견적이 240만 원이고요,"' },
+          { from: 4201, to: 8200, text: '🎙️ 김민수 실장: "식탁 위 매립조명까지 서비스로 포함된 금액입니다."' },
+          { from: 8201, to: 12500, text: '🎙️ 김민수 실장: "아래 1월 15일 착공 일정 괜찮으신지 봐주세요!"' }
+        ],
+        strokes: [
+          {
+            page: 1, tool: 'hl', color: '#facc15', width: 17, tStart: 400, tEnd: 2000,
+            points: curvePts([[58, 212], [290, 212]], 400, 2000)
+          },
+          {
+            page: 1, tool: 'pen', color: '#dc2626', width: 3.1, tStart: 2100, tEnd: 3900,
+            points: ovalPts(494, 212, 52, 18, 2100, 3900)
+          },
+          {
+            page: 1, tool: 'pen', color: '#dc2626', width: 2.9, tStart: 4400, tEnd: 8000,
+            callout: { x: 356, y: 256, text: '✓ 매립조명 포함' },
+            points: curvePts([[480, 230], [452, 248], [420, 252]], 4400, 8000)
+          },
+          {
+            page: 1, tool: 'pen', color: '#dc2626', width: 3.0, tStart: 8500, tEnd: 11600,
+            callout: { x: 356, y: 616, text: '1/15 착공 가능하신가요?' },
+            points: curvePts([[158, 624], [336, 624]], 8500, 11600)
+          },
+          {
+            page: 2, tool: 'pen', color: '#dc2626', width: 3.2, tStart: 4000, tEnd: 7500,
+            callout: { x: 255, y: 330, text: '식탁 펜던트 위치' },
+            points: ovalPts(300, 280, 55, 42, 4000, 7500)
+          }
+        ]
+      };
+    }
+
+    function makeCollabClips2And3() {
+      return [
+        {
+          id: 2,
+          title: '고객 의견 (필기 추가)',
+          color: '#2563eb',
+          hasAudio: false,
+          durationMs: 0,
+          captions: [],
+          strokes: [
+            {
+              page: 1, tool: 'pen', color: '#2563eb', width: 3.0, tStart: 0, tEnd: 0,
+              callout: { x: 64, y: 256, text: '상부장 유지 희망 (-60만?)' },
+              points: curvePts([[74, 224], [186, 224]], 0, 0)
+            },
+            {
+              page: 1, tool: 'pen', color: '#2563eb', width: 3.2, tStart: 0, tEnd: 0,
+              callout: { x: 356, y: 650, text: '네, 1/15 오전 좋습니다!' },
+              points: curvePts([[145, 611], [156, 622], [176, 598]], 0, 0)
+            }
+          ]
+        },
+        {
+          id: 3,
+          title: '김민수 실장 (최종 확정)',
+          color: '#059669',
+          hasAudio: state.audioEnabled,
+          durationMs: 8000,
+          captions: [
+            { from: 0, to: 4200, text: '🎙️ 김민수 실장: "네! 상부장 유지로 60만 원 빼서 180만 원으로 수정했고요,"' },
+            { from: 4201, to: 8200, text: '🎙️ 김민수 실장: "총 합계 490만 원으로 최종 확정하겠습니다!"' }
+          ],
+          strokes: [
+            {
+              page: 1, tool: 'pen', color: '#059669', width: 3.2, tStart: 400, tEnd: 4100,
+              callout: { x: 404, y: 184, text: '→ 180만 원 수정' },
+              points: curvePts([[454, 213], [534, 209]], 400, 4100)
+            },
+            {
+              page: 1, tool: 'pen', color: '#059669', width: 3.4, tStart: 4400, tEnd: 7700,
+              callout: { x: 352, y: 550, text: '최종 490만 원 확정 ✓' },
+              points: ovalPts(492, 503, 56, 18, 4400, 7700)
+            }
+          ]
+        }
+      ];
+    }
+
+    let audioCtx = null;
+    function softBeep(freq = 600) {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        g.gain.setValueAtTime(0.035, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.0008, audioCtx.currentTime + 0.13);
+        o.connect(g);
+        g.connect(audioCtx.destination);
+        o.start();
+        o.stop(audioCtx.currentTime + 0.14);
+      } catch (_) {}
+    }
+
+    const canvas = document.getElementById('boardCanvas');
+    const ctx = canvas.getContext('2d');
+    const paperSheet = document.getElementById('paperSheet');
+    const hotspotLayer = document.getElementById('hotspotLayer');
+
+    function fitPaper() {
+      const vp = document.querySelector('.paper-viewport');
+      if (!vp) return;
+      const availW = Math.max(220, vp.clientWidth - (state.device === 'mobile' ? 16 : 44));
+      const availH = Math.max(240, vp.clientHeight - 8);
+      const ratio = DOC_H / DOC_W;
+      let w = availW;
+      let h = w * ratio;
+      if (h > availH) {
+        h = availH;
+        w = h / ratio;
+      }
+      w = Math.round(w);
+      h = Math.round(h);
+      paperSheet.style.width = w + 'px';
+      paperSheet.style.height = h + 'px';
+
+      const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      paintBoard();
+      buildSilentHotspots();
+    }
+
+    function drawPaperDoc(g) {
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, DOC_W, DOC_H);
+      g.fillStyle = '#0f172a';
+      g.fillRect(42, 40, DOC_W - 84, 4);
+
+      if (state.page === 1) {
+        g.fillStyle = '#0f172a';
+        g.font = '800 21px -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif';
+        g.fillText('주방 · 거실 시공 견적 및 일정 협의서', 44, 80);
+        g.fillStyle = '#64748b';
+        g.font = '600 12px -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif';
+        g.fillText('현장: 래미안 104동 1202호   |   담당: 한빛 인테리어 김민수 실장', 44, 104);
+
+        g.fillStyle = '#f1f5f9';
+        g.fillRect(42, 136, DOC_W - 84, 36);
+        g.strokeStyle = '#cbd5e1';
+        g.lineWidth = 1;
+        g.strokeRect(42, 136, DOC_W - 84, 396);
+
+        g.fillStyle = '#334155';
+        g.font = '700 12.5px -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif';
+        g.fillText('세부 시공 항목', 58, 159);
+        g.fillText('규격 / 비고', 310, 159);
+        g.fillText('견적 금액', 462, 159);
+
+        const rows = [
+          ['1. 주방 상부장 철거 및 아일랜드 변경', 'E0 등급 / 인조대리석', '2,400,000원'],
+          ['2. 거실 친환경 실크 도배 전체', 'LG 지인 베스띠', '1,350,000원'],
+          ['3. 거실·주방 강마루 철거 및 시공', '구정마루 오크', '1,750,000원']
+        ];
+        rows.forEach((r, i) => {
+          const yTop = 172 + i * 105;
+          g.beginPath();
+          g.moveTo(42, yTop);
+          g.lineTo(DOC_W - 42, yTop);
+          g.strokeStyle = '#e2e8f0';
+          g.stroke();
+
+          g.fillStyle = '#0f172a';
+          g.font = '700 13.5px -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif';
+          g.fillText(r[0], 58, yTop + 44);
+          g.fillStyle = '#64748b';
+          g.font = '500 12px -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif';
+          g.fillText(r[1], 310, yTop + 44);
+          g.fillStyle = '#0f172a';
+          g.font = '800 14px -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif';
+          g.fillText(r[2], 456, yTop + 44);
+        });
+
+        g.fillStyle = '#f8fafc';
+        g.fillRect(43, 474, DOC_W - 86, 57);
+        g.beginPath();
+        g.moveTo(42, 474);
+        g.lineTo(DOC_W - 42, 474);
+        g.strokeStyle = '#cbd5e1';
+        g.stroke();
+
+        g.fillStyle = '#0f172a';
+        g.font = '800 14.5px -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif';
+        g.fillText('총 예상 시공 합계 (VAT 별도)', 58, 508);
+        g.fillText('5,500,000원', 452, 508);
+
+        g.fillStyle = '#f8fafc';
+        g.strokeStyle = '#cbd5e1';
+        g.fillRect(42, 566, DOC_W - 84, 136);
+        g.strokeRect(42, 566, DOC_W - 84, 136);
+        g.fillStyle = '#334155';
+        g.font = '700 13px -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif';
+        g.fillText('■ 착공 및 시공 일정 확인', 58, 592);
+        g.fillStyle = '#0f172a';
+        g.font = '600 13px -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif';
+        g.fillText('• 착공 예정일 :  2027년 1월 15일 (금) 오전 9시', 68, 617);
+        g.fillText('• 관리사무소 승강기 보양 신청 :  착공 3일 전 완료 필요', 68, 646);
+      } else {
+        g.fillStyle = '#0f172a';
+        g.font = '800 20px -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif';
+        g.fillText('[첨부 2p] 주방 · 거실 조명 배치 평면도', 44, 80);
+        g.strokeStyle = '#475569';
+        g.lineWidth = 2.5;
+        g.strokeRect(70, 140, 460, 520);
+        g.lineWidth = 1.5;
+        g.strokeStyle = '#94a3b8';
+        g.strokeRect(95, 165, 220, 95);
+        g.fillStyle = '#334155';
+        g.font = '700 13px -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif';
+        g.fillText('아일랜드 조리대', 155, 218);
+        g.strokeRect(230, 250, 140, 70);
+        g.fillText('6인 식탁', 274, 290);
+        g.strokeRect(110, 430, 380, 190);
+        g.fillText('거실 우물천장 간접등 구역', 215, 530);
+      }
+    }
+
+    function drawStroke(g, st, maxMs = Infinity, alpha = 1) {
+      if (!st || st.page !== state.page || !Array.isArray(st.points) || st.points.length < 2) return;
+      const timed = Number.isFinite(maxMs) && st.tEnd > 0;
+      if (timed && maxMs < st.tStart) return;
+      const pts = timed ? st.points.filter((p) => typeof p.t !== 'number' || p.t <= maxMs) : st.points;
+      if (pts.length < 2) return;
+
+      g.save();
+      if (st.tool === 'hl') {
+        g.globalAlpha = 0.35 * alpha;
+        g.globalCompositeOperation = 'multiply';
+      } else {
+        g.globalAlpha = 0.96 * alpha;
+      }
+      g.strokeStyle = st.color;
+      g.lineWidth = st.width || 3.1;
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
+      g.beginPath();
+      g.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+      g.stroke();
+
+      if (st.callout && (!timed || maxMs >= st.tStart + (st.tEnd - st.tStart) * 0.6)) {
+        g.globalCompositeOperation = 'source-over';
+        g.globalAlpha = 0.98 * alpha;
+        g.font = '800 12.5px -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif';
+        const tw = g.measureText(st.callout.text).width;
+        g.fillStyle = 'rgba(255,255,255,0.93)';
+        g.strokeStyle = st.color;
+        g.lineWidth = 1.25;
+        g.beginPath();
+        g.roundRect(st.callout.x - 6, st.callout.y - 14, tw + 12, 21, 6);
+        g.fill();
+        g.stroke();
+        g.fillStyle = st.color;
+        g.fillText(st.callout.text, st.callout.x, st.callout.y + 1);
+      }
+      g.restore();
+    }
+
+    function paintBoard() {
+      if (!canvas.width || !canvas.height) return;
+      ctx.save();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.scale(canvas.width / DOC_W, canvas.height / DOC_H);
+
+      drawPaperDoc(ctx);
+
+      if (state.mode === 'replay') {
+        const targetId = state.replay.clipId;
+        for (const c of state.clips) {
+          if (c.id < targetId) {
+            c.strokes.forEach((s) => drawStroke(ctx, s, Infinity, 0.85));
+          } else if (c.id === targetId) {
+            c.strokes.forEach((s) => drawStroke(ctx, s, state.replay.curMs, 1));
+          }
+        }
+      } else if (state.mode === 'reply') {
+        for (const c of state.clips) {
+          c.strokes.forEach((s) => drawStroke(ctx, s, Infinity, 0.72));
+        }
+        state.draft.strokes.forEach((s) => drawStroke(ctx, s, Infinity, 1));
+        if (state.draft.curStroke) drawStroke(ctx, state.draft.curStroke, Infinity, 1);
+      } else {
+        const maxClipId = state.previewUpToId || Infinity;
+        for (const c of state.clips) {
+          if (c.id <= maxClipId) {
+            c.strokes.forEach((s) => drawStroke(ctx, s, Infinity, 1));
+          }
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function fmtTime(ms) {
+      const s = Math.max(0, Math.round(ms / 1000));
+      return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    }
+
+    // 배지 0개 · 점선 0개: 종이 위 필기를 그냥 누르면 해당 녹음 클립의 그 초로 자동 점프!
+    function buildSilentHotspots() {
+      hotspotLayer.innerHTML = '';
+      if (state.mode !== 'view' || state.kakaoGate) return;
+
+      for (const c of state.clips) {
+        if (!c.hasAudio) continue;
+        if (state.previewUpToId && c.id > state.previewUpToId) continue;
+        for (const st of c.strokes) {
+          if (st.page !== state.page || !st.points || st.points.length < 2) continue;
+          let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+          for (const p of st.points) {
+            if (p.x < x0) x0 = p.x;
+            if (p.y < y0) y0 = p.y;
+            if (p.x > x1) x1 = p.x;
+            if (p.y > y1) y1 = p.y;
+          }
+          if (st.callout) {
+            x0 = Math.min(x0, st.callout.x - 8);
+            y0 = Math.min(y0, st.callout.y - 16);
+            x1 = Math.max(x1, st.callout.x + 135);
+            y1 = Math.max(y1, st.callout.y + 8);
+          }
+          const pad = 10;
+          const bx = Math.max(4, x0 - pad);
+          const by = Math.max(4, y0 - pad);
+          const bw = Math.min(DOC_W - bx - 4, Math.max(42, x1 - x0 + pad * 2));
+          const bh = Math.min(DOC_H - by - 4, Math.max(26, y1 - y0 + pad * 2));
+
+          const el = document.createElement('div');
+          el.className = 'clean-hotspot';
+          el.style.left = ((bx / DOC_W) * 100).toFixed(2) + '%';
+          el.style.top = ((by / DOC_H) * 100).toFixed(2) + '%';
+          el.style.width = ((bw / DOC_W) * 100).toFixed(2) + '%';
+          el.style.height = ((bh / DOC_H) * 100).toFixed(2) + '%';
+          el.title = `터치하여 이 필기 설명 듣기 (${fmtTime(st.tStart)}~)`;
+          el.onclick = (e) => {
+            e.stopPropagation();
+            closePopovers();
+            playClipAt(c.id, Math.max(0, (st.tStart || 0) - 200));
+          };
+          hotspotLayer.appendChild(el);
+        }
+      }
+    }
+
+    function pulseGentleCue() {
+      if (!state.clips.some((c) => c.hasAudio)) return;
+      hotspotLayer.classList.remove('gentle-cue');
+      void hotspotLayer.offsetWidth;
+      hotspotLayer.classList.add('gentle-cue');
+    }
+
+    function getLatestAudioClip() {
+      for (let i = state.clips.length - 1; i >= 0; i--) {
+        if (state.clips[i].hasAudio) return state.clips[i];
+      }
+      return null;
+    }
+
+    function playLatestClip() {
+      closePopovers();
+      const latest = getLatestAudioClip();
+      if (latest) playClipAt(latest.id, 0);
+    }
+
+    function playClipAt(clipId, startMs = 0) {
+      const clip = state.clips.find((c) => c.id === clipId);
+      if (!clip || !clip.hasAudio) return;
+      cancelAnimationFrame(state.replay.rafId);
+      state.previewUpToId = null;
+      state.mode = 'replay';
+      state.replay.clipId = clipId;
+      state.replay.durMs = Math.max(2000, clip.durationMs || 8000);
+      state.replay.curMs = Math.max(0, Math.min(state.replay.durMs, startMs));
+      state.replay.playing = true;
+      state.replay.lastNow = performance.now();
+      softBeep(620);
+      syncUI();
+      loopReplay(performance.now());
+    }
+
+    function loopReplay(now) {
+      if (state.mode !== 'replay' || !state.replay.playing) return;
+      const dt = Math.min(100, Math.max(0, now - state.replay.lastNow));
+      state.replay.lastNow = now;
+      state.replay.curMs += dt;
+
+      if (state.replay.curMs >= state.replay.durMs) {
+        state.replay.curMs = state.replay.durMs;
+        syncReplayBar();
+        paintBoard();
+        state.replay.playing = false;
+        document.getElementById('btnPlayerToggle').textContent = '↻';
+        setTimeout(() => {
+          if (state.mode === 'replay' && !state.replay.playing && state.replay.curMs >= state.replay.durMs) {
+            stopPlayback();
+          }
+        }, 900);
+        return;
+      }
+      syncReplayBar();
+      paintBoard();
+      state.replay.rafId = requestAnimationFrame(loopReplay);
+    }
+
+    function syncReplayBar() {
+      const clip = state.clips.find((c) => c.id === state.replay.clipId);
+      const cur = state.replay.curMs;
+      document.getElementById('lblPlayerTime').textContent = `${fmtTime(cur)} / ${fmtTime(state.replay.durMs)}`;
+      const sc = document.getElementById('playerScrub');
+      sc.max = state.replay.durMs;
+      sc.value = Math.round(cur);
+
+      const capEl = document.getElementById('voiceCaption');
+      if (clip && clip.captions && clip.captions.length) {
+        const hit = clip.captions.find((x) => cur >= x.from && cur <= x.to) || clip.captions[clip.captions.length - 1];
+        capEl.textContent = hit.text;
+        capEl.classList.add('show');
+      } else if (clip) {
+        capEl.textContent = `🎙️ ${clip.title} (${fmtTime(cur)})`;
+        capEl.classList.add('show');
+      }
+    }
+
+    function scrubTo(v) {
+      state.replay.curMs = Number(v) || 0;
+      syncReplayBar();
+      paintBoard();
+    }
+
+    function togglePause() {
+      if (state.replay.curMs >= state.replay.durMs) state.replay.curMs = 0;
+      state.replay.playing = !state.replay.playing;
+      document.getElementById('btnPlayerToggle').textContent = state.replay.playing ? '⏸' : '▶';
+      if (state.replay.playing) {
+        state.replay.lastNow = performance.now();
+        state.replay.rafId = requestAnimationFrame(loopReplay);
+      }
+    }
+
+    function stopPlayback() {
+      cancelAnimationFrame(state.replay.rafId);
+      state.replay.playing = false;
+      state.mode = 'view';
+      document.getElementById('voiceCaption').classList.remove('show');
+      syncUI();
+    }
+
+    // =========================================================================
+    // ✏️ 초심플 덧붙이기 모드
+    // =========================================================================
+    function startReply() {
+      closePopovers();
+      if (state.isLocked) return;
+      stopMicTimer();
+      state.previewUpToId = null;
+      state.mode = 'reply';
+      state.draft.tool = 'pen';
+      state.draft.color = AUTO_COLORS[state.clips.length % AUTO_COLORS.length];
+      state.draft.strokes = [];
+      state.draft.curStroke = null;
+      state.draft.recActive = false;
+      state.draft.recMs = 0;
+      syncUI();
+    }
+
+    function cancelReply() {
+      stopMicTimer();
+      state.mode = 'view';
+      state.draft.strokes = [];
+      state.draft.curStroke = null;
+      syncUI();
+    }
+
+    function toggleMic() {
+      if (!state.draft.recActive) {
+        state.draft.recActive = true;
+        state.draft.recStart = performance.now() - state.draft.recMs;
+        softBeep(720);
+        state.draft.timerId = setInterval(() => {
+          state.draft.recMs = Math.round(performance.now() - state.draft.recStart);
+          const btn = document.getElementById('btnReplyMic');
+          btn.classList.add('is-rec');
+          btn.textContent = `● ${fmtTime(state.draft.recMs)}`;
+        }, 200);
+        const btn = document.getElementById('btnReplyMic');
+        btn.classList.add('is-rec');
+        btn.textContent = '● 0:00';
+      } else {
+        stopMicTimer();
+      }
+    }
+
+    function stopMicTimer() {
+      if (state.draft.timerId) {
+        clearInterval(state.draft.timerId);
+        state.draft.timerId = null;
+      }
+      state.draft.recActive = false;
+      const btn = document.getElementById('btnReplyMic');
+      if (btn) {
+        btn.classList.remove('is-rec');
+        btn.textContent = state.draft.recMs > 400 ? `🎙️ ${fmtTime(state.draft.recMs)}` : '🎙️ 녹음';
+      }
+    }
+
+    function setTool(t) {
+      state.draft.tool = t;
+      document.getElementById('chipPen').classList.toggle('active', t === 'pen');
+      document.getElementById('chipHl').classList.toggle('active', t === 'hl');
+      document.getElementById('chipEraser').classList.toggle('active', t === 'eraser');
+    }
+
+    function setColor(c) {
+      state.draft.color = c;
+      if (state.draft.tool === 'eraser') setTool('pen');
+      document.querySelectorAll('.swatch-dot').forEach((d) => {
+        d.classList.toggle('active', d.getAttribute('data-c') === c);
+      });
+    }
+
+    function undoDraft() {
+      state.draft.strokes.pop();
+      paintBoard();
+    }
+
+    function toDocPt(e) {
+      const r = canvas.getBoundingClientRect();
+      return {
+        x: ((e.clientX - r.left) / Math.max(1, r.width)) * DOC_W,
+        y: ((e.clientY - r.top) / Math.max(1, r.height)) * DOC_H
+      };
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (state.mode !== 'reply') return;
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      const pt = toDocPt(e);
+
+      if (state.draft.tool === 'eraser') {
+        state.draft.strokes = state.draft.strokes.filter((s) => {
+          if (s.page !== state.page) return true;
+          return !s.points.some((p) => Math.hypot(p.x - pt.x, p.y - pt.y) < 20);
+        });
+        paintBoard();
+        return;
+      }
+
+      const tNow = state.draft.recActive
+        ? Math.round(performance.now() - state.draft.recStart)
+        : state.draft.recMs;
+
+      state.draft.drawing = true;
+      state.draft.curStroke = {
+        page: state.page,
+        tool: state.draft.tool,
+        color: state.draft.tool === 'hl' ? '#facc15' : state.draft.color,
+        width: state.draft.tool === 'hl' ? 17 : 3.2,
+        tStart: tNow,
+        tEnd: tNow,
+        points: [{ x: pt.x, y: pt.y, t: tNow }]
+      };
+      paintBoard();
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (state.mode !== 'reply' || !state.draft.drawing || !state.draft.curStroke) return;
+      const pt = toDocPt(e);
+      const tNow = state.draft.recActive
+        ? Math.round(performance.now() - state.draft.recStart)
+        : state.draft.curStroke.tStart;
+      state.draft.curStroke.points.push({ x: pt.x, y: pt.y, t: tNow });
+      state.draft.curStroke.tEnd = Math.max(state.draft.curStroke.tStart + 120, tNow);
+      paintBoard();
+    });
+
+    function endPointer() {
+      if (!state.draft.drawing || !state.draft.curStroke) return;
+      state.draft.drawing = false;
+      if (state.draft.curStroke.points.length >= 2) {
+        state.draft.strokes.push(state.draft.curStroke);
+      }
+      state.draft.curStroke = null;
+      paintBoard();
+    }
+    canvas.addEventListener('pointerup', endPointer);
+    canvas.addEventListener('pointercancel', endPointer);
+
+    function commitReply() {
+      const elapsed = state.draft.recActive
+        ? Math.round(performance.now() - state.draft.recStart)
+        : state.draft.recMs;
+      stopMicTimer();
+
+      const nextId = state.clips.length + 1;
+      let strokes = state.draft.strokes.slice();
+      if (!strokes.length) {
+        const yPos = 315 + ((nextId - 2) % 3) * 42;
+        strokes = [{
+          page: state.page,
+          tool: 'pen',
+          color: state.draft.color,
+          width: 3.2,
+          tStart: elapsed > 0 ? 300 : 0,
+          tEnd: elapsed > 0 ? Math.max(1800, elapsed - 150) : 0,
+          callout: { x: 140, y: yPos, text: '확인 완료했습니다 ✓' },
+          points: curvePts([[92, yPos], [128, yPos]], elapsed > 0 ? 300 : 0, elapsed > 0 ? Math.max(1800, elapsed - 150) : 0)
+        }];
+      }
+
+      const hasAud = elapsed > 400;
+      const dur = hasAud ? Math.max(2500, elapsed + 300) : 0;
+      state.clips.push({
+        id: nextId,
+        title: `추가 업데이트 #${nextId}`,
+        color: state.draft.color,
+        hasAudio: hasAud,
+        durationMs: dur,
+        captions: hasAud ? [{ from: 0, to: dur + 500, text: `🎙️ 방금 덧붙인 #${nextId} 음성 설명이 재생 중입니다.` }] : [],
+        strokes
+      });
+
+      state.mode = 'view';
+      softBeep(820);
+      syncUI();
+      toast('보드에 바로 반영되었습니다 (링크 재발급 없음)');
+    }
+
+    // =========================================================================
+    // 🎛️ UI 동기화 (극한의 미니멀리즘)
+    // =========================================================================
+    function syncUI() {
+      const frame = document.getElementById('deviceFrame');
+      frame.classList.toggle('is-mobile', state.device === 'mobile');
+      frame.classList.toggle('is-desktop', state.device === 'desktop');
+      frame.classList.toggle('kakao-cramped', state.device === 'mobile' && state.kakaoGate);
+
+      document.getElementById('btnDevMob').classList.toggle('active', state.device === 'mobile');
+      document.getElementById('btnDevPc').classList.toggle('active', state.device === 'desktop');
+
+      const btnAudio = document.getElementById('btnInkOnly');
+      btnAudio.classList.toggle('active', !state.audioEnabled);
+      btnAudio.textContent = state.audioEnabled ? '🎙️ 음성 포함' : '✏️ 필기만 있는 보드';
+
+      const btnLock = document.getElementById('btnLockToggle');
+      btnLock.classList.toggle('is-locked', state.isLocked);
+      btnLock.textContent = state.isLocked ? '🔒 잠김 (열람전용)' : '🔓 덧붙이기 허용';
+
+      document.getElementById('kakaoGate').classList.toggle('show', state.kakaoGate);
+      document.getElementById('lblPageNum').textContent = `${state.page} / 2`;
+      document.getElementById('lblMiniBiz').textContent = state.isLocked ? '김민수 실장 · 🔒' : '김민수 실장';
+
+      const isReply = state.mode === 'reply';
+      const isReplay = state.mode === 'replay';
+
+      document.getElementById('cornerPageNav').style.display = isReply ? 'none' : 'inline-flex';
+      document.getElementById('cornerTopRight').style.display = isReply ? 'none' : 'inline-flex';
+      document.getElementById('replySubmitPill').classList.toggle('show', isReply);
+      document.getElementById('replyPenCapsule').classList.toggle('show', isReply);
+      document.getElementById('playerCapsule').classList.toggle('show', isReplay);
+
+      // 하단 단 하나의 캡슐 상태 결정
+      const mainCap = document.getElementById('bottomMainCapsule');
+      const playGroup = document.getElementById('playSplitGroup');
+      const btnHist = document.getElementById('btnClipHistory');
+      const btnAdd = document.getElementById('btnAddInk');
+
+      const latestAudio = getLatestAudioClip();
+      const showMainCap = !isReply && !isReplay && !state.kakaoGate && (Boolean(latestAudio) || !state.isLocked);
+      mainCap.style.display = showMainCap ? 'inline-flex' : 'none';
+
+      if (latestAudio) {
+        playGroup.style.display = 'inline-flex';
+        document.getElementById('lblPlayBtn').textContent = `듣기 ${fmtTime(latestAudio.durationMs)}`;
+        // 기록이 2개 이상일 때만 아주 작은 [3 ▾] 버튼 표시
+        if (state.clips.length >= 2) {
+          btnHist.classList.add('show');
+          document.getElementById('lblClipCount').textContent = state.clips.length;
+        } else {
+          btnHist.classList.remove('show');
+        }
+      } else {
+        playGroup.style.display = 'none';
+      }
+
+      btnAdd.style.display = state.isLocked ? 'none' : 'inline-flex';
+
+      if (isReply) {
+        document.querySelectorAll('.swatch-dot').forEach((d) => {
+          d.classList.toggle('active', d.getAttribute('data-c') === state.draft.color);
+        });
+      }
+
+      paintBoard();
+      buildSilentHotspots();
+    }
+
+    function toggleHistoryPop() {
+      const pop = document.getElementById('historyPopover');
+      const willShow = !pop.classList.contains('show');
+      closePopovers();
+      if (!willShow) return;
+
+      const box = document.getElementById('historyListBox');
+      box.innerHTML = '';
+      // 최신순 표시
+      [...state.clips].reverse().forEach((c) => {
+        const row = document.createElement('div');
+        row.className = 'history-item';
+        row.innerHTML = `
+          <div class="history-left">
+            <span class="history-dot" style="background:${c.color}"></span>
+            <span>${c.title}</span>
+          </div>
+          <span class="history-meta">${c.hasAudio ? '▶ ' + fmtTime(c.durationMs) : '필기 보기'}</span>
+        `;
+        row.onclick = () => {
+          pop.classList.remove('show');
+          if (c.hasAudio) {
+            playClipAt(c.id, 0);
+          } else {
+            state.previewUpToId = c.id;
+            paintBoard();
+            buildSilentHotspots();
+            toast(`${c.title} 시점까지의 필기를 표시합니다`);
+            setTimeout(() => {
+              state.previewUpToId = null;
+              paintBoard();
+              buildSilentHotspots();
+            }, 2200);
+          }
+        };
+        box.appendChild(row);
+      });
+      pop.classList.add('show');
+    }
+
+    function toggleBizPop() {
+      const bp = document.getElementById('bizCardPop');
+      const show = !bp.classList.contains('show');
+      closePopovers();
+      if (show) bp.classList.add('show');
+    }
+
+    function closePopovers() {
+      document.getElementById('historyPopover').classList.remove('show');
+      document.getElementById('bizCardPop').classList.remove('show');
+    }
+
+    function setScenario(sc) {
+      stopPlayback();
+      stopMicTimer();
+      closePopovers();
+      state.page = 1;
+      state.previewUpToId = null;
+
+      ['btnScKakao', 'btnScSingle', 'btnScCollab'].forEach((id) => {
+        document.getElementById(id).classList.remove('active');
+      });
+
+      if (sc === 'kakao') {
+        document.getElementById('btnScKakao').classList.add('active');
+        state.device = 'mobile';
+        state.kakaoGate = true;
+        state.clips = [makeInitialClip1(), ...makeCollabClips2And3()];
+      } else if (sc === 'single') {
+        document.getElementById('btnScSingle').classList.add('active');
+        state.kakaoGate = false;
+        state.clips = [makeInitialClip1()];
+        pulseGentleCue();
+      } else {
+        document.getElementById('btnScCollab').classList.add('active');
+        state.kakaoGate = false;
+        state.clips = [makeInitialClip1(), ...makeCollabClips2And3()];
+        pulseGentleCue();
+      }
+      fitPaper();
+      syncUI();
+    }
+
+    function openFromKakaoGate() {
+      state.kakaoGate = false;
+      document.getElementById('btnScKakao').classList.remove('active');
+      document.getElementById('btnScCollab').classList.add('active');
+      softBeep(660);
+      fitPaper();
+      syncUI();
+      pulseGentleCue();
+    }
+
+    function setDevice(d) {
+      state.device = d;
+      if (d === 'desktop') state.kakaoGate = false;
+      syncUI();
+      setTimeout(fitPaper, 220);
+    }
+
+    function toggleAudioPresence() {
+      stopPlayback();
+      state.audioEnabled = !state.audioEnabled;
+      const isSingle = state.clips.length === 1;
+      state.clips = isSingle ? [makeInitialClip1()] : [makeInitialClip1(), ...makeCollabClips2And3()];
+      syncUI();
+    }
+
+    function toggleLock() {
+      state.isLocked = !state.isLocked;
+      if (state.isLocked && state.mode === 'reply') state.mode = 'view';
+      syncUI();
+      toast(state.isLocked ? '🔒 열람 전용 보드로 잠겼습니다' : '🔓 이제 누구나 필기·음성을 덧붙일 수 있습니다');
+    }
+
+    function flipPage() {
+      state.page = state.page === 1 ? 2 : 1;
+      syncUI();
+    }
+
+    let tTimer = null;
+    function toast(msg) {
+      const el = document.getElementById('miniToast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(tTimer);
+      tTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    window.addEventListener('resize', fitPaper);
+
+    // 초기 진입: ③ 협업 누적 (3명이 필기·음성을 쌓았지만 화면은 종이 1장처럼 초심플한 상태!)
+    state.clips = [makeInitialClip1(), ...makeCollabClips2And3()];
+    fitPaper();
+    syncUI();
+    setTimeout(pulseGentleCue, 300);
+  </script>
+</body>
+</html>

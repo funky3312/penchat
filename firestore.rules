@@ -22,7 +22,35 @@ rules_version = '2';
 //      - premiumActiveUntil: int | timestamp (optional, >= 0) - premium feature validity timestamp
 //      - shareTier: string (optional, <= 32 chars) - share tier label ('guest', 'free', 'pro', 'premium')
 //
-// 2. Authenticated User Collections:
+// 2. Collaborative Board Append-Only Clips & Owner Lock Collections (Step 2):
+//    - shared_board_meta/{shortId}:
+//        Document ID: ^s[a-z0-9]{10,32}$
+//        Public single-doc get only (list denied). Stores board lock state & SHA-256 owner secret digest:
+//          * shortId: string (required, immutable, == docId ^s[a-z0-9]{10,32}$)
+//          * ownerUid: string (required, immutable, 4..160 chars)
+//          * ownerSecretHash: string (required, immutable, ^[0-9a-f]{64}$ lowercase SHA-256 hex digest; plaintext secret NEVER stored here)
+//          * isLocked: bool (required) - blocks new shared_board_clips creations when true
+//          * proofNonce: string (optional, 8..48 chars ^[A-Za-z0-9_-]{8,48}$) - one-time nonce paired with atomic shared_board_auth proof
+//          * createdAt: int | timestamp (optional, >= 0)
+//          * updatedAt: int | timestamp (optional, >= 0)
+//          * expireAt: timestamp | int (optional, >= 0)
+//    - shared_board_auth/{proofId}:
+//        Document ID: ^s[a-z0-9]{10,32}_[A-Za-z0-9_-]{8,48}$ ({shortId}_{nonce})
+//        100% unreadable (get/list denied) write-only one-time cryptographic proof for guest board creators (no update/delete):
+//          * shortId: string (required, ^s[a-z0-9]{10,32}$)
+//          * nonce: string (required, ^[A-Za-z0-9_-]{8,48}$)
+//          * secret: string (required, 24..80 chars; SHA-256 hex must match shared_board_meta/{shortId}.ownerSecretHash)
+//          * action: string (required, 'set_lock' | 'delete_clip')
+//          * isLocked: bool (optional)
+//          * targetClipId: string (optional, <= 64 chars)
+//          * createdAt: int | timestamp (optional, >= 0)
+//    - shared_board_clips/{clipDocId}:
+//        Document ID:
+//          * Clip root doc:        ^s[a-z0-9]{10,32}_c_([2-9]|[12][0-9]|30)$
+//          * Clip audio chunk doc: ^s[a-z0-9]{10,32}_c_([2-9]|[12][0-9]|30)_audio_[0-9]$
+//        Public single-doc get only (list denied), 100% Append-Only (create only when root board exists and is not locked; update denied; delete only by owner or after TTL expiration). Reuses shared_workspaces payload schema.
+//
+// 3. Authenticated User Collections:
 //    - user_subscriptions/{subId}: read-only (get) for verified owner; server-only writes
 //    - user_library/{docId}: verified owner CRUD (jsonPayload <= 980,000, ownerUid in allowedLibraryOwnerUids)
 //    - user_preferences/{docId}: verified owner single-doc CRUD (no list)
@@ -31,7 +59,7 @@ rules_version = '2';
 //    - user_accounts/{docId}: signed-in owner single-doc get/create/update (no list, no delete)
 //    - cloud_share_vault/{docId}: 28+ char vault key single-doc get; verified owner create/update/delete (no list)
 //
-// 3. Server-Only / Locked Collections (100% client read/write denied):
+// 4. Server-Only / Locked Collections (100% client read/write denied):
 //    - payment_orders/{orderId}
 //    - share_upload_tickets/{ticketId}, share_daily_quotas/{quotaId}, share_daily_views/{viewId}
 //    - community_hub/{docId}
@@ -553,6 +581,241 @@ service cloud.firestore {
       allow delete: if resource == null
         || (isVerifiedUser() && resource.data.ownerUid in allowedShareOwnerUids())
         || isExpiredTemporaryShareDoc(resource.data);
+    }
+
+    // -------------------------------------------------------------------------
+    // 🤝 [Step 2] 1링크 쌍방향 협업보드 — 보드 잠금 메타 · 일회용 소유자 증명 · Append-Only 멀티클립
+    // -------------------------------------------------------------------------
+    function isValidRootShareId(shortId) {
+      return (shortId is string) && shortId.matches('^s[a-z0-9]{10,32}$');
+    }
+
+    function isValidBoardMetaPayload(data, shortId) {
+      return data.keys().hasOnly([
+          'shortId',
+          'ownerUid',
+          'ownerSecretHash',
+          'isLocked',
+          'proofNonce',
+          'createdAt',
+          'updatedAt',
+          'expireAt'
+        ])
+        && ('shortId' in data)
+        && (data.shortId is string)
+        && data.shortId == shortId
+        && isValidRootShareId(data.shortId)
+        && ('ownerUid' in data)
+        && (data.ownerUid is string)
+        && data.ownerUid.size() >= 4
+        && data.ownerUid.size() <= 160
+        && ('ownerSecretHash' in data)
+        && (data.ownerSecretHash is string)
+        && data.ownerSecretHash.size() == 64
+        && data.ownerSecretHash.matches('^[0-9a-f]{64}$')
+        && ('isLocked' in data)
+        && (data.isLocked is bool)
+        && (!('proofNonce' in data) || (
+          (data.proofNonce is string)
+          && data.proofNonce.size() >= 8
+          && data.proofNonce.size() <= 48
+          && data.proofNonce.matches('^[A-Za-z0-9_-]{8,48}$')
+        ))
+        && (!('createdAt' in data) || (
+          ((data.createdAt is int) && data.createdAt >= 0) ||
+          (data.createdAt is timestamp)
+        ))
+        && (!('updatedAt' in data) || (
+          ((data.updatedAt is int) && data.updatedAt >= 0) ||
+          (data.updatedAt is timestamp)
+        ))
+        && (!('expireAt' in data) || (
+          (data.expireAt is timestamp) ||
+          ((data.expireAt is int) && data.expireAt >= 0)
+        ));
+    }
+
+    function canCreateBoardMeta(shortId) {
+      let wsPath = /databases/$(database)/documents/shared_workspaces/$(shortId);
+      return (
+        exists(wsPath)
+        && (
+          request.resource.data.ownerUid == get(wsPath).data.ownerUid
+          || (
+            isVerifiedUser()
+            && get(wsPath).data.ownerUid in allowedShareOwnerUids()
+            && request.resource.data.ownerUid in allowedShareOwnerUids()
+          )
+        )
+      ) || (
+        !exists(wsPath)
+        && existsAfter(wsPath)
+        && (
+          request.resource.data.ownerUid == getAfter(wsPath).data.ownerUid
+          || (
+            isVerifiedUser()
+            && getAfter(wsPath).data.ownerUid in allowedShareOwnerUids()
+            && request.resource.data.ownerUid in allowedShareOwnerUids()
+          )
+        )
+      );
+    }
+
+    function verifyGuestBoardLockProofDoc(shortId, proofNonce, newMeta, oldMeta) {
+      let proofPath = /databases/$(database)/documents/shared_board_auth/$(shortId + '_' + proofNonce);
+      return !exists(proofPath)
+        && existsAfter(proofPath)
+        && getAfter(proofPath).data.shortId == shortId
+        && ('isLocked' in getAfter(proofPath).data)
+        && getAfter(proofPath).data.isLocked == newMeta.isLocked
+        && ('secret' in getAfter(proofPath).data)
+        && (getAfter(proofPath).data.secret is string)
+        && hashing.sha256(getAfter(proofPath).data.secret.toUtf8()).toHexString().lower() == oldMeta.ownerSecretHash;
+    }
+
+    function hasValidGuestBoardLockProof(shortId, newMeta, oldMeta) {
+      return ('proofNonce' in newMeta)
+        && (newMeta.proofNonce is string)
+        && (!('proofNonce' in oldMeta) || newMeta.proofNonce != oldMeta.proofNonce)
+        && verifyGuestBoardLockProofDoc(shortId, newMeta.proofNonce, newMeta, oldMeta);
+    }
+
+    function isValidBoardAuthPayload(data, proofId) {
+      return data.keys().hasOnly([
+          'shortId',
+          'nonce',
+          'secret',
+          'action',
+          'isLocked',
+          'targetClipId',
+          'createdAt'
+        ])
+        && ('shortId' in data)
+        && isValidRootShareId(data.shortId)
+        && ('nonce' in data)
+        && (data.nonce is string)
+        && data.nonce.size() >= 8
+        && data.nonce.size() <= 48
+        && data.nonce.matches('^[A-Za-z0-9_-]{8,48}$')
+        && proofId == (data.shortId + '_' + data.nonce)
+        && ('secret' in data)
+        && (data.secret is string)
+        && data.secret.size() >= 24
+        && data.secret.size() <= 80
+        && ('action' in data)
+        && (data.action is string)
+        && (data.action in ['set_lock', 'delete_clip'])
+        && (!('isLocked' in data) || (data.isLocked is bool))
+        && (!('targetClipId' in data) || (
+          (data.targetClipId is string) && data.targetClipId.size() <= 64
+        ))
+        && (!('createdAt' in data) || (
+          ((data.createdAt is int) && data.createdAt >= 0) ||
+          (data.createdAt is timestamp)
+        ));
+    }
+
+    function isValidBoardClipDocId(clipDocId) {
+      let parts = clipDocId.split('_');
+      return (
+        parts.size() == 3
+        && isValidRootShareId(parts[0])
+        && parts[1] == 'c'
+        && parts[2].matches('^([2-9]|[12][0-9]|30)$')
+      ) || (
+        parts.size() == 5
+        && isValidRootShareId(parts[0])
+        && parts[1] == 'c'
+        && parts[2].matches('^([2-9]|[12][0-9]|30)$')
+        && parts[3] == 'audio'
+        && parts[4].matches('^[0-9]$')
+      );
+    }
+
+    function isRootBoardUnlockedForClips(shortId) {
+      let metaPath = /databases/$(database)/documents/shared_board_meta/$(shortId);
+      return !exists(metaPath) || get(metaPath).data.isLocked != true;
+    }
+
+    function verifyGuestClipDeleteProofDoc(shortId, clipDocId, proofNonce, metaData) {
+      let parts = clipDocId.split('_');
+      let baseClipId = parts[0] + '_c_' + parts[2];
+      let proofPath = /databases/$(database)/documents/shared_board_auth/$(shortId + '_' + proofNonce);
+      return !exists(proofPath)
+        && existsAfter(proofPath)
+        && getAfter(proofPath).data.shortId == shortId
+        && getAfter(proofPath).data.action == 'delete_clip'
+        && ('targetClipId' in getAfter(proofPath).data)
+        && (
+          getAfter(proofPath).data.targetClipId == clipDocId
+          || getAfter(proofPath).data.targetClipId == baseClipId
+        )
+        && ('secret' in getAfter(proofPath).data)
+        && (getAfter(proofPath).data.secret is string)
+        && hashing.sha256(getAfter(proofPath).data.secret.toUtf8()).toHexString().lower() == metaData.ownerSecretHash;
+    }
+
+    function hasValidGuestClipDeleteProof(clipDocId) {
+      let shortId = clipDocId.split('_')[0];
+      let metaPath = /databases/$(database)/documents/shared_board_meta/$(shortId);
+      return exists(metaPath)
+        && existsAfter(metaPath)
+        && ('proofNonce' in getAfter(metaPath).data)
+        && (getAfter(metaPath).data.proofNonce is string)
+        && (!('proofNonce' in get(metaPath).data) || getAfter(metaPath).data.proofNonce != get(metaPath).data.proofNonce)
+        && verifyGuestClipDeleteProofDoc(shortId, clipDocId, getAfter(metaPath).data.proofNonce, get(metaPath).data);
+    }
+
+    // 🔒 [보드 잠금 & 소유자 해시 메타데이터] 단건 조회만 허용(목록 스크래핑 차단), 평문 secret 저장 절대 금지
+    match /shared_board_meta/{shortId} {
+      allow get: if isValidRootShareId(shortId);
+      allow list: if false;
+      allow create: if isValidRootShareId(shortId)
+        && isValidBoardMetaPayload(request.resource.data, shortId)
+        && canCreateBoardMeta(shortId);
+      allow update: if isValidRootShareId(shortId)
+        && isValidBoardMetaPayload(request.resource.data, shortId)
+        && request.resource.data.shortId == resource.data.shortId
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.ownerSecretHash == resource.data.ownerSecretHash
+        && (
+          (isVerifiedUser() && resource.data.ownerUid in allowedShareOwnerUids())
+          || hasValidGuestBoardLockProof(shortId, request.resource.data, resource.data)
+        );
+      allow delete: if resource == null
+        || (isVerifiedUser() && resource.data.ownerUid in allowedShareOwnerUids())
+        || isExpiredTemporaryShareDoc(resource.data);
+    }
+
+    // 🔐 [게스트 보드 생성자용 일회용 암호화 서명 증명소] 읽기(get/list)·수정·삭제 100% 영구 차단 (Write-Only)
+    match /shared_board_auth/{proofId} {
+      allow read: if false;
+      allow create: if proofId.matches('^s[a-z0-9]{10,32}_[A-Za-z0-9_-]{8,48}$')
+        && isValidBoardAuthPayload(request.resource.data, proofId)
+        && exists(/databases/$(database)/documents/shared_board_meta/$(request.resource.data.shortId))
+        && hashing.sha256(request.resource.data.secret.toUtf8()).toHexString().lower()
+           == get(/databases/$(database)/documents/shared_board_meta/$(request.resource.data.shortId)).data.ownerSecretHash;
+      allow update, delete: if false;
+    }
+
+    // ✏️ [1링크 쌍방향 덧붙이기 Append-Only 클립 (클립 2..30 & 음성 청크 0..9)]
+    // 단건 조회만 허용(목록 스크래핑 차단), 기존 클립 덮어쓰기(update) 100% 차단, 잠긴 보드(isLocked == true)에는 추가 생성 차단!
+    match /shared_board_clips/{clipDocId} {
+      allow get: if isValidBoardClipDocId(clipDocId);
+      allow list: if false;
+      allow create: if isValidBoardClipDocId(clipDocId)
+        && isValidShareDocPayload(request.resource.data)
+        && exists(/databases/$(database)/documents/shared_workspaces/$(clipDocId.split('_')[0]))
+        && isRootBoardUnlockedForClips(clipDocId.split('_')[0]);
+      allow update: if false;
+      allow delete: if resource == null
+        || (
+          isVerifiedUser()
+          && exists(/databases/$(database)/documents/shared_workspaces/$(clipDocId.split('_')[0]))
+          && get(/databases/$(database)/documents/shared_workspaces/$(clipDocId.split('_')[0])).data.ownerUid in allowedShareOwnerUids()
+        )
+        || isExpiredTemporaryShareDoc(resource.data)
+        || (isValidBoardClipDocId(clipDocId) && hasValidGuestClipDeleteProof(clipDocId));
     }
 
     // 🔒 [미사용 레거시 컬렉션] 전면 차단

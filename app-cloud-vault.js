@@ -825,9 +825,11 @@
         fields.shareTier = { stringValue: String(options.shareTier) };
       }
       const body = { fields };
-      const requireAuth = Boolean(this.cloudUser && this.cloudUser.uid) || collectionName !== 'shared_workspaces';
+      const isPublicGuestWritable = (collectionName === 'shared_workspaces' || collectionName === 'shared_board_clips' || collectionName === 'shared_board_meta');
+      const requireAuth = Boolean(this.cloudUser && this.cloudUser.uid) || !isPublicGuestWritable;
       let reqHeaders = await this._buildFirestoreRestHeaders(true, requireAuth);
-      const patchUrl = `https://firestore.googleapis.com/v1/projects/${this._firebaseProjectId}/databases/(default)/documents/${collectionName}/${encodeURIComponent(docId)}`;
+      const createOnlyQuery = (options && options.createOnly === true) ? '?currentDocument.exists=false' : '';
+      const patchUrl = `https://firestore.googleapis.com/v1/projects/${this._firebaseProjectId}/databases/(default)/documents/${collectionName}/${encodeURIComponent(docId)}${createOnlyQuery}`;
       const bodyStr = JSON.stringify(body);
       const useKeepalive = (collectionName === 'user_preferences' || collectionName === 'user_custom_graphs') && bodyStr.length < 60000;
       const isTransientStatus = (st) => st === 408 || st === 409 || st === 429 || (st >= 500 && st <= 599);
@@ -850,7 +852,7 @@
           if (requireAuth && (res.status === 401 || res.status === 403) && !didForceTokenRefresh && this.cloudUser && this.cloudUser.uid) {
             didForceTokenRefresh = true;
             reqHeaders = await this._buildFirestoreRestHeaders(true, true, true);
-            if (reqHeaders.Authorization || collectionName === 'shared_workspaces') {
+            if (reqHeaders.Authorization || isPublicGuestWritable) {
               res = await fetch(patchUrl, {
                 method: 'PATCH',
                 headers: reqHeaders,
@@ -1683,7 +1685,12 @@
       }
 
       const url = `https://firestore.googleapis.com/v1/projects/${this._firebaseProjectId}/databases/(default)/documents/${collectionName}/${encodeURIComponent(docId)}`;
-      const isPublicShareRead = (collectionName === 'shared_workspaces' || collectionName === 'cloud_share_vault');
+      const isPublicShareRead = (
+        collectionName === 'shared_workspaces' ||
+        collectionName === 'cloud_share_vault' ||
+        collectionName === 'shared_board_clips' ||
+        collectionName === 'shared_board_meta'
+      );
       let reqHeaders = isPublicShareRead ? {} : await this._buildFirestoreRestHeaders(false, true);
       let res = await this._fetchFirestoreDocWithRetry(url, Object.keys(reqHeaders).length ? { headers: reqHeaders } : undefined);
       if (!isPublicShareRead && res && (res.status === 401 || (res.status === 403 && !reqHeaders.Authorization && this.cloudUser && this.cloudUser.uid))) {

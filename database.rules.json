@@ -69,6 +69,26 @@
           ".write": "newData.exists() && $shortId.matches(/^s[a-z0-9]{10,32}$/)",
           ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 120000 && (!data.exists() || newData.val() >= data.val())"
         },
+        "replies": {
+          ".write": "newData.exists() && $shortId.matches(/^s[a-z0-9]{10,32}$/)",
+          ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))"
+        },
+        "latestClipSeq": {
+          ".write": "newData.exists() && $shortId.matches(/^s[a-z0-9]{10,32}$/)",
+          ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 30 && newData.val() % 1 === 0 && (!data.exists() || newData.val() >= data.val())"
+        },
+        "lastRepliedAt": {
+          ".write": "newData.exists() && $shortId.matches(/^s[a-z0-9]{10,32}$/)",
+          ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 120000 && (!data.exists() || newData.val() >= data.val())"
+        },
+        "lastReplyAuthor": {
+          ".write": "newData.exists() && $shortId.matches(/^s[a-z0-9]{10,32}$/)",
+          ".validate": "newData.isString() && newData.val().length <= 32"
+        },
+        "lockUpdatedAt": {
+          ".write": "newData.exists() && $shortId.matches(/^s[a-z0-9]{10,32}$/)",
+          ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 120000 && (!data.exists() || newData.val() >= data.val())"
+        },
         "$other": {
           ".validate": false
         }
