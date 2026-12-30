@@ -10003,14 +10003,17 @@
       const pillH = Math.max(54, (rect && rect.height > 20 ? rect.height : 0) || (el && el.offsetHeight > 20 ? el.offsetHeight : 0) || 220);
       const ANCHOR_MIN_H = 68;
       const sideMargin = this._getPillRemoteSideMarginPx();
-      const minL = sideMargin;
+      const leftInset = (typeof this._getPillRemoteLeftInsetPx === 'function') ? this._getPillRemoteLeftInsetPx() : 0;
+      const minL = leftInset + sideMargin;
       const maxL = Math.max(minL, vw - pillW - sideMargin);
       const spanW = Math.max(1, maxL - minL);
-      const minT = 8 + topGuard;
+      const clampedL = Math.max(minL, Math.min(maxL, leftPx));
+      const minT = (typeof this._getPillRemoteMinTopPx === 'function')
+        ? this._getPillRemoteMinTopPx(clampedL, pillW, pillH)
+        : (8 + topGuard);
       const maxT = Math.max(minT, vh - pillH - 8);
       const refMaxT = Math.max(minT, vh - ANCHOR_MIN_H - 8);
       const refSpanH = Math.max(1, refMaxT - minT);
-      const clampedL = Math.max(minL, Math.min(maxL, leftPx));
       const clampedT = Math.max(minT, Math.min(maxT, topPx));
       const normX = Math.max(0, Math.min(1, Math.round(((clampedL - minL) / spanW) * 10000) / 10000));
       const normY = Math.max(0, Math.min(1, Math.round(((clampedT - minT) / refSpanH) * 10000) / 10000));
@@ -10019,7 +10022,7 @@
         anchorX: normX <= 0.25 ? 'left' : (normX >= 0.75 ? 'right' : 'ratio'),
         // 세로 위치는 펼침 높이(pillH)와 무관하게 상단(top) 기준으로만 기록하여 탭 개폐 시 아래로만 펼쳐지도록 고정
         anchorY: normY <= 0.25 ? 'top' : 'ratio',
-        leftGap: Math.max(8, Math.round(clampedL)),
+        leftGap: Math.max(8, Math.round(clampedL - leftInset)),
         rightGap: Math.max(8, Math.round(vw - pillW - clampedL)),
         topOffset: Math.max(8, Math.round(clampedT - topGuard)),
         bottomGap: Math.max(8, Math.round(vh - ANCHOR_MIN_H - clampedT)),
@@ -10040,7 +10043,8 @@
       const pillH = Math.max(54, (rect && rect.height > 20 ? rect.height : 0) || (el && el.offsetHeight > 20 ? el.offsetHeight : 0) || 220);
       const ANCHOR_MIN_H = 68;
       const sideMargin = this._getPillRemoteSideMarginPx();
-      const minL = sideMargin;
+      const leftInset = (typeof this._getPillRemoteLeftInsetPx === 'function') ? this._getPillRemoteLeftInsetPx() : 0;
+      const minL = leftInset + sideMargin;
       const maxL = Math.max(minL, vw - pillW - sideMargin);
       const spanW = Math.max(1, maxL - minL);
       const minT = 8 + topGuard;
@@ -10056,7 +10060,7 @@
         targetT = topGuard + 76;
       } else {
         if (validPos.anchorX === 'left') {
-          targetL = validPos.leftGap;
+          targetL = leftInset + validPos.leftGap;
         } else if (validPos.anchorX === 'right') {
           targetL = vw - pillW - validPos.rightGap;
         } else {
@@ -10736,6 +10740,7 @@
         let initialLeft = 0, initialTop = 0;
         let minDragL = 58, maxDragL = 1800;
         let minDragT = 8, maxDragT = 850;
+        let dragPillW = 94, dragPillH = 220;
         let curTargetL = 0, curTargetT = 0;
         let smoothX = 0, smoothY = 0;
         let isPenDrag = false;
@@ -10780,9 +10785,12 @@
 
           const pillW = (rect && rect.width > 20) ? rect.width : (remote.offsetWidth || 94);
           const pillH = (rect && rect.height > 20) ? rect.height : (remote.offsetHeight || 220);
+          dragPillW = pillW;
+          dragPillH = pillH;
           const topGuard = (typeof this._getIosTopGuardPx === 'function') ? this._getIosTopGuardPx() : 0;
           const sideMargin = this._getPillRemoteSideMarginPx();
-          minDragL = sideMargin;
+          const leftInset = (typeof this._getPillRemoteLeftInsetPx === 'function') ? this._getPillRemoteLeftInsetPx() : 0;
+          minDragL = leftInset + sideMargin;
           maxDragL = Math.max(minDragL, (window.innerWidth || 1920) - pillW - sideMargin);
           minDragT = 8 + topGuard;
           maxDragT = Math.max(minDragT, (window.innerHeight || 1080) - pillH - 8);
@@ -10792,7 +10800,10 @@
           smoothX = e.clientX;
           smoothY = e.clientY;
           curTargetL = Math.max(minDragL, Math.min(maxDragL, initialLeft));
-          curTargetT = Math.max(minDragT, Math.min(maxDragT, initialTop));
+          const initMinT = (typeof this._getPillRemoteMinTopPx === 'function')
+            ? this._getPillRemoteMinTopPx(curTargetL, dragPillW, dragPillH)
+            : minDragT;
+          curTargetT = Math.max(initMinT, Math.min(Math.max(initMinT, maxDragT), initialTop));
 
           remote.classList.add('is-dragging-pill');
           if (remote.setPointerCapture && e.pointerId !== undefined) {
@@ -10822,7 +10833,11 @@
           const dx = smoothX - startX;
           const dy = smoothY - startY;
           curTargetL = Math.max(minDragL, Math.min(maxDragL, initialLeft + dx));
-          curTargetT = Math.max(minDragT, Math.min(maxDragT, initialTop + dy));
+          const dynMinT = (typeof this._getPillRemoteMinTopPx === 'function')
+            ? this._getPillRemoteMinTopPx(curTargetL, dragPillW, dragPillH)
+            : minDragT;
+          const dynMaxT = Math.max(dynMinT, maxDragT);
+          curTargetT = Math.max(dynMinT, Math.min(dynMaxT, initialTop + dy));
           const tx = curTargetL - initialLeft;
           const ty = curTargetT - initialTop;
           remote.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0)`;
@@ -10900,11 +10915,14 @@
         const pillW = Math.max(84, (postRect && postRect.width > 20 ? postRect.width : 0) || (remote.offsetWidth > 20 ? remote.offsetWidth : 0) || 94);
         const pillH = Math.max(54, (postRect && postRect.height > 20 ? postRect.height : 0) || (remote.offsetHeight > 20 ? remote.offsetHeight : 0) || 220);
         const sideMargin = this._getPillRemoteSideMarginPx();
-        const minL = sideMargin;
+        const leftInset = (typeof this._getPillRemoteLeftInsetPx === 'function') ? this._getPillRemoteLeftInsetPx() : 0;
+        const minL = leftInset + sideMargin;
         const maxL = Math.max(minL, vw - pillW - sideMargin);
-        const minT = 8 + topGuard;
-        const maxT = Math.max(minT, vh - pillH - 8);
         const nextL = Math.round(Math.max(minL, Math.min(maxL, pinnedLeft)));
+        const minT = (typeof this._getPillRemoteMinTopPx === 'function')
+          ? this._getPillRemoteMinTopPx(nextL, pillW, pillH)
+          : (8 + topGuard);
+        const maxT = Math.max(minT, vh - pillH - 8);
         const nextT = Math.round(Math.max(minT, Math.min(maxT, pinnedTop)));
         remote.style.transform = '';
         remote.style.left = `${nextL}px`;

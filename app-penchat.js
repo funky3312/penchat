@@ -23,6 +23,8 @@
   const _origRender = GraphApp.prototype.render;
   const _origSetActiveInkTool = GraphApp.prototype.setActiveInkTool;
   const _origSetInkColor = GraphApp.prototype.setInkColor;
+  const _origSetInkDockPosition = GraphApp.prototype.setInkDockPosition;
+  const _origSyncInkUiVisibility = GraphApp.prototype.syncInkUiVisibility;
   const _origGetPillSideMargin = GraphApp.prototype._getPillRemoteSideMarginPx;
   const _origResolvePillPx = GraphApp.prototype._resolvePillRemoteDomPx;
   const _origSyncSharePromoUI = GraphApp.prototype.syncShareModalPromoBannerUI;
@@ -107,6 +109,8 @@
         if (!this.isInkMode && typeof this.toggleInkMode === 'function') {
           this.toggleInkMode(true);
         }
+        // Penchat 일렬 필기바(#inkFloatingToolbar)는 하단(bottom) 가로 전용으로 고정 (기존 좌·우 세로 저장값 자동 복귀)
+        this.setInkDockPosition('bottom', false, true);
         this.setActiveInkTool('pen');
         this._applyPenchatInkColor(PENCHAT_DEFAULT_COLOR);
 
@@ -893,11 +897,106 @@
       return res;
     }
 
+    setInkDockPosition(pos, showMsg = true, savePref = true) {
+      if (this._isPenchatMode && !this._isAudioReplayActive && !this.isStudentAudioVideoOnlyMode) {
+        const res = _origSetInkDockPosition
+          ? _origSetInkDockPosition.call(this, 'bottom', false, savePref)
+          : undefined;
+        this._syncPenchatInkControllerModeChips();
+        return res;
+      }
+      return _origSetInkDockPosition ? _origSetInkDockPosition.apply(this, arguments) : undefined;
+    }
+
+    syncInkUiVisibility(opts = {}) {
+      if (this._isPenchatMode && !this._isAudioReplayActive && !this.isStudentAudioVideoOnlyMode) {
+        if (this.inkDockPosition !== 'bottom') {
+          this.inkDockPosition = 'bottom';
+        }
+        const dock = (typeof document !== 'undefined') ? document.getElementById('inkFloatingToolbar') : null;
+        if (dock && dock.dataset.dockPos !== 'bottom') {
+          dock.dataset.dockPos = 'bottom';
+          dock.style.left = '';
+          dock.style.right = '';
+          dock.style.top = '';
+          dock.style.bottom = '';
+          dock.style.transform = '';
+        }
+        if (typeof document !== 'undefined' && document.body) {
+          document.body.classList.remove('ink-bar-right-active');
+        }
+      }
+      const res = _origSyncInkUiVisibility ? _origSyncInkUiVisibility.apply(this, arguments) : undefined;
+      if (this._isPenchatMode) {
+        this._syncPenchatInkControllerModeChips();
+      }
+      return res;
+    }
+
+    _syncPenchatInkControllerModeChips() {
+      if (typeof document === 'undefined') return;
+      const isPillActive = Boolean(
+        this.isQuickPillRemoteOpen ||
+        (this.isBottomInkBarHidden && this.preferredInkUiMode === 'pill')
+      );
+      document.querySelectorAll('#inkDockPositionGroup .pc-ink-ui-mode-chip').forEach(btn => {
+        const mode = btn.dataset.inkUiMode;
+        const active = (mode === 'pill') ? isPillActive : !isPillActive;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    }
+
     _getPillRemoteSideMarginPx() {
       if (this._isPenchatMode) {
         return 14;
       }
       return _origGetPillSideMargin ? _origGetPillSideMargin.apply(this, arguments) : 58;
+    }
+
+    _getPillRemoteLeftInsetPx() {
+      if (this._isPenchatMode) {
+        return this._lastPenchatChromeLeftPx || 0;
+      }
+      return 0;
+    }
+
+    _getPenchatTopIslandZones(vw, effLeft) {
+      if (!this._isPenchatFloatingStudio || typeof document === 'undefined') {
+        return { leftZoneRight: 0, rightZoneLeft: vw };
+      }
+      const sig = `${vw}|${effLeft}|${Boolean(this.isAudioRecording)}|${Boolean(this.isLiveBroadcasting)}|${document.body && document.body.classList.contains('pc-empty-board-idle')}`;
+      if (!this.isDraggingPillRemote || !this._pcTopIslandZoneCache || this._pcTopIslandZoneCache.sig !== sig) {
+        const leftEl = document.querySelector('#penchatTopChrome .pc-top-left');
+        const rightEl = document.querySelector('#penchatTopChrome .pc-top-right');
+        const leftW = (leftEl && leftEl.offsetWidth > 20) ? leftEl.offsetWidth : 148;
+        const rightW = (rightEl && rightEl.offsetWidth > 20) ? rightEl.offsetWidth : 216;
+        this._pcTopIslandZoneCache = {
+          sig,
+          leftZoneRight: effLeft + 14 + leftW + 8,
+          rightZoneLeft: vw - 14 - rightW - 8
+        };
+      }
+      return this._pcTopIslandZoneCache;
+    }
+
+    _getPillRemoteMinTopPx(leftPx = null, pillW = 96, pillH = 220) {
+      const topGuard = (typeof this._getIosTopGuardPx === 'function') ? this._getIosTopGuardPx() : 0;
+      if (!this._isPenchatMode) {
+        return 8 + topGuard;
+      }
+      const vw = Math.max(320, (typeof window !== 'undefined' && window.innerWidth) || 1440);
+      const vh = Math.max(240, (typeof window !== 'undefined' && window.innerHeight) || 900);
+      const effLeft = this._lastPenchatChromeLeftPx || 0;
+      let desiredMinT = 12 + topGuard;
+      if (this._isPenchatFloatingStudio && Number.isFinite(leftPx)) {
+        const { leftZoneRight, rightZoneLeft } = this._getPenchatTopIslandZones(vw, effLeft);
+        if (leftPx < leftZoneRight || (leftPx + pillW) > rightZoneLeft) {
+          desiredMinT = 60 + topGuard;
+        }
+      }
+      // 13인치 등 낮은 세로 화면에서 모든 모듈을 펼쳐 높이가 커진 경우 하단 잘림 방지를 최우선으로 상단 여백 허용
+      return Math.min(desiredMinT, Math.max(10 + topGuard, vh - pillH - 10));
     }
 
     _resolvePillRemoteDomPx(pos = this.pillRemotePos, remoteEl = null) {
@@ -906,26 +1005,34 @@
       }
       const el = remoteEl || (typeof document !== 'undefined' ? document.getElementById('quickPillRemote') : null);
       const vw = Math.max(320, (typeof window !== 'undefined' && window.innerWidth) || 1440);
+      const vh = Math.max(240, (typeof window !== 'undefined' && window.innerHeight) || 900);
       const topGuard = (typeof this._getIosTopGuardPx === 'function') ? this._getIosTopGuardPx() : 0;
       const rect = (el && el.style.display !== 'none' && typeof el.getBoundingClientRect === 'function')
         ? el.getBoundingClientRect()
         : null;
       const pillW = Math.max(84, (rect && rect.width > 20 ? rect.width : 0) || (el && el.offsetWidth > 20 ? el.offsetWidth : 0) || 96);
+      const pillH = Math.max(54, (rect && rect.height > 20 ? rect.height : 0) || (el && el.offsetHeight > 20 ? el.offsetHeight : 0) || 220);
       const effLeft = this._lastPenchatChromeLeftPx || 0;
       const minL = effLeft + 14;
       const maxL = Math.max(minL, vw - pillW - 14);
 
       const validPos = (typeof this._sanitizePillRemotePos === 'function') ? this._sanitizePillRemotePos(pos) : null;
       if (!validPos) {
+        const defL = Math.round(Math.max(minL, vw - pillW - 16));
+        const defMinT = this._getPillRemoteMinTopPx(defL, pillW, pillH);
+        const defMaxT = Math.max(defMinT, vh - pillH - 10);
         return {
-          left: Math.round(Math.max(minL, vw - pillW - 16)),
-          top: Math.round(topGuard + 66)
+          left: defL,
+          top: Math.round(Math.max(defMinT, Math.min(defMaxT, topGuard + 64)))
         };
       }
       const base = _origResolvePillPx.call(this, pos, remoteEl);
+      const clampedL = Math.round(Math.max(minL, Math.min(maxL, base.left)));
+      const minT = this._getPillRemoteMinTopPx(clampedL, pillW, pillH);
+      const maxT = Math.max(minT, vh - pillH - 10);
       return {
-        left: Math.round(Math.max(minL, Math.min(maxL, base.left))),
-        top: Math.max(12 + topGuard, base.top)
+        left: clampedL,
+        top: Math.round(Math.max(minT, Math.min(maxT, base.top)))
       };
     }
 
@@ -984,6 +1091,11 @@
           btnZoomOut.insertAdjacentElement('afterend', resetBtn);
         }
 
+        const btnPillToFullBar = document.getElementById('btnPillToFullBar');
+        if (btnPillToFullBar) {
+          btnPillToFullBar.title = '하단 필기바로 전환';
+        }
+
         // 우상단 [✕ 닫기] 버튼을 [⌃ 모듈 한 번에 접기/펼치기]로 교체 (우측 아이콘바 없는 Penchat에서 리모컨 분실 원천 차단)
         const btnPillClose = document.getElementById('btnPillClose');
         if (btnPillClose) {
@@ -992,6 +1104,13 @@
           btnPillClose.onclick = (e) => {
             e.stopPropagation();
             if (!this.pillModules) return;
+            const isVisible = Boolean(this.isQuickPillRemoteOpen && this.isInkMode && remote.style.display !== 'none');
+            const preRect = isVisible && typeof remote.getBoundingClientRect === 'function' ? remote.getBoundingClientRect() : null;
+            const parsedL = parseFloat(remote.style.left);
+            const parsedT = parseFloat(remote.style.top);
+            const pinnedLeft = Number.isFinite(parsedL) ? parsedL : (preRect ? preRect.left : null);
+            const pinnedTop = Number.isFinite(parsedT) ? parsedT : (preRect ? preRect.top : null);
+
             const anyOpen = Object.values(this.pillModules).some(Boolean);
             if (anyOpen) {
               this.pillModules.tools = false;
@@ -1007,6 +1126,27 @@
               this.pillModules.extra = false;
             }
             if (typeof this.syncQuickPillRemoteUI === 'function') this.syncQuickPillRemoteUI();
+            if (isVisible && Number.isFinite(pinnedLeft) && Number.isFinite(pinnedTop)) {
+              const vw = Math.max(320, (typeof window !== 'undefined' && window.innerWidth) || 1440);
+              const vh = Math.max(240, (typeof window !== 'undefined' && window.innerHeight) || 900);
+              const postRect = typeof remote.getBoundingClientRect === 'function' ? remote.getBoundingClientRect() : null;
+              const pillW = Math.max(84, (postRect && postRect.width > 20 ? postRect.width : 0) || (remote.offsetWidth > 20 ? remote.offsetWidth : 0) || 96);
+              const pillH = Math.max(54, (postRect && postRect.height > 20 ? postRect.height : 0) || (remote.offsetHeight > 20 ? remote.offsetHeight : 0) || 220);
+              const minL = this._getPillRemoteLeftInsetPx() + 14;
+              const maxL = Math.max(minL, vw - pillW - 14);
+              const nextL = Math.round(Math.max(minL, Math.min(maxL, pinnedLeft)));
+              const minT = this._getPillRemoteMinTopPx(nextL, pillW, pillH);
+              const maxT = Math.max(minT, vh - pillH - 10);
+              const nextT = Math.round(Math.max(minT, Math.min(maxT, pinnedTop)));
+              remote.style.transform = '';
+              remote.style.left = `${nextL}px`;
+              remote.style.top = `${nextT}px`;
+              if (this.pillRemotePos && this.pillRemotePos.userPlaced && typeof this._computePillRemotePosFromPx === 'function') {
+                this.pillRemotePos = this._computePillRemotePosFromPx(nextL, nextT, remote);
+              }
+            } else if (typeof this._applyPillRemotePositionToDom === 'function') {
+              this._applyPillRemotePositionToDom(remote);
+            }
             if (typeof this._saveQuickPillRemoteSettings === 'function') this._saveQuickPillRemoteSettings();
           };
         }
@@ -1065,6 +1205,34 @@
           };
           btnInkZoomOut.insertAdjacentElement('afterend', btnInkReset);
         }
+      }
+
+      // 3) [☰ 메뉴 ➔ 환경 설정] 내 필기 바 설정을 [왼쪽|아래|오른쪽] 대신 Penchat 전용 [미니 리모컨 | 하단 바] 2택 스위치로 개편
+      const dockGroup = document.getElementById('inkDockPositionGroup');
+      if (dockGroup && !dockGroup.dataset.pcModeEnhanced) {
+        dockGroup.dataset.pcModeEnhanced = '1';
+        dockGroup.innerHTML = `
+          <button type="button" class="vf-chip pc-ink-ui-mode-chip" data-ink-ui-mode="pill" title="자유롭게 옮겨 쓰는 컴팩트 미니 리모컨">미니 리모컨</button>
+          <button type="button" class="vf-chip pc-ink-ui-mode-chip" data-ink-ui-mode="bar" title="화면 아래쪽 가로 일렬 필기바">하단 바</button>
+        `;
+        dockGroup.querySelectorAll('.pc-ink-ui-mode-chip').forEach(btn => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const mode = btn.dataset.inkUiMode;
+            if (mode === 'pill') {
+              if (typeof this.switchToQuickPillRemote === 'function') {
+                this.switchToQuickPillRemote();
+              }
+            } else {
+              this.setInkDockPosition('bottom', false, true);
+              if (typeof this.switchToFullInkToolbar === 'function') {
+                this.switchToFullInkToolbar();
+              }
+            }
+            this._syncPenchatInkControllerModeChips();
+          };
+        });
+        this._syncPenchatInkControllerModeChips();
       }
     }
 

@@ -2452,22 +2452,31 @@ body.pc-pan-mode-active.space-pan-dragging #graphCanvas {
 
 /* ============================================================================
    9. PC · 태블릿 가로 스튜디오 전용 그래플리 미니 리모컨(#quickPillRemote) & 기본 필기바(#inkFloatingToolbar) 연동
+   - 좌·우/자유 배치는 미니 리모컨(#quickPillRemote) 전담, 일렬 기본 필기바(#inkFloatingToolbar)는 하단(bottom) 가로 전용 고정
    ============================================================================ */
+#sidebarRail #railDrawer #panelSettings .setting-inline-dock-row #inkDockPositionGroup {
+  grid-template-columns: repeat(2, minmax(62px, auto)) !important;
+}
+
+body:not(.audio-replay-active):not(.student-audio-video-only) #inkFloatingToolbar #inkDockDragHandle {
+  display: none !important;
+}
+
 body.pc-studio-floating #quickPillRemote {
   z-index: 1260 !important;
   width: 96px !important;
+  max-height: calc(100dvh - 20px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+
+body.pc-studio-floating #quickPillRemote::-webkit-scrollbar {
+  display: none;
 }
 
 body.pc-studio-floating #inkFloatingToolbar {
   z-index: 1260 !important;
-}
-
-body.pc-studio-floating #inkFloatingToolbar[data-dock-pos="left"] {
-  left: 14px !important;
-}
-
-body.pc-studio-floating #inkFloatingToolbar[data-dock-pos="right"] {
-  right: 14px !important;
 }
 
 body.pc-studio-floating #inkFloatingToolbar[data-dock-pos="bottom"] {
