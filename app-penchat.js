@@ -2490,22 +2490,22 @@
       const btnHintToggle = document.getElementById('btnViewerToggleStrokeHints');
       if (btnHintToggle) btnHintToggle.style.display = 'none';
 
-      // 이동(pan) 모드일 때만 필기 탭해서 듣기(Tap-to-Hear) 활성화 (펜·도형·지우개 필기 중 오작동 0%)
-      if (this._pcReplyState && this._pcReplyState.active && this._pcReplyState.tool && this._pcReplyState.tool !== 'pan') {
+      // 열람(view) 모드일 때만 필기 탭해서 듣기(Tap-to-Hear) 활성화 (필기·답장 작성 중 오작동 0%)
+      if (this._pcReplyState && this._pcReplyState.active && this._pcReplyState.uiMode === 'reply') {
         return res;
       }
 
       const clips = (this._viewerPkg && Array.isArray(this._viewerPkg._penchatBoardClips))
         ? this._viewerPkg._penchatBoardClips
         : [];
-      const originClip = clips[0] || null;
-      const isOriginVisible = !originClip || originClip.visible !== false;
-
-      const maxPreviewSeq = Number(this._pcPreviewMaxClipSeq) > 0 ? Number(this._pcPreviewMaxClipSeq) : Infinity;
+      const selectedSeq = Number.isInteger(this._pcSelectedClipSeq) && this._pcSelectedClipSeq >= 1
+        ? this._pcSelectedClipSeq
+        : null;
+      const maxAllowedSeq = selectedSeq !== null ? selectedSeq : Infinity;
       const combinedHotspots = [];
 
-      // 1) 원본(클립 1) 음성 핫스팟 (눈 아이콘으로 숨긴 경우 제외)
-      if (isOriginVisible) {
+      // 1) 원본(시점 #1) 음성 핫스팟
+      if (maxAllowedSeq >= 1) {
         const originHotspots = this._extractPenchatSlideAudioHotspots(slide);
         for (let i = 0; i < originHotspots.length; i++) {
           const hs = originHotspots[i];
@@ -2515,11 +2515,11 @@
         }
       }
 
-      // 2) 추가 적층된 멀티클립(클립 2..N) 음성 핫스팟 자동 추출·병합 (표시 중인 기록만)
+      // 2) 추가 적층된 멀티클립(시점 2..N) 음성 핫스팟 자동 추출·병합 (타임머신 시점 이하만 활성)
       for (let cIdx = 0; cIdx < clips.length; cIdx++) {
         const clip = clips[cIdx];
         if (!clip || clip.isOrigin || !(Number(clip.clipSeq) >= 2)) continue;
-        if (clip.visible === false || clip.clipSeq > maxPreviewSeq || !clip.hasAudio) continue;
+        if (clip.clipSeq > maxAllowedSeq || !clip.hasAudio) continue;
         const clipBoxes = this._extractAppendedClipSlideHotspots(clip, idx);
         for (let b = 0; b < clipBoxes.length; b++) {
           combinedHotspots.push(clipBoxes[b]);
@@ -2734,6 +2734,16 @@
           el.classList.toggle('active', isDirty);
         }
       });
+      const flBtn = document.getElementById('btnPcVFloatingZoomReset');
+      const flLbl = document.getElementById('lblPcVFloatingZoomPct');
+      if (flBtn && flLbl) {
+        flLbl.textContent = pct;
+        const isViewMode = !this._pcReplyState || this._pcReplyState.uiMode !== 'reply';
+        const isLocked = Boolean(this._viewerPkg && this._viewerPkg._penchatBoardMeta && this._viewerPkg._penchatBoardMeta.isLocked);
+        const hasAudio = Boolean(this._pcLatestViewerAudioInfo && this._pcLatestViewerAudioInfo.hasAudio);
+        const showLockedDock = isLocked && !hasAudio;
+        flBtn.classList.toggle('show', Boolean(isDirty && isViewMode && !showLockedDock));
+      }
     }
 
     _canRequestNativeBrowserFullscreen() {
@@ -2844,30 +2854,40 @@
       return empty;
     }
 
+    _getPenchatViewerClipAudioInfo(pkg, clip, curIdx = 0) {
+      if (!clip || !clip.hasAudio) return null;
+      if (clip.isOrigin || Number(clip.clipSeq) === 1) {
+        const orig = this._getOriginBoardAudioInfo(pkg, curIdx);
+        return orig && orig.hasAudio ? orig : null;
+      }
+      const slidesLen = (pkg && Array.isArray(pkg.playlistSlides)) ? pkg.playlistSlides.length : 1;
+      let startSlideIdx = 0;
+      if (Array.isArray(clip.pageTimeline) && clip.pageTimeline.length > 0 && typeof clip.pageTimeline[0].slideIdx === 'number') {
+        startSlideIdx = Math.max(0, Math.min(slidesLen - 1, clip.pageTimeline[0].slideIdx));
+      } else if (Array.isArray(clip.strokes) && clip.strokes.length > 0) {
+        startSlideIdx = Math.max(0, Math.min(slidesLen - 1, Number(clip.strokes[0].slideIdx) || 0));
+      }
+      return {
+        hasAudio: true,
+        durationMs: Number(clip.durationMs) || 0,
+        targetSlideIdx: startSlideIdx,
+        startMs: 0,
+        clipSeq: clip.clipSeq
+      };
+    }
+
     _getPenchatViewerLatestAudioInfo(pkg = this._viewerPkg, curIdx = this._viewerSlideIdx || 0) {
       const clips = (pkg && Array.isArray(pkg._penchatBoardClips)) ? pkg._penchatBoardClips : null;
       if (clips && clips.length > 0) {
-        const maxSeq = Number(this._pcPreviewMaxClipSeq) > 0 ? Number(this._pcPreviewMaxClipSeq) : Infinity;
+        if (Number.isInteger(this._pcSelectedClipSeq) && this._pcSelectedClipSeq >= 1) {
+          const selClip = clips.find((c) => c && Number(c.clipSeq) === this._pcSelectedClipSeq);
+          const selInfo = this._getPenchatViewerClipAudioInfo(pkg, selClip, curIdx);
+          if (selInfo && selInfo.hasAudio) return selInfo;
+        }
         for (let i = clips.length - 1; i >= 0; i--) {
           const c = clips[i];
-          if (!c || c.clipSeq > maxSeq || !c.hasAudio) continue;
-          if (c.isOrigin || c.clipSeq === 1) {
-            return this._getOriginBoardAudioInfo(pkg, curIdx);
-          }
-          const slidesLen = (pkg && Array.isArray(pkg.playlistSlides)) ? pkg.playlistSlides.length : 1;
-          let startSlideIdx = 0;
-          if (Array.isArray(c.pageTimeline) && c.pageTimeline.length > 0 && typeof c.pageTimeline[0].slideIdx === 'number') {
-            startSlideIdx = Math.max(0, Math.min(slidesLen - 1, c.pageTimeline[0].slideIdx));
-          } else if (Array.isArray(c.strokes) && c.strokes.length > 0) {
-            startSlideIdx = Math.max(0, Math.min(slidesLen - 1, Number(c.strokes[0].slideIdx) || 0));
-          }
-          return {
-            hasAudio: true,
-            durationMs: Number(c.durationMs) || 0,
-            targetSlideIdx: startSlideIdx,
-            startMs: 0,
-            clipSeq: c.clipSeq
-          };
+          const info = this._getPenchatViewerClipAudioInfo(pkg, c, curIdx);
+          if (info && info.hasAudio) return info;
         }
         return { hasAudio: false, durationMs: 0, targetSlideIdx: 0, startMs: 0, clipSeq: 1 };
       }
@@ -3221,11 +3241,13 @@
     async playPenchatViewerBoardClip(clipSeq = 1, preferredSlideIdx = null, strokeTStart = null) {
       if (!this._viewerPkg || this._isEnteringAudioLecture) return;
       this._closePenchatViewerPopovers();
+      this._stopPenchatReplyPreviewAudio();
       if (this._pcReplyState && this._pcReplyState.recActive) {
         await this.togglePenchatViewerReplyMic();
       }
-      this.setPenchatViewerReplyTool('pan');
-      this._pcPreviewMaxClipSeq = null;
+      if (this._pcReplyState && this._pcReplyState.uiMode === 'reply') {
+        this._pcReplyState.tool = 'pan';
+      }
       if (typeof this._unlockAudioPlayerForMobileGesture === 'function') {
         this._unlockAudioPlayerForMobileGesture(true);
       }
@@ -3260,18 +3282,17 @@
     }
 
     _closePenchatViewerPopovers() {
-      ['pcViewerMenuPopover', 'pcViewerLayersPopover', 'pcViewerBizPopover', 'pcViewerPenSubPop', 'pcViewerShapeSubPop'].forEach((id) => {
+      ['pcViewerMenuPopover', 'pcViewerBizPopover', 'pcViewerPenSubPop', 'pcViewerShapeSubPop', 'pcViewerMobileColorPop'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.classList.remove('show');
       });
-      const btnLayers = document.getElementById('btnPcViewerLayers');
-      if (btnLayers) btnLayers.classList.remove('is-open');
       const btnBiz = document.getElementById('btnPcViewerBizChip');
       if (btnBiz) btnBiz.classList.remove('is-open');
     }
 
     _initPenchatViewerCollabSession(pkg) {
       this._stopPenchatReplyMicResources();
+      this._stopPenchatReplyPreviewAudio();
       this._ensurePenchatViewerPkgClipModel(pkg);
       const clips = Array.isArray(pkg && pkg._penchatBoardClips) ? pkg._penchatBoardClips : [{}];
       const autoColor = PENCHAT_COLLAB_AUTO_COLORS[clips.length % PENCHAT_COLLAB_AUTO_COLORS.length];
@@ -3280,12 +3301,22 @@
         savedInkUiMode = localStorage.getItem('pc_viewer_ink_ui_mode_v1') === 'pill' ? 'pill' : 'bar';
       } catch (_) { }
 
+      this._pcSelectedClipSeq = null;
       this._pcReplyState = {
         active: true,
+        uiMode: 'view', // 'view' (평소 확인·듣기) | 'reply' (필기·답장 작성)
         submitting: false,
         inkUiMode: savedInkUiMode,
-        tool: 'pan', // 첫 진입 무조건 '이동(↖)' 모드로 시작!
+        pillMods: {
+          tools: true,
+          shapes: false,
+          zoom: true,
+          color: true,
+          extra: false
+        },
+        tool: 'pan',
         shapeKind: 'rect',
+        hasPickedShape: false,
         widthNorm: 0.0052,
         dashed: false,
         color: autoColor,
@@ -3304,12 +3335,160 @@
         recSegStartPerf: 0,
         recTimerId: null,
         finalizedAudio: null,
+        previewAudioEl: null,
+        isPreviewPlaying: false,
         mediaStream: null,
         mediaRecorder: null,
         audioChunks: [],
         audioMimeType: 'audio/webm',
         mockAudioDataUrl: ''
       };
+    }
+
+    _getPenchatViewerClipVisualState(clipSeq) {
+      const st = this._pcReplyState;
+      const isView = !st || st.uiMode !== 'reply';
+      const sel = (isView && Number.isInteger(this._pcSelectedClipSeq) && this._pcSelectedClipSeq >= 1)
+        ? this._pcSelectedClipSeq
+        : null;
+      if (sel === null) {
+        return { alpha: 1.0, highlight: false };
+      }
+      if (clipSeq > sel) {
+        return { alpha: 0.0, highlight: false };
+      }
+      if (clipSeq === sel) {
+        return { alpha: 1.0, highlight: true };
+      }
+      return { alpha: 0.25, highlight: false };
+    }
+
+    _getClipEditedSlideIndices(pkg, clip) {
+      const slides = (pkg && Array.isArray(pkg.playlistSlides)) ? pkg.playlistSlides : [];
+      const maxLen = slides.length || 1;
+      if (!clip) return [];
+      if (clip.isOrigin || Number(clip.clipSeq) === 1) {
+        const res = [];
+        for (let i = 0; i < slides.length; i++) {
+          const sl = slides[i];
+          const bk = pkg._pcOriginSlidesBackup && pkg._pcOriginSlidesBackup[i];
+          const hRaw = bk ? bk.historyJson : (sl && sl.historyJson);
+          if (hRaw) {
+            try {
+              const hObj = typeof hRaw === 'string' ? JSON.parse(hRaw) : hRaw;
+              if (Array.isArray(hObj.inkStrokes) && hObj.inkStrokes.some((s) => s && !s.isProblemStamp && !s.isGraphStamp)) {
+                res.push(i);
+              }
+            } catch (_) { }
+          }
+        }
+        if (res.length > 0) return res;
+        const aud = this._getOriginBoardAudioInfo(pkg, 0);
+        if (aud && aud.hasAudio && typeof aud.targetSlideIdx === 'number') return [aud.targetSlideIdx];
+        return [0];
+      }
+      const set = new Set();
+      if (Array.isArray(clip.strokes)) {
+        clip.strokes.forEach((s) => {
+          if (s && Number.isFinite(Number(s.slideIdx))) {
+            const idx = Math.max(0, Math.min(maxLen - 1, Number(s.slideIdx)));
+            set.add(idx);
+          }
+        });
+      }
+      if (set.size === 0 && Array.isArray(clip.pageTimeline) && clip.pageTimeline.length > 0) {
+        const p0 = Math.max(0, Math.min(maxLen - 1, Number(clip.pageTimeline[0].slideIdx) || 0));
+        set.add(p0);
+      }
+      return Array.from(set).sort((a, b) => a - b);
+    }
+
+    togglePenchatViewerTurnSnapshot(seq, playAudioDirectly = false) {
+      this._closePenchatViewerPopovers();
+      const pkg = this._viewerPkg;
+      if (!pkg) return;
+      const targetSeq = Math.max(1, Math.floor(Number(seq) || 1));
+      const clips = Array.isArray(pkg._penchatBoardClips) ? pkg._penchatBoardClips : [];
+      const clip = clips.find((c) => c && Number(c.clipSeq) === targetSeq);
+
+      if (playAudioDirectly && clip && clip.hasAudio) {
+        this._pcSelectedClipSeq = targetSeq;
+        this._syncPenchatViewerDietChrome(pkg, this._viewerSlideIdx || 0);
+        this.playPenchatViewerBoardClip(targetSeq, null, null);
+        return;
+      }
+
+      if (this._pcSelectedClipSeq === targetSeq) {
+        this._pcSelectedClipSeq = null;
+      } else {
+        this._pcSelectedClipSeq = targetSeq;
+        if (clip) {
+          const editedSlides = this._getClipEditedSlideIndices(pkg, clip);
+          const curIdx = this._viewerSlideIdx || 0;
+          if (editedSlides.length > 0 && !editedSlides.includes(curIdx)) {
+            this.switchSmartViewerSlide(editedSlides[0]);
+          }
+        }
+      }
+
+      const curIdx = this._viewerSlideIdx || 0;
+      this._syncPenchatViewerDietChrome(pkg, curIdx);
+      if (pkg.playlistSlides && pkg.playlistSlides[curIdx]) {
+        this._renderSmartViewerHotspots(pkg.playlistSlides[curIdx], curIdx);
+      }
+    }
+
+    _renderPenchatViewerTurnStrip(pkg = this._viewerPkg) {
+      const box = document.getElementById('pcViewerTurnIsland');
+      if (!box) return;
+      const clips = Array.isArray(pkg && pkg._penchatBoardClips) ? pkg._penchatBoardClips : [];
+      const st = this._pcReplyState;
+      const isReply = Boolean(st && st.uiMode === 'reply');
+      const isPromoDraft = Boolean(pkg && pkg._isPromoBannerDraftPreview);
+
+      // 90% 첫 전달 보드(시점 1개뿐)이거나 답장 필기 중일 때는 상단 시점 바를 완전히 숨겨 클린 화면 유지!
+      if (clips.length <= 1 || isReply || isPromoDraft) {
+        box.style.display = 'none';
+        box.innerHTML = '';
+        return;
+      }
+
+      box.style.display = 'inline-flex';
+      box.innerHTML = '';
+      clips.forEach((c) => {
+        if (!c) return;
+        const seq = Number(c.clipSeq) || 1;
+        const isAct = this._pcSelectedClipSeq === seq;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pc-v-turn-chip' + (isAct ? ' active' : '');
+        btn.dataset.turnSeq = String(seq);
+
+        const dot = document.createElement('span');
+        dot.className = 'pc-v-turn-dot';
+        dot.style.background = c.color || '#dc2626';
+        btn.appendChild(dot);
+
+        const num = document.createElement('span');
+        num.textContent = String(seq);
+        btn.appendChild(num);
+
+        if (c.hasAudio) {
+          const playIco = document.createElement('span');
+          playIco.className = 'pc-v-turn-play-ico';
+          playIco.textContent = '▶';
+          playIco.title = `#${seq} 시점 음성 설명 바로 재생`;
+          playIco.onclick = (ev) => {
+            ev.stopPropagation();
+            this.togglePenchatViewerTurnSnapshot(seq, true);
+          };
+          btn.appendChild(playIco);
+        }
+
+        btn.title = `${seq}번째 업데이트 시점 보기 (다시 누르면 최신 전체 보기)`;
+        btn.onclick = () => this.togglePenchatViewerTurnSnapshot(seq, false);
+        box.appendChild(btn);
+      });
     }
 
     _applyOriginLayerVisibilityToStage(pkg = this._viewerPkg, slideIdx = this._viewerSlideIdx || 0) {
@@ -3321,46 +3500,26 @@
       if (!imgEl || !pkg || !Array.isArray(pkg.playlistSlides)) return;
       const slide = pkg.playlistSlides[slideIdx];
       if (!slide) return;
-      const clips = Array.isArray(pkg._penchatBoardClips) ? pkg._penchatBoardClips : [];
-      const originVisible = !clips[0] || clips[0].visible !== false;
+
+      const { alpha: originAlpha } = this._getPenchatViewerClipVisualState(1);
 
       if (stageEl) {
         stageEl.style.backgroundColor = (slide._viewerIsLightTheme === false) ? '#18181b' : '#ffffff';
       }
 
-      if (inkCv && slide._viewerUsesVectorInk) {
-        inkCv.style.opacity = originVisible ? '1' : '0';
-        if (paperCv) paperCv.style.opacity = '1';
-        if (hiResCv) hiResCv.style.opacity = '1';
-        imgEl.style.opacity = '1';
-        return;
+      if (paperCv) paperCv.style.opacity = '1';
+      if (hiResCv) hiResCv.style.opacity = '1';
+      if (imgEl.dataset.pcBakedOriginSrc) {
+        const restoreSrc = slide._viewerBlobUrl || slide.viewerSnapshotDataUrl || imgEl.dataset.pcBakedOriginSrc;
+        if (restoreSrc && imgEl.src !== restoreSrc) imgEl.src = restoreSrc;
+        delete imgEl.dataset.pcBakedOriginSrc;
       }
+      imgEl.style.opacity = '1';
 
-      if (!originVisible) {
-        const rawCleanUrl = slide.pdfPageBoardData && slide.pdfPageBoardData.dataUrl;
-        const cleanDocUrl = (rawCleanUrl && rawCleanUrl !== '__SAME_AS_PDF_BOARD__') ? rawCleanUrl : '';
-        if (paperCv) paperCv.style.opacity = '0';
-        if (hiResCv) hiResCv.style.opacity = '0';
-        if (inkCv) inkCv.style.opacity = '0';
-        if (cleanDocUrl) {
-          if (!imgEl.dataset.pcBakedOriginSrc && imgEl.src && imgEl.src !== cleanDocUrl) {
-            imgEl.dataset.pcBakedOriginSrc = imgEl.src;
-          }
-          if (imgEl.src !== cleanDocUrl) imgEl.src = cleanDocUrl;
-          imgEl.style.opacity = '1';
-        } else {
-          imgEl.style.opacity = '0';
-        }
-      } else {
-        if (paperCv) paperCv.style.opacity = '1';
-        if (hiResCv) hiResCv.style.opacity = '1';
-        if (inkCv) inkCv.style.opacity = '1';
-        if (imgEl.dataset.pcBakedOriginSrc) {
-          const restoreSrc = slide._viewerBlobUrl || slide.viewerSnapshotDataUrl || imgEl.dataset.pcBakedOriginSrc;
-          if (restoreSrc && imgEl.src !== restoreSrc) imgEl.src = restoreSrc;
-          delete imgEl.dataset.pcBakedOriginSrc;
-        }
-        imgEl.style.opacity = '1';
+      if (inkCv && slide._viewerUsesVectorInk) {
+        inkCv.style.opacity = String(originAlpha);
+      } else if (inkCv) {
+        inkCv.style.opacity = '1';
       }
     }
 
@@ -3383,10 +3542,16 @@
         pkg && !boardShortId && typeof this._isSmartViewerLocalPreviewPkg === 'function' && this._isSmartViewerLocalPreviewPkg(pkg)
       );
       const isLocked = Boolean(pkg && pkg._penchatBoardMeta && pkg._penchatBoardMeta.isLocked);
-      if (isLocked && st && st.tool !== 'pan') {
+      if (isLocked && st) {
+        if (st.uiMode === 'reply') st.uiMode = 'view';
         st.tool = 'pan';
       }
-      const isDrawingTool = Boolean(!isLocked && !isPromoDraft && st && st.tool && st.tool !== 'pan');
+      const isReplyMode = Boolean(!isLocked && !isPromoDraft && st && st.uiMode === 'reply');
+      const isDrawingTool = Boolean(isReplyMode && st.tool && st.tool !== 'pan');
+      const isNarrowMobile = typeof window !== 'undefined' && window.innerWidth <= 600;
+      if (isNarrowMobile && st && st.inkUiMode === 'pill') {
+        st.inkUiMode = 'bar';
+      }
 
       const shouldThumbsOpen = (this._pcViewerManualThumbPref !== undefined && this._pcViewerManualThumbPref !== null)
         ? Boolean(this._pcViewerManualThumbPref && total > 1)
@@ -3396,6 +3561,7 @@
       overlay.classList.toggle('pc-viewer-single-page', total <= 1);
       overlay.classList.toggle('pc-viewer-local-preview', isLocalPreview);
       overlay.classList.toggle('pc-viewer-board-locked', isLocked);
+      overlay.classList.toggle('pc-viewer-reply-mode', isReplyMode);
       overlay.classList.toggle('pc-viewer-draw-active', isDrawingTool);
       overlay.classList.toggle('pc-viewer-thumbs-open', shouldThumbsOpen && !isPromoDraft);
 
@@ -3408,14 +3574,15 @@
         });
       }
 
-      // 1) 좌상단 클러스터 ([☰ | 기록 N ▾] + [명함 배지])
-      const topLeftCluster = document.getElementById('pcViewerTopLeftCluster');
-      if (topLeftCluster) {
-        topLeftCluster.style.display = 'flex';
+      // 1) 상단 좌측: 평소 [☰ | 명함 배지] + [●1▶ · ●2 · ●3▶ 시점 바], 답장 중엔 심플 페이지 토글만 노출 (모바일 1줄 보장)
+      const topLeftMain = document.getElementById('pcViewerTopLeftMain');
+      const replyPageIsland = document.getElementById('pcViewerReplyPageIsland');
+      const lblReplySlideCnt = document.getElementById('lblPcVReplySlideCounter');
+      if (topLeftMain) topLeftMain.style.display = isReplyMode ? 'none' : 'inline-flex';
+      if (replyPageIsland) {
+        replyPageIsland.style.display = (isReplyMode && total > 1) ? 'inline-flex' : 'none';
+        if (lblReplySlideCnt) lblReplySlideCnt.textContent = `${Math.min(total, idx + 1)} / ${total}`;
       }
-      const clips = Array.isArray(pkg && pkg._penchatBoardClips) ? pkg._penchatBoardClips : [];
-      const lblLayerCnt = document.getElementById('lblPcVLayerCount');
-      if (lblLayerCnt) lblLayerCnt.textContent = String(Math.max(1, clips.length));
 
       // 좌상단 메뉴 내 생성자 전용 잠금 행 & 로컬 미리보기 편집 복귀 행
       const isBoardOwner = Boolean(pkg && pkg._pcIsBoardOwner && boardShortId);
@@ -3434,14 +3601,21 @@
       const tagPdfPages = document.getElementById('lblPcVMenuPdfTag');
       if (tagPdfPages) tagPdfPages.textContent = `${total}p`;
 
-      // 상시 명함 배지 동기화 ([기록 N ▾] 바로 오른쪽 옆)
-      this._syncPenchatViewerTopLeftBizUI(pkg);
+      this._syncPenchatViewerTopLeftBizUI(pkg, isReplyMode);
+      this._renderPenchatViewerTurnStrip(pkg);
 
-      // 2) 우상단 플로팅 아일랜드 ([1/N ▾] [▶ 듣기] [● 녹화] [✓ 업데이트] [⛶])
+      // 2) 상단 우측: 평소([1/N ▾] [⛶] / 마감 시 [🔒 마감됨][📄 PDF]) ⇄ 답장 중([취소] [● 음성 / 녹음중 / ▶미리듣기] [✓ 올리기])
       const topRight = document.getElementById('pcViewerTopRightIsland');
       if (topRight) {
-        topRight.style.display = 'inline-flex';
+        const hasViewItems = Boolean(total > 1 || isLocked || !isNarrowMobile || isLocalPreview || (pkg && pkg._openedFromFinishHub));
+        topRight.style.display = (isReplyMode || hasViewItems) ? 'inline-flex' : 'none';
       }
+
+      const viewCluster = document.getElementById('pcViewerTopRightViewCluster');
+      const replyCluster = document.getElementById('pcViewerTopRightReplyCluster');
+      if (viewCluster) viewCluster.style.display = isReplyMode ? 'none' : 'inline-flex';
+      if (replyCluster) replyCluster.style.display = isReplyMode ? 'inline-flex' : 'none';
+
       const btnThumbToggle = document.getElementById('btnPcVThumbToggle');
       const lblSlideCnt = document.getElementById('lblPcVSlideCounter');
       if (btnThumbToggle) {
@@ -3449,51 +3623,58 @@
         if (lblSlideCnt) lblSlideCnt.textContent = `${Math.min(total, idx + 1)} / ${total}`;
       }
 
-      const audioInfo = this._getPenchatViewerLatestAudioInfo(pkg, idx);
-      this._pcLatestViewerAudioInfo = audioInfo;
-      const btnPlayTop = document.getElementById('btnPcVPlayLatest');
-      const lblPlayTop = document.getElementById('lblPcVPlayLatest');
-      if (btnPlayTop && lblPlayTop) {
-        const isRecMode = Boolean(st && (st.recActive || st.recStartedOnce));
-        if (audioInfo.hasAudio && !isRecMode) {
-          const timeTxt = this._formatPenchatCompactDuration(audioInfo.durationMs, false);
-          lblPlayTop.textContent = timeTxt ? `듣기 ${timeTxt}` : '듣기';
-          btnPlayTop.style.display = 'inline-flex';
-        } else {
-          btnPlayTop.style.display = 'none';
-        }
-      }
-
-      const isRecSession = Boolean(st && st.mediaRecorder);
-      const idleWeapons = document.getElementById('pcViewerIdleWeapons');
-      const recPill = document.getElementById('pcViewerActiveRecPill');
       const lockedGrp = document.getElementById('pcViewerLockedGroup');
-      if (idleWeapons) idleWeapons.style.display = (!isLocked && !isRecSession) ? 'inline-flex' : 'none';
-      if (recPill) recPill.classList.toggle('show', !isLocked && isRecSession);
-      if (lockedGrp) lockedGrp.classList.toggle('show', isLocked);
+      if (lockedGrp) lockedGrp.classList.toggle('show', !isReplyMode && isLocked);
 
       const btnClosePreview = document.getElementById('btnPcVClosePreview');
       if (btnClosePreview) {
-        btnClosePreview.style.display = (isLocalPreview || Boolean(pkg && pkg._openedFromFinishHub)) ? 'inline-flex' : 'none';
+        btnClosePreview.style.display = (!isReplyMode && (isLocalPreview || Boolean(pkg && pkg._openedFromFinishHub))) ? 'inline-flex' : 'none';
       }
 
-      // 3) 하단 필기바 ⇄ 미니 리모컨 (잠긴 보드면 미니 줌 독만 노출)
+      // 3) 하단 바: 평소 확인·듣기 캡슐([▶ 설명 듣기] [✏️ 필기 · 답장]) ⇄ 답장 시 기기별 필기바 / 96px 미니 리모컨
+      const clips = Array.isArray(pkg && pkg._penchatBoardClips) ? pkg._penchatBoardClips : [];
+      const audioInfo = this._getPenchatViewerLatestAudioInfo(pkg, idx);
+      this._pcLatestViewerAudioInfo = audioInfo;
+
+      const viewCapsule = document.getElementById('pcViewerBottomViewCapsule');
+      const btnBottomPlay = document.getElementById('btnPcVBottomListen');
+      const lblBottomPlay = document.getElementById('lblPcVBottomListen');
+      const btnEnterReply = document.getElementById('btnPcVEnterReply');
       const bottomBar = document.getElementById('pcViewerBottomInkBar');
       const miniPill = document.getElementById('pcViewerMiniPillRemote');
       const lockedZoom = document.getElementById('pcViewerLockedZoomDock');
+
+      if (btnBottomPlay && lblBottomPlay) {
+        if (audioInfo && audioInfo.hasAudio) {
+          const timeTxt = this._formatPenchatCompactDuration(audioInfo.durationMs, false);
+          const prefix = clips.length >= 2 ? `#${audioInfo.clipSeq || 1} 설명 듣기` : '설명 듣기';
+          lblBottomPlay.textContent = timeTxt ? `${prefix} ${timeTxt}` : prefix;
+          btnBottomPlay.style.display = 'inline-flex';
+        } else {
+          btnBottomPlay.style.display = 'none';
+        }
+      }
+      if (btnEnterReply) {
+        btnEnterReply.style.display = isLocked ? 'none' : 'inline-flex';
+      }
+
       if (isPromoDraft) {
+        if (viewCapsule) viewCapsule.style.display = 'none';
         if (bottomBar) bottomBar.style.display = 'none';
         if (miniPill) miniPill.classList.remove('show');
         if (lockedZoom) lockedZoom.classList.remove('show');
-      } else if (isLocked) {
-        if (bottomBar) bottomBar.style.display = 'none';
-        if (miniPill) miniPill.classList.remove('show');
-        if (lockedZoom) lockedZoom.classList.add('show');
-      } else {
+      } else if (isReplyMode) {
+        if (viewCapsule) viewCapsule.style.display = 'none';
         if (lockedZoom) lockedZoom.classList.remove('show');
-        const usePill = Boolean(st && st.inkUiMode === 'pill');
+        const usePill = Boolean(!isNarrowMobile && st && st.inkUiMode === 'pill');
         if (bottomBar) bottomBar.style.display = usePill ? 'none' : 'inline-flex';
         if (miniPill) miniPill.classList.toggle('show', usePill);
+      } else {
+        if (bottomBar) bottomBar.style.display = 'none';
+        if (miniPill) miniPill.classList.remove('show');
+        const hasViewButtons = Boolean((audioInfo && audioInfo.hasAudio) || !isLocked);
+        if (viewCapsule) viewCapsule.style.display = hasViewButtons ? 'inline-flex' : 'none';
+        if (lockedZoom) lockedZoom.classList.toggle('show', isLocked && !hasViewButtons);
       }
 
       this._syncPenchatReplyToolbarUI();
@@ -3503,8 +3684,9 @@
       this._refreshPenchatViewerThumbnails(pkg, idx);
     }
 
-    _syncPenchatViewerTopLeftBizUI(pkg = this._viewerPkg) {
+    _syncPenchatViewerTopLeftBizUI(pkg = this._viewerPkg, forceHide = false) {
       const wrap = document.getElementById('pcViewerBizChipWrap');
+      const sep = document.getElementById('sepPcViewerBiz');
       const btn = document.getElementById('btnPcViewerBizChip');
       const avatar = document.getElementById('lblPcVBizAvatar');
       const titleEl = document.getElementById('lblPcVBizTitle');
@@ -3512,30 +3694,23 @@
       const popMount = document.getElementById('pcViewerBizCardMount');
       if (!wrap || !btn) return;
 
-      const validBanner = (typeof this._getValidViewerPromoBanner === 'function')
+      const validBanner = (!forceHide && typeof this._getValidViewerPromoBanner === 'function')
         ? this._getValidViewerPromoBanner(pkg)
         : null;
       if (!validBanner) {
         wrap.style.display = 'none';
+        if (sep) sep.style.display = 'none';
         if (pop) pop.classList.remove('show');
         return;
       }
 
       wrap.style.display = 'inline-flex';
-      btn.className = `pc-v-island pc-v-biz-chip-btn theme-${validBanner.theme || 'slate'}`;
+      if (sep) sep.style.display = 'block';
+      btn.className = `pc-v-biz-inline-btn theme-${validBanner.theme || 'slate'}`;
       const seed = String(validBanner.badgeText || validBanner.orgText || 'P').trim();
       if (avatar) avatar.textContent = Array.from(seed)[0] || 'P';
       if (titleEl) {
-        titleEl.innerHTML = '';
-        const nameSpan = document.createElement('span');
-        nameSpan.textContent = validBanner.badgeText || validBanner.orgText || '담당자 명함';
-        titleEl.appendChild(nameSpan);
-        if (validBanner.badgeText && validBanner.orgText) {
-          const orgSpan = document.createElement('span');
-          orgSpan.className = 'pc-v-biz-org-inline';
-          orgSpan.textContent = ` · ${validBanner.orgText}`;
-          titleEl.appendChild(orgSpan);
-        }
+        titleEl.textContent = validBanner.badgeText || validBanner.orgText || '담당자';
       }
       if (popMount && typeof this._renderPromoBannerPillDOM === 'function') {
         popMount.innerHTML = '';
@@ -3573,19 +3748,35 @@
           const num = document.createElement('span');
           num.className = 'pc-thumb-num';
           num.textContent = String(i + 1);
+          const turnDot = document.createElement('span');
+          turnDot.className = 'pc-thumb-turn-dot';
           card.appendChild(cv);
           card.appendChild(num);
+          card.appendChild(turnDot);
           rail.appendChild(card);
         });
       }
 
       if (!this._pcViewerThumbImgMap) this._pcViewerThumbImgMap = new Map();
       const clips = Array.isArray(pkg._penchatBoardClips) ? pkg._penchatBoardClips : [];
-      const originVisible = !clips[0] || clips[0].visible !== false;
+      const { alpha: originAlpha } = this._getPenchatViewerClipVisualState(1);
+      const selectedClip = (Number.isInteger(this._pcSelectedClipSeq) && this._pcSelectedClipSeq >= 1)
+        ? clips.find((c) => c && Number(c.clipSeq) === this._pcSelectedClipSeq)
+        : null;
+      const selectedEditedSlides = selectedClip ? this._getClipEditedSlideIndices(pkg, selectedClip) : [];
       const draftStrokes = (this._pcReplyState && Array.isArray(this._pcReplyState.strokes)) ? this._pcReplyState.strokes : [];
 
       Array.from(rail.children).forEach((card, sIdx) => {
         card.classList.toggle('active', sIdx === curIdx);
+        const turnDotEl = card.querySelector('.pc-thumb-turn-dot');
+        if (turnDotEl) {
+          if (selectedClip && selectedEditedSlides.includes(sIdx)) {
+            turnDotEl.style.display = 'block';
+            turnDotEl.style.background = selectedClip.color || '#2563eb';
+          } else {
+            turnDotEl.style.display = 'none';
+          }
+        }
         const cv = card.querySelector('canvas');
         if (!cv) return;
         const g = cv.getContext('2d');
@@ -3598,9 +3789,7 @@
         const paperSrcCv = sl && sl._viewerPaperCanvas && sl._viewerPaperCanvas.width > 4 && sl._viewerPaperCanvas.height > 4
           ? sl._viewerPaperCanvas
           : null;
-        const srcUrl = (!originVisible && sl && sl.pdfPageBoardData && sl.pdfPageBoardData.dataUrl)
-          ? sl.pdfPageBoardData.dataUrl
-          : ((sl && (sl._viewerBlobUrl || sl.viewerSnapshotDataUrl || (sl.pdfPageBoardData && sl.pdfPageBoardData.dataUrl))) || '');
+        const srcUrl = (sl && (sl._viewerBlobUrl || sl.viewerSnapshotDataUrl || (sl.pdfPageBoardData && sl.pdfPageBoardData.dataUrl))) || '';
 
         let docRect = { x: 4, y: 3, w: W - 8, h: H - 6 };
         if (paperSrcCv) {
@@ -3608,17 +3797,15 @@
           const dw = paperSrcCv.width * sc;
           const dh = paperSrcCv.height * sc;
           docRect = { x: (W - dw) * 0.5, y: (H - dh) * 0.5, w: dw, h: dh };
-          if (originVisible || sl._viewerUsesVectorInk) {
-            g.drawImage(paperSrcCv, docRect.x, docRect.y, docRect.w, docRect.h);
-            if (originVisible && sl._viewerUsesVectorInk && sIdx === curIdx) {
-              const liveInkCv = document.getElementById('smartNoteViewerInkCanvas');
-              if (liveInkCv && liveInkCv.width > 4 && liveInkCv.height > 4) {
-                g.drawImage(liveInkCv, docRect.x, docRect.y, docRect.w, docRect.h);
-              }
+          g.drawImage(paperSrcCv, docRect.x, docRect.y, docRect.w, docRect.h);
+          if (originAlpha > 0.01 && sl._viewerUsesVectorInk && sIdx === curIdx) {
+            const liveInkCv = document.getElementById('smartNoteViewerInkCanvas');
+            if (liveInkCv && liveInkCv.width > 4 && liveInkCv.height > 4) {
+              g.save();
+              g.globalAlpha = originAlpha;
+              g.drawImage(liveInkCv, docRect.x, docRect.y, docRect.w, docRect.h);
+              g.restore();
             }
-          } else {
-            g.fillStyle = (sl._viewerIsLightTheme === false) ? '#18181b' : '#ffffff';
-            g.fillRect(docRect.x, docRect.y, docRect.w, docRect.h);
           }
         } else if (srcUrl && srcUrl !== '__SAME_AS_PDF_BOARD__') {
           let im = this._pcViewerThumbImgMap.get(srcUrl);
@@ -3633,12 +3820,7 @@
             const dw = im.naturalWidth * sc;
             const dh = im.naturalHeight * sc;
             docRect = { x: (W - dw) * 0.5, y: (H - dh) * 0.5, w: dw, h: dh };
-            if (originVisible || (sl && sl.pdfPageBoardData && sl.pdfPageBoardData.dataUrl)) {
-              g.drawImage(im, docRect.x, docRect.y, docRect.w, docRect.h);
-            } else {
-              g.fillStyle = '#ffffff';
-              g.fillRect(docRect.x, docRect.y, docRect.w, docRect.h);
-            }
+            g.drawImage(im, docRect.x, docRect.y, docRect.w, docRect.h);
           } else {
             g.fillStyle = '#ffffff';
             g.fillRect(docRect.x, docRect.y, docRect.w, docRect.h);
@@ -3648,11 +3830,11 @@
           g.fillRect(docRect.x, docRect.y, docRect.w, docRect.h);
         }
 
-        const drawMiniNorm = (st) => {
-          if (!st || Number(st.slideIdx) !== sIdx || !Array.isArray(st.points) || st.points.length < 2) return;
+        const drawMiniNorm = (st, alphaMult = 1.0) => {
+          if (!st || alphaMult <= 0.01 || Number(st.slideIdx) !== sIdx || !Array.isArray(st.points) || st.points.length < 2) return;
           g.save();
           g.strokeStyle = st.color || '#2563eb';
-          g.globalAlpha = st.tool === 'hl' ? 0.36 : 0.92;
+          g.globalAlpha = (st.tool === 'hl' ? 0.36 : 0.92) * alphaMult;
           g.lineWidth = st.tool === 'hl' ? 2.6 : 1.25;
           g.lineCap = 'round';
           g.lineJoin = 'round';
@@ -3669,10 +3851,12 @@
 
         for (let cIdx = 0; cIdx < clips.length; cIdx++) {
           const c = clips[cIdx];
-          if (!c || c.isOrigin || c.visible === false || !Array.isArray(c.strokes)) continue;
-          c.strokes.forEach(drawMiniNorm);
+          if (!c || c.isOrigin || !Array.isArray(c.strokes)) continue;
+          const { alpha } = this._getPenchatViewerClipVisualState(c.clipSeq);
+          if (alpha <= 0.01) continue;
+          c.strokes.forEach((s) => drawMiniNorm(s, alpha));
         }
-        draftStrokes.forEach(drawMiniNorm);
+        draftStrokes.forEach((s) => drawMiniNorm(s, 1.0));
       });
     }
 
@@ -3842,9 +4026,8 @@
               this._renderSmartViewerHotspots(pkg.playlistSlides[curIdx], curIdx);
             }
             if (newestAdded) {
-              const who = newestAdded.authorName ? `${newestAdded.authorName}님의 ` : '새 ';
               this._showPenchatViewerActionToast({
-                text: newestAdded.hasAudio ? `🔔 ${who}음성 설명이 추가되었습니다` : `🔔 ${who}필기가 업데이트되었습니다`,
+                text: newestAdded.hasAudio ? `🔔 #${newestAdded.clipSeq} 새 음성 설명이 추가되었습니다` : `🔔 #${newestAdded.clipSeq} 새 필기가 업데이트되었습니다`,
                 playClipSeq: newestAdded.hasAudio ? newestAdded.clipSeq : 0
               });
             }
@@ -3866,8 +4049,8 @@
       }
       this._clearPenchatReplayAutoReturnTimer();
       this._closePenchatViewerPopovers();
-      this.closePenchatViewerUpdateModal();
-      this._pcPreviewMaxClipSeq = null;
+      this._stopPenchatReplyPreviewAudio();
+      this._pcSelectedClipSeq = null;
       this._pcViewerManualThumbPref = null;
 
       const isPromoDraft = Boolean(pkg && pkg._isPromoBannerDraftPreview);
@@ -3954,8 +4137,9 @@
     async exitSmartNoteViewerToEditMode() {
       this._stopPenchatViewerLiveClipWatcher();
       this._stopPenchatReplyMicResources();
+      this._stopPenchatReplyPreviewAudio();
       this._closePenchatViewerPopovers();
-      this.closePenchatViewerUpdateModal();
+      this._pcSelectedClipSeq = null;
       if (this._pcReplyState) this._pcReplyState.active = false;
       this._restoreViewerPkgBaselineAfterClipReplay(this._viewerPkg);
       return _origExitSmartNoteViewerToEditMode
@@ -4225,10 +4409,46 @@
       return [mk(x0, y0), mk(x1, y1)];
     }
 
-    _drawNormStrokeOnCollabCtx(ctx, st, cssW, cssH, alpha = 1) {
-      if (!st || !Array.isArray(st.points) || st.points.length < 2) return;
+    _drawNormStrokeOnCollabCtx(ctx, st, cssW, cssH, alpha = 1, isHighlighted = false) {
+      if (!st || alpha <= 0.01 || !Array.isArray(st.points) || st.points.length < 2) return;
       ctx.save();
       const isHl = st.tool === 'hl';
+      const baseRefW = Math.max(320, cssW);
+      const wRatio = Number(st.widthNorm) > 0 ? Number(st.widthNorm) : (isHl ? 0.026 : 0.0052);
+      const lw = Math.max(isHl ? 9 : 1.8, baseRefW * wRatio);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      const traceStrokePath = () => {
+        const pts = st.points;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].nx * cssW, pts[0].ny * cssH);
+        if (st.isGeometricShape || pts.length === 2) {
+          for (let i = 1; i < pts.length; i++) {
+            ctx.lineTo(pts[i].nx * cssW, pts[i].ny * cssH);
+          }
+        } else {
+          for (let i = 1; i < pts.length - 1; i++) {
+            const midX = ((pts[i].nx + pts[i + 1].nx) * 0.5) * cssW;
+            const midY = ((pts[i].ny + pts[i + 1].ny) * 0.5) * cssH;
+            ctx.quadraticCurveTo(pts[i].nx * cssW, pts[i].ny * cssH, midX, midY);
+          }
+          const last = pts[pts.length - 1];
+          ctx.lineTo(last.nx * cssW, last.ny * cssH);
+        }
+      };
+
+      // 시점 타임머신에서 선택된 시점의 새 필기는 은은한 외곽 후광으로 한눈에 띄게 강조!
+      if (isHighlighted && !isHl) {
+        ctx.save();
+        ctx.globalAlpha = 0.22 * alpha;
+        ctx.strokeStyle = st.color || '#2563eb';
+        ctx.lineWidth = lw + 7;
+        traceStrokePath();
+        ctx.stroke();
+        ctx.restore();
+      }
+
       if (isHl) {
         ctx.globalAlpha = 0.36 * alpha;
         ctx.globalCompositeOperation = 'multiply';
@@ -4237,32 +4457,12 @@
         ctx.globalCompositeOperation = 'source-over';
       }
       ctx.strokeStyle = st.color || '#2563eb';
-      const baseRefW = Math.max(320, cssW);
-      const wRatio = Number(st.widthNorm) > 0 ? Number(st.widthNorm) : (isHl ? 0.026 : 0.0052);
-      const lw = Math.max(isHl ? 9 : 1.8, baseRefW * wRatio);
       ctx.lineWidth = lw;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
       if (st.dashed && !isHl) {
         ctx.setLineDash([lw * 2.1, lw * 2.0]);
       }
 
-      const pts = st.points;
-      ctx.beginPath();
-      ctx.moveTo(pts[0].nx * cssW, pts[0].ny * cssH);
-      if (st.isGeometricShape || pts.length === 2) {
-        for (let i = 1; i < pts.length; i++) {
-          ctx.lineTo(pts[i].nx * cssW, pts[i].ny * cssH);
-        }
-      } else {
-        for (let i = 1; i < pts.length - 1; i++) {
-          const midX = ((pts[i].nx + pts[i + 1].nx) * 0.5) * cssW;
-          const midY = ((pts[i].ny + pts[i + 1].ny) * 0.5) * cssH;
-          ctx.quadraticCurveTo(pts[i].nx * cssW, pts[i].ny * cssH, midX, midY);
-        }
-        const last = pts[pts.length - 1];
-        ctx.lineTo(last.nx * cssW, last.ny * cssH);
-      }
+      traceStrokePath();
       ctx.stroke();
       ctx.restore();
     }
@@ -4312,18 +4512,20 @@
       const curIdx = this._viewerSlideIdx || 0;
       const st = this._pcReplyState;
       const isLocked = Boolean(pkg && pkg._penchatBoardMeta && pkg._penchatBoardMeta.isLocked);
-      const isDrawingMode = Boolean(!isLocked && st && st.active && st.tool && st.tool !== 'pan');
+      const isDrawingMode = Boolean(!isLocked && st && st.active && st.uiMode === 'reply' && st.tool && st.tool !== 'pan');
       const clips = (pkg && Array.isArray(pkg._penchatBoardClips)) ? pkg._penchatBoardClips : [];
-      const maxPreviewSeq = Number(this._pcPreviewMaxClipSeq) > 0 ? Number(this._pcPreviewMaxClipSeq) : Infinity;
 
       const visibleClipStrokes = [];
       for (let i = 0; i < clips.length; i++) {
         const c = clips[i];
-        if (!c || c.isOrigin || c.visible === false || !(Number(c.clipSeq) >= 2) || c.clipSeq > maxPreviewSeq) continue;
-        if (!Array.isArray(c.strokes)) continue;
+        if (!c || c.isOrigin || !(Number(c.clipSeq) >= 2)) continue;
+        const { alpha, highlight } = this._getPenchatViewerClipVisualState(c.clipSeq);
+        if (alpha <= 0.01 || !Array.isArray(c.strokes)) continue;
         for (let k = 0; k < c.strokes.length; k++) {
           const s = c.strokes[k];
-          if (s && Number(s.slideIdx) === curIdx) visibleClipStrokes.push(s);
+          if (s && Number(s.slideIdx) === curIdx) {
+            visibleClipStrokes.push({ stroke: s, alpha, highlight });
+          }
         }
       }
 
@@ -4375,13 +4577,14 @@
       ctx.clearRect(0, 0, cssW, cssH);
 
       for (let i = 0; i < visibleClipStrokes.length; i++) {
-        this._drawNormStrokeOnCollabCtx(ctx, visibleClipStrokes[i], cssW, cssH, 1.0);
+        const item = visibleClipStrokes[i];
+        this._drawNormStrokeOnCollabCtx(ctx, item.stroke, cssW, cssH, item.alpha, item.highlight);
       }
       for (let i = 0; i < draftStrokes.length; i++) {
-        this._drawNormStrokeOnCollabCtx(ctx, draftStrokes[i], cssW, cssH, 1.0);
+        this._drawNormStrokeOnCollabCtx(ctx, draftStrokes[i], cssW, cssH, 1.0, false);
       }
       if (curDraftStroke) {
-        this._drawNormStrokeOnCollabCtx(ctx, curDraftStroke, cssW, cssH, 1.0);
+        this._drawNormStrokeOnCollabCtx(ctx, curDraftStroke, cssW, cssH, 1.0, false);
       }
 
       if (liveLasers.length > 0 && st) {
@@ -4414,8 +4617,67 @@
       return Math.max(0, Math.round(st.recAccumMs || 0));
     }
 
+    enterPenchatViewerReplyMode() {
+      this._closePenchatViewerPopovers();
+      const pkg = this._viewerPkg;
+      if (!pkg) return;
+      if (pkg._penchatBoardMeta && pkg._penchatBoardMeta.isLocked) {
+        this._showPenchatViewerActionToast({ text: '🔒 마감된 보드입니다' });
+        return;
+      }
+      if (!this._pcReplyState || !this._pcReplyState.active) {
+        this._initPenchatViewerCollabSession(pkg);
+      }
+      const st = this._pcReplyState;
+      this._pcSelectedClipSeq = null;
+      st.uiMode = 'reply';
+      const clips = Array.isArray(pkg._penchatBoardClips) ? pkg._penchatBoardClips : [{}];
+      if (st.strokes.length === 0) {
+        st.color = PENCHAT_COLLAB_AUTO_COLORS[clips.length % PENCHAT_COLLAB_AUTO_COLORS.length];
+      }
+      if (typeof window !== 'undefined' && window.innerWidth <= 600) {
+        st.inkUiMode = 'bar';
+      }
+      st.tool = 'pen';
+      const curIdx = this._viewerSlideIdx || 0;
+      this._syncPenchatViewerDietChrome(pkg, curIdx);
+      if (pkg.playlistSlides && pkg.playlistSlides[curIdx]) {
+        this._renderSmartViewerHotspots(pkg.playlistSlides[curIdx], curIdx);
+      }
+    }
+
+    cancelPenchatViewerReplyMode() {
+      this._closePenchatViewerPopovers();
+      this._stopPenchatReplyMicResources();
+      this._stopPenchatReplyPreviewAudio();
+      const st = this._pcReplyState;
+      const pkg = this._viewerPkg;
+      if (st) {
+        st.uiMode = 'view';
+        st.tool = 'pan';
+        st.strokes = [];
+        st.redoStack = [];
+        st.laserStrokes = [];
+        st.liveLasers = [];
+        st.curStroke = null;
+        st.curShapePreview = null;
+        st.curLaser = null;
+        st.drawing = false;
+        st.recStartedOnce = false;
+        st.recAccumMs = 0;
+        st.finalizedAudio = null;
+        st.mockAudioDataUrl = '';
+      }
+      const curIdx = this._viewerSlideIdx || 0;
+      this._syncPenchatViewerDietChrome(pkg, curIdx);
+      if (pkg && pkg.playlistSlides && pkg.playlistSlides[curIdx]) {
+        this._renderSmartViewerHotspots(pkg.playlistSlides[curIdx], curIdx);
+      }
+    }
+
     async startOrResumePenchatViewerRecording() {
       this._closePenchatViewerPopovers();
+      this._stopPenchatReplyPreviewAudio();
       const pkg = this._viewerPkg;
       if (!pkg) return;
       if (pkg._penchatBoardMeta && pkg._penchatBoardMeta.isLocked) {
@@ -4424,6 +4686,9 @@
       }
       if (!this._pcReplyState || !this._pcReplyState.active) {
         this._initPenchatViewerCollabSession(pkg);
+      }
+      if (this._pcReplyState.uiMode !== 'reply') {
+        this._pcReplyState.uiMode = 'reply';
       }
       if (this._pcReplyState.tool === 'pan') {
         this.setPenchatViewerReplyTool('pen');
@@ -4512,12 +4777,74 @@
       this._syncPenchatViewerDietChrome(this._viewerPkg, this._viewerSlideIdx || 0);
     }
 
-    async stopViewerRecordingAndOpenUpdateModal() {
+    async finishPenchatViewerReplyRecordingToReady() {
       const st = this._pcReplyState;
       if (!st || !st.active) return;
       st.finalizedAudio = await this._finalizePenchatReplyAudioDataUrl();
       this._syncPenchatViewerDietChrome(this._viewerPkg, this._viewerSlideIdx || 0);
-      this.openPenchatViewerUpdateModal();
+    }
+
+    _stopPenchatReplyPreviewAudio() {
+      const st = this._pcReplyState;
+      if (!st) return;
+      if (st.previewAudioEl) {
+        try {
+          st.previewAudioEl.pause();
+          st.previewAudioEl.src = '';
+        } catch (_) { }
+        st.previewAudioEl = null;
+      }
+      st.isPreviewPlaying = false;
+    }
+
+    previewPenchatViewerReplyAudio() {
+      const st = this._pcReplyState;
+      if (!st || !st.finalizedAudio || !st.finalizedAudio.hasAudio || !st.finalizedAudio.audioDataUrl) return;
+      if (st.isPreviewPlaying) {
+        this._stopPenchatReplyPreviewAudio();
+        this._syncPenchatReplyToolbarUI();
+        return;
+      }
+      this._stopPenchatReplyPreviewAudio();
+      try {
+        const aud = new Audio(st.finalizedAudio.audioDataUrl);
+        st.previewAudioEl = aud;
+        st.isPreviewPlaying = true;
+        this._syncPenchatReplyToolbarUI();
+        aud.onended = () => {
+          st.isPreviewPlaying = false;
+          st.previewAudioEl = null;
+          this._syncPenchatReplyToolbarUI();
+        };
+        aud.onerror = () => {
+          st.isPreviewPlaying = false;
+          st.previewAudioEl = null;
+          this._syncPenchatReplyToolbarUI();
+        };
+        const p = aud.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            st.isPreviewPlaying = false;
+            st.previewAudioEl = null;
+            this._syncPenchatReplyToolbarUI();
+          });
+        }
+      } catch (_) {
+        st.isPreviewPlaying = false;
+        this._syncPenchatReplyToolbarUI();
+      }
+    }
+
+    clearPenchatViewerReplyRecordedAudio() {
+      const st = this._pcReplyState;
+      if (!st) return;
+      this._stopPenchatReplyPreviewAudio();
+      this._stopPenchatReplyMicResources();
+      st.finalizedAudio = null;
+      st.recAccumMs = 0;
+      st.recStartedOnce = false;
+      st.mockAudioDataUrl = '';
+      this._syncPenchatViewerDietChrome(this._viewerPkg, this._viewerSlideIdx || 0);
     }
 
     async _finalizePenchatReplyAudioDataUrl() {
@@ -4703,10 +5030,25 @@
       }
     }
 
+    togglePenchatViewerPillModule(modKey) {
+      const st = this._pcReplyState;
+      if (!st || !st.pillMods || !(modKey in st.pillMods)) return;
+      st.pillMods[modKey] = !st.pillMods[modKey];
+      this._syncPenchatReplyToolbarUI();
+    }
+
     _syncPenchatReplyToolbarUI() {
       const st = this._pcReplyState;
       if (!st) return;
       this._syncPenchatReplyMicBtnText();
+
+      const SHAPE_SLOT_SVGS = {
+        line: '<svg width="16.8" height="16.8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="4" y1="20" x2="20" y2="4" /></svg>',
+        arc: '<svg width="16.8" height="16.8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.05" stroke-linecap="round"><path d="M3.5 17.5 A 9 9 0 0 1 20.5 17.5" /><circle cx="12" cy="8.5" r="2" fill="currentColor" stroke="none" /></svg>',
+        rect: '<svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="1.8" /></svg>',
+        circle: '<svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8" /></svg>',
+        triangle: '<svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 4 21 19.5 3 19.5" /></svg>'
+      };
 
       document.querySelectorAll('[data-pc-v-tool]').forEach((el) => {
         el.classList.toggle('active', el.getAttribute('data-pc-v-tool') === st.tool);
@@ -4714,17 +5056,39 @@
       document.querySelectorAll('[data-pc-v-color]').forEach((dot) => {
         dot.classList.toggle('active', dot.getAttribute('data-pc-v-color') === st.color);
       });
-      const penBadge = document.getElementById('pcVPenColorBadge');
-      if (penBadge) penBadge.style.background = st.color;
+      const mobColorDot = document.getElementById('pcVMobileCurColorDot');
+      if (mobColorDot) mobColorDot.style.background = st.color;
+
+      document.querySelectorAll('.pc-v-pen-svg-solid').forEach((el) => {
+        el.style.display = st.dashed ? 'none' : '';
+      });
+      document.querySelectorAll('.pc-v-pen-svg-dashed').forEach((el) => {
+        el.style.display = st.dashed ? '' : 'none';
+      });
+
+      const shapeSlot = document.getElementById('pcVShapeIconSlot');
+      if (shapeSlot && st.hasPickedShape && SHAPE_SLOT_SVGS[st.shapeKind]) {
+        shapeSlot.innerHTML = SHAPE_SLOT_SVGS[st.shapeKind];
+      }
 
       document.querySelectorAll('#pcViewerPenSubPop [data-v-width]').forEach((c) => {
         c.classList.toggle('active', Math.abs(parseFloat(c.getAttribute('data-v-width')) - st.widthNorm) < 0.0005);
       });
       const btnDashed = document.getElementById('btnPcVPenDashed');
       if (btnDashed) btnDashed.classList.toggle('active', Boolean(st.dashed));
-      document.querySelectorAll('#pcViewerShapeSubPop [data-v-shape]').forEach((c) => {
-        c.classList.toggle('active', c.getAttribute('data-v-shape') === st.shapeKind);
+      document.querySelectorAll('[data-v-shape]').forEach((c) => {
+        c.classList.toggle('active', st.tool === 'shape' && c.getAttribute('data-v-shape') === st.shapeKind);
       });
+
+      if (st.pillMods) {
+        Object.keys(st.pillMods).forEach((modKey) => {
+          const isOn = Boolean(st.pillMods[modKey]);
+          const chip = document.querySelector(`[data-pc-pill-mod="${modKey}"]`);
+          if (chip) chip.classList.toggle('active', isOn);
+          const sec = document.getElementById(`pcVPillSec_${modKey}`);
+          if (sec) sec.style.display = isOn ? 'flex' : 'none';
+        });
+      }
 
       const curIdx = this._viewerSlideIdx || 0;
       const canUndo = Array.isArray(st.strokes) && st.strokes.some((s) => Number(s.slideIdx) === curIdx);
@@ -4733,135 +5097,89 @@
         const b = document.getElementById(id);
         if (b) b.disabled = !canUndo;
       });
-      ['btnPcVRedo', 'btnPcVPillRedo'].forEach((id) => {
+      ['btnPcVRedo'].forEach((id) => {
         const b = document.getElementById(id);
         if (b) b.disabled = !canRedo;
       });
 
+      // 우상단 음성 3상태 동기화 (idle ➔ recording ➔ ready 미리듣기)
+      const isRecording = Boolean(st.mediaRecorder);
+      const isReady = Boolean(!isRecording && st.finalizedAudio && st.finalizedAudio.hasAudio);
+      const btnMicIdle = document.getElementById('btnPcVRecStart');
+      const recPill = document.getElementById('pcViewerActiveRecPill');
+      const readyPill = document.getElementById('pcViewerReadyRecPill');
+      const lblReadyDur = document.getElementById('lblPcVRecReadyDur');
+      const icoReadyPlay = document.getElementById('icoPcVRecReadyPlay');
+      if (btnMicIdle) btnMicIdle.style.display = (!isRecording && !isReady) ? 'inline-flex' : 'none';
+      if (recPill) recPill.classList.toggle('show', isRecording);
+      if (readyPill) readyPill.classList.toggle('show', isReady);
+      if (isReady && lblReadyDur) {
+        lblReadyDur.textContent = this._formatPenchatCompactDuration(st.finalizedAudio.durationMs, false) || '0:01';
+      }
+      if (icoReadyPlay) {
+        icoReadyPlay.textContent = st.isPreviewPlaying ? '⏸' : '▶';
+      }
+
       const draftCnt = Array.isArray(st.strokes) ? st.strokes.length : 0;
-      const hasAudioReady = Boolean((st.finalizedAudio && st.finalizedAudio.hasAudio) || this._getPenchatReplyRecElapsedMs() >= 400);
-      const hasDraft = draftCnt > 0 || hasAudioReady;
+      const hasAudioReady = Boolean(isReady || this._getPenchatReplyRecElapsedMs() >= 400);
+      const hasDraft = draftCnt > 0 || hasAudioReady || isRecording;
       const btnUpdate = document.getElementById('btnPcVOpenUpdate');
       const lblUpdate = document.getElementById('lblPcVUpdateBtn');
       if (btnUpdate && lblUpdate) {
         btnUpdate.classList.toggle('has-draft', hasDraft);
-        lblUpdate.textContent = draftCnt > 0 ? `업데이트 (${draftCnt})` : '업데이트';
-      }
-    }
-
-    _getSavedReplyAuthorName() {
-      try {
-        const saved = String(localStorage.getItem('pc_board_reply_author_name_v1') || '').trim().slice(0, 24);
-        if (saved) return saved;
-        if (this.cloudUser && this.cloudUser.displayName) {
-          return String(this.cloudUser.displayName).trim().slice(0, 24);
+        btnUpdate.disabled = Boolean(st.submitting);
+        if (st.submitting) {
+          lblUpdate.textContent = '올리는 중...';
+        } else {
+          lblUpdate.textContent = draftCnt > 0 ? `✓ 올리기 (${draftCnt})` : '✓ 올리기';
         }
-        return '';
-      } catch (_) {
-        return '';
       }
     }
 
-    _saveReplyAuthorName(name) {
-      const clean = String(name || '').trim().slice(0, 24);
-      try {
-        if (clean) localStorage.setItem('pc_board_reply_author_name_v1', clean);
-      } catch (_) { }
-      return clean;
+    closePenchatViewerUpdateModal() {
+      // 모달 없는 원탭 업데이트로 전환됨 (레거시 호출 안전 호환 스텁)
     }
 
     handlePenchatViewerUpdateBtnClick() {
       this._closePenchatViewerPopovers();
-      const st = this._pcReplyState;
-      const pkg = this._viewerPkg;
-      if (!st || !pkg) return;
-      if (pkg._penchatBoardMeta && pkg._penchatBoardMeta.isLocked) {
-        this._showPenchatViewerActionToast({ text: '🔒 마감된 보드입니다' });
-        return;
-      }
-      const hasAudio = Boolean((st.finalizedAudio && st.finalizedAudio.hasAudio) || this._getPenchatReplyRecElapsedMs() >= 400);
-      if (st.strokes.length === 0 && !hasAudio) {
-        this.setPenchatViewerReplyTool('pen');
-        this._showPenchatViewerActionToast({ text: '✏️ 먼저 문서 위에 필기나 사인을 추가한 뒤 [업데이트]를 눌러주세요' });
-        return;
-      }
-      this.openPenchatViewerUpdateModal();
-    }
-
-    openPenchatViewerUpdateModal() {
-      this._closePenchatViewerPopovers();
-      const modal = document.getElementById('pcViewerUpdateModal');
-      const st = this._pcReplyState;
-      if (!modal || !st) return;
-
-      const cnt = Array.isArray(st.strokes) ? st.strokes.length : 0;
-      const audMs = (st.finalizedAudio && st.finalizedAudio.hasAudio)
-        ? st.finalizedAudio.durationMs
-        : this._getPenchatReplyRecElapsedMs();
-      const parts = [];
-      if (cnt > 0) parts.push(`새 필기 ${cnt}획`);
-      if (audMs >= 400) parts.push(`음성 ${this._formatPenchatCompactDuration(audMs, false) || '0:01'}`);
-      const summaryEl = document.getElementById('lblPcVUpdateSummary');
-      if (summaryEl) {
-        summaryEl.textContent = `${parts.join(' · ') || '작성한 내용'}이 새 링크 발급 없이 현재 보드에 바로 추가됩니다.`;
-      }
-
-      const inpName = document.getElementById('inpPcVUpdateAuthor');
-      const inpMemo = document.getElementById('inpPcVUpdateMemo');
-      if (inpName) inpName.value = this._getSavedReplyAuthorName();
-      if (inpMemo) inpMemo.value = '';
-      const btnSubmit = document.getElementById('btnPcVConfirmUpdate');
-      if (btnSubmit) {
-        btnSubmit.disabled = false;
-        btnSubmit.textContent = '✓ 업데이트 올리기';
-      }
-
-      modal.classList.add('show');
-      setTimeout(() => {
-        if (inpName) {
-          try { inpName.focus(); if (inpName.value) inpName.select(); } catch (_) { }
-        }
-      }, 40);
-    }
-
-    closePenchatViewerUpdateModal() {
-      const modal = document.getElementById('pcViewerUpdateModal');
-      if (modal) modal.classList.remove('show');
+      this.commitPenchatViewerReply();
     }
 
     async commitPenchatViewerReply() {
       const st = this._pcReplyState;
       const pkg = this._viewerPkg;
       if (!st || !st.active || st.submitting || !pkg) return;
+      if (pkg._penchatBoardMeta && pkg._penchatBoardMeta.isLocked) {
+        this._showPenchatViewerActionToast({ text: '🔒 마감된 보드입니다' });
+        return;
+      }
 
-      const inpName = document.getElementById('inpPcVUpdateAuthor');
-      const inpMemo = document.getElementById('inpPcVUpdateMemo');
-      const btnSubmit = document.getElementById('btnPcVConfirmUpdate');
-      const rawAuthor = inpName ? String(inpName.value || '').trim().slice(0, 24) : '';
-      const rawMemo = inpMemo ? String(inpMemo.value || '').trim().slice(0, 40) : '';
-      if (rawAuthor) this._saveReplyAuthorName(rawAuthor);
-
+      this._stopPenchatReplyPreviewAudio();
       const elapsedPreview = (st.finalizedAudio && st.finalizedAudio.hasAudio)
         ? st.finalizedAudio.durationMs
         : this._getPenchatReplyRecElapsedMs();
-      if (st.strokes.length === 0 && elapsedPreview < 400) {
-        this.closePenchatViewerUpdateModal();
-        this._showPenchatViewerActionToast({ text: '필기나 음성 설명을 추가한 뒤 올려주세요' });
+      if (st.strokes.length === 0 && elapsedPreview < 400 && !st.mediaRecorder) {
+        if (st.uiMode !== 'reply') this.enterPenchatViewerReplyMode();
+        else this.setPenchatViewerReplyTool('pen');
+        this._showPenchatViewerActionToast({ text: '✏️ 종이 위에 필기하거나 [음성]을 녹음한 뒤 올려주세요' });
         return;
       }
 
       st.submitting = true;
-      if (btnSubmit) {
-        btnSubmit.disabled = true;
-        btnSubmit.textContent = '올리는 중...';
-      }
+      this._syncPenchatReplyToolbarUI();
 
       try {
         const audRes = await this._finalizePenchatReplyAudioDataUrl();
         const hasAudio = Boolean(audRes.hasAudio && audRes.audioDataUrl);
+        if (st.strokes.length === 0 && !hasAudio) {
+          st.submitting = false;
+          this._syncPenchatReplyToolbarUI();
+          this._showPenchatViewerActionToast({ text: '✏️ 필기나 1초 이상의 음성을 남긴 뒤 올려주세요' });
+          return;
+        }
+
         const boardShortId = this._resolvePenchatViewerBoardShortId(pkg);
         const nextFallbackSeq = ((pkg._penchatBoardClips && pkg._penchatBoardClips.length) || 1) + 1;
-        const authorName = rawAuthor || `참여자 ${nextFallbackSeq}`;
 
         const cleanStrokes = st.strokes.map((s) => ({
           id: s.id,
@@ -4882,8 +5200,8 @@
         let committedClip = null;
         if (boardShortId) {
           const clipPayload = {
-            authorName,
-            memoText: rawMemo,
+            authorName: '',
+            memoText: '',
             color: st.color,
             hasAudio,
             durationMs: hasAudio ? audRes.durationMs : 0,
@@ -4907,8 +5225,8 @@
         } else {
           committedClip = this._normalizeLoadedBoardClip({
             clipSeq: nextFallbackSeq,
-            authorName,
-            memoText: rawMemo,
+            authorName: '',
+            memoText: '',
             color: st.color,
             hasAudio,
             durationMs: hasAudio ? audRes.durationMs : 0,
@@ -4926,20 +5244,24 @@
         pkg._penchatBoardClips.push(committedClip);
         pkg._penchatBoardClips.sort((a, b) => (a.clipSeq || 0) - (b.clipSeq || 0));
 
-        // 드래프트 초기화 후 깔끔하게 '↖ 이동' 모드 복귀 & 다음 참여 색상 준비
+        // 드래프트 초기화 후 깨끗한 확인(view) 모드로 복귀 & 최신 전체 합본 표시
         st.submitting = false;
+        st.uiMode = 'view';
         st.strokes = [];
         st.redoStack = [];
         st.laserStrokes = [];
         st.liveLasers = [];
         st.curStroke = null;
+        st.curShapePreview = null;
+        st.curLaser = null;
         st.recStartedOnce = false;
         st.recAccumMs = 0;
         st.finalizedAudio = null;
+        st.mockAudioDataUrl = '';
         st.tool = 'pan';
         st.color = PENCHAT_COLLAB_AUTO_COLORS[pkg._penchatBoardClips.length % PENCHAT_COLLAB_AUTO_COLORS.length];
+        this._pcSelectedClipSeq = null;
 
-        this.closePenchatViewerUpdateModal();
         const curIdx = this._viewerSlideIdx || 0;
         this._syncPenchatViewerDietChrome(pkg, curIdx);
         if (pkg.playlistSlides && pkg.playlistSlides[curIdx]) {
@@ -4947,131 +5269,20 @@
         }
 
         this._showPenchatViewerActionToast({
-          text: `✓ #${committedClip.clipSeq} ${authorName}님의 업데이트가 보드에 반영되었습니다`,
+          text: `✓ #${committedClip.clipSeq} 업데이트 완료! 같은 링크에 바로 반영되었습니다`,
           allowKakaoShare: Boolean(boardShortId)
         });
       } catch (err) {
         st.submitting = false;
-        if (btnSubmit) {
-          btnSubmit.disabled = false;
-          btnSubmit.textContent = '✓ 업데이트 올리기';
-        }
+        this._syncPenchatReplyToolbarUI();
         if (err && (err.code === 'BOARD_LOCKED' || Number(err.httpStatus) === 403)) {
           if (pkg._penchatBoardMeta) pkg._penchatBoardMeta.isLocked = true;
-          this.closePenchatViewerUpdateModal();
-          this.setPenchatViewerReplyTool('pan');
+          this.cancelPenchatViewerReplyMode();
           this._showPenchatViewerActionToast({ text: '🔒 보드가 마감되어 더 이상 업데이트할 수 없습니다' });
         } else {
           this._showPenchatViewerActionToast({ text: '네트워크 지연으로 올리지 못했습니다. 다시 시도해 주세요.' });
         }
       }
-    }
-
-    // 좌상단 [기록 N ▾] 팝오버: 참여자별 필기 켜기/끄기(👁️) 및 개별 음성 듣기(▶)
-    _renderPenchatViewerLayersPopoverList() {
-      const listBox = document.getElementById('pcViewerLayersListBox');
-      if (!listBox) return;
-      const pkg = this._viewerPkg;
-      this._ensurePenchatViewerPkgClipModel(pkg);
-      const clips = Array.isArray(pkg && pkg._penchatBoardClips) ? pkg._penchatBoardClips : [];
-      listBox.innerHTML = '';
-
-      const eyeOnSvg = '<svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>';
-      const eyeOffSvg = '<svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
-
-      clips.forEach((c) => {
-        if (!c) return;
-        const isVis = c.visible !== false;
-        const row = document.createElement('div');
-        row.className = 'pc-v-layer-row' + (isVis ? '' : ' is-hidden-layer');
-
-        const left = document.createElement('div');
-        left.className = 'pc-v-layer-left';
-        const dot = document.createElement('span');
-        dot.className = 'pc-v-layer-dot';
-        dot.style.background = c.color || '#2563eb';
-        const info = document.createElement('div');
-        info.className = 'pc-v-layer-info';
-        const authorEl = document.createElement('span');
-        authorEl.className = 'pc-v-layer-author';
-        const who = c.authorName || c.title || `참여자 ${c.clipSeq}`;
-        authorEl.textContent = `#${c.clipSeq} ${who}`;
-        info.appendChild(authorEl);
-
-        const memoStr = c.memoText || (c.isOrigin ? '원본 보드' : (c.hasAudio ? '추가 음성·필기' : '추가 필기'));
-        if (memoStr) {
-          const memoEl = document.createElement('span');
-          memoEl.className = 'pc-v-layer-memo';
-          memoEl.textContent = memoStr;
-          info.appendChild(memoEl);
-        }
-        left.appendChild(dot);
-        left.appendChild(info);
-
-        const acts = document.createElement('div');
-        acts.className = 'pc-v-layer-actions';
-        if (c.hasAudio) {
-          const btnPlay = document.createElement('button');
-          btnPlay.type = 'button';
-          btnPlay.className = 'pc-v-layer-play-chip';
-          const durTxt = this._formatPenchatCompactDuration(c.durationMs, false) || '듣기';
-          btnPlay.textContent = `▶ ${durTxt}`;
-          btnPlay.title = `#${c.clipSeq} ${who} 시점의 음성 설명 듣기`;
-          btnPlay.onclick = (e) => {
-            e.stopPropagation();
-            this.playPenchatViewerBoardClip(c.clipSeq, null, null);
-          };
-          acts.appendChild(btnPlay);
-        } else {
-          const inkTag = document.createElement('span');
-          inkTag.className = 'pc-v-layer-ink-tag';
-          inkTag.textContent = '필기';
-          acts.appendChild(inkTag);
-        }
-
-        const btnEye = document.createElement('button');
-        btnEye.type = 'button';
-        btnEye.className = 'pc-v-layer-eye-btn' + (isVis ? '' : ' is-off');
-        btnEye.title = isVis ? '이 참여자의 필기 숨기기' : '이 참여자의 필기 다시 켜기';
-        btnEye.innerHTML = isVis ? eyeOnSvg : eyeOffSvg;
-        btnEye.onclick = (e) => {
-          e.stopPropagation();
-          c.visible = !isVis;
-          if (!c.isOrigin && c.visible && Array.isArray(c.strokes) && c.strokes.length > 0) {
-            const firstSl = Number(c.strokes[0].slideIdx) || 0;
-            if (firstSl !== (this._viewerSlideIdx || 0) && firstSl >= 0 && firstSl < (pkg.playlistSlides.length || 1)) {
-              this.switchSmartViewerSlide(firstSl);
-            }
-          }
-          const curIdx = this._viewerSlideIdx || 0;
-          this._applyOriginLayerVisibilityToStage(pkg, curIdx);
-          this._paintPenchatCollabCanvas();
-          if (pkg.playlistSlides && pkg.playlistSlides[curIdx]) {
-            this._renderSmartViewerHotspots(pkg.playlistSlides[curIdx], curIdx);
-          }
-          this._refreshPenchatViewerThumbnails(pkg, curIdx);
-          this._renderPenchatViewerLayersPopoverList();
-        };
-        acts.appendChild(btnEye);
-
-        row.appendChild(left);
-        row.appendChild(acts);
-        listBox.appendChild(row);
-      });
-    }
-
-    showAllPenchatViewerLayers() {
-      const pkg = this._viewerPkg;
-      if (!pkg || !Array.isArray(pkg._penchatBoardClips)) return;
-      pkg._penchatBoardClips.forEach((c) => { if (c) c.visible = true; });
-      const curIdx = this._viewerSlideIdx || 0;
-      this._applyOriginLayerVisibilityToStage(pkg, curIdx);
-      this._paintPenchatCollabCanvas();
-      if (pkg.playlistSlides && pkg.playlistSlides[curIdx]) {
-        this._renderSmartViewerHotspots(pkg.playlistSlides[curIdx], curIdx);
-      }
-      this._refreshPenchatViewerThumbnails(pkg, curIdx);
-      this._renderPenchatViewerLayersPopoverList();
     }
 
     _togglePenchatViewerFloatingPopover(popId, anchorBtn = null) {
@@ -5081,17 +5292,14 @@
       this._closePenchatViewerPopovers();
       if (wasOpen) return;
 
-      if (popId === 'pcViewerLayersPopover') {
-        this._renderPenchatViewerLayersPopoverList();
-      }
       if (anchorBtn && typeof anchorBtn.getBoundingClientRect === 'function') {
         const r = anchorBtn.getBoundingClientRect();
         const vw = (typeof window !== 'undefined' && window.innerWidth) || 1024;
-        if (popId === 'pcViewerPenSubPop' || popId === 'pcViewerShapeSubPop') {
+        if (popId === 'pcViewerPenSubPop' || popId === 'pcViewerShapeSubPop' || popId === 'pcViewerMobileColorPop') {
           const cx = Math.max(120, Math.min(vw - 120, Math.round(r.left + r.width * 0.5)));
           pop.style.left = `${cx}px`;
         } else {
-          const maxL = Math.max(8, vw - (popId === 'pcViewerBizPopover' ? 388 : 306));
+          const maxL = Math.max(8, vw - (popId === 'pcViewerBizPopover' ? 388 : 230));
           pop.style.left = `${Math.max(8, Math.min(maxL, Math.round(r.left)))}px`;
           pop.style.top = `${Math.round(r.bottom + 7)}px`;
         }
@@ -5143,10 +5351,7 @@
           const shareUrl = sid
             ? (isLocalHost ? `${window.location.origin}${window.location.pathname}?s=${sid}` : `${this.getPublicShareBaseUrl()}?s=${sid}`)
             : window.location.href;
-          const who = this._getSavedReplyAuthorName();
-          const msg = who
-            ? `[펜챗] ${who}님이 보드를 업데이트했습니다.`
-            : '[펜챗] 보내주신 보드를 업데이트했습니다.';
+          const msg = '[펜챗] 보내주신 보드에 새 내용을 업데이트했습니다.';
           if (navigator.share) {
             try {
               await navigator.share({ title: msg, text: msg, url: shareUrl });
@@ -5322,10 +5527,21 @@
         this._paintPenchatCollabCanvas();
       };
 
+      let stylusPanPointerId = null;
+      let stylusPanStartX = 0;
+      let stylusPanStartY = 0;
+      let stylusPanOrigX = 0;
+      let stylusPanOrigY = 0;
+
       cv.addEventListener('pointerdown', (e) => {
         const st = this._pcReplyState;
-        if (!st || !st.active || st.tool === 'pan') return;
+        if (!st || !st.active || st.uiMode !== 'reply' || st.tool === 'pan') return;
         if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+        // 패드(Apple Pencil · S-Pen) 스타일러스 감지 시 자동 팜 리젝션 활성화 (펜 = 필기 / 손가락 = 화면이동·핀치줌)
+        if (e.pointerType === 'pen') {
+          this._pcStylusDetected = true;
+        }
 
         e.preventDefault();
         e.stopPropagation();
@@ -5335,11 +5551,21 @@
           touchMap.set(e.pointerId, { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY });
           if (touchMap.size === 1) {
             pinchActive = false;
+            if (this._pcStylusDetected) {
+              stylusPanPointerId = e.pointerId;
+              stylusPanStartX = e.clientX;
+              stylusPanStartY = e.clientY;
+              stylusPanOrigX = this._viewerPanX || 0;
+              stylusPanOrigY = this._viewerPanY || 0;
+              try { cv.setPointerCapture(e.pointerId); } catch (_) { }
+              return;
+            }
             touchTentative = true;
             touchDownMaxMovePx = 0;
             try { cv.setPointerCapture(e.pointerId); } catch (_) { }
             beginSingleDraw(e);
           } else if (touchMap.size === 2) {
+            stylusPanPointerId = null;
             if (touchTentative && touchDownMaxMovePx < 16) {
               st.drawing = false;
               if (st.curLaser) {
@@ -5349,7 +5575,7 @@
               st.curStroke = null;
               st.curShapePreview = null;
               this._paintPenchatCollabCanvas();
-            } else {
+            } else if (activeDrawPointerId !== null) {
               this._commitActiveReplyDraftStroke();
             }
             activeDrawPointerId = null;
@@ -5369,13 +5595,14 @@
 
         pinchActive = false;
         touchTentative = false;
+        stylusPanPointerId = null;
         try { cv.setPointerCapture(e.pointerId); } catch (_) { }
         beginSingleDraw(e);
       });
 
       cv.addEventListener('pointermove', (e) => {
         const st = this._pcReplyState;
-        if (!st || !st.active || st.tool === 'pan') return;
+        if (!st || !st.active || st.uiMode !== 'reply' || st.tool === 'pan') return;
 
         if (e.pointerType === 'touch' && touchMap.has(e.pointerId)) {
           e.preventDefault();
@@ -5400,6 +5627,17 @@
               this._viewerZoom = nextZoom;
               this._viewerPanX = (midX - cx) - ((pinchStartMidX - cx - pinchStartPanX) * ratio);
               this._viewerPanY = (midY - cy) - ((pinchStartMidY - cy - pinchStartPanY) * ratio);
+              if (typeof this._clampSmartViewerPan === 'function') this._clampSmartViewerPan();
+              this._applySmartViewerTransform();
+            }
+            return;
+          }
+          if (this._pcStylusDetected && e.pointerId === stylusPanPointerId && touchMap.size === 1) {
+            const dx = e.clientX - stylusPanStartX;
+            const dy = e.clientY - stylusPanStartY;
+            if (Math.hypot(dx, dy) > 6) {
+              this._viewerPanX = stylusPanOrigX + dx;
+              this._viewerPanY = stylusPanOrigY + dy;
               if (typeof this._clampSmartViewerPan === 'function') this._clampSmartViewerPan();
               this._applySmartViewerTransform();
             }
@@ -5459,6 +5697,7 @@
       const finishPointer = (e) => {
         if (e.pointerType === 'touch') {
           touchMap.delete(e.pointerId);
+          if (e.pointerId === stylusPanPointerId) stylusPanPointerId = null;
           if (touchMap.size === 0) pinchActive = false;
         }
         if (e.pointerId === activeDrawPointerId) {
@@ -5533,12 +5772,32 @@
 
       if (viewerViewport && !viewerViewport._pcClosePopBound) {
         viewerViewport._pcClosePopBound = true;
-        viewerViewport.addEventListener('pointerdown', () => {
+        let vpTapStart = null;
+        viewerViewport.addEventListener('pointerdown', (e) => {
+          if (e.pointerType === 'pen') this._pcStylusDetected = true;
           this._closePenchatViewerPopovers();
+          vpTapStart = { x: e.clientX, y: e.clientY, target: e.target };
+        });
+        viewerViewport.addEventListener('pointerup', (e) => {
+          if (!vpTapStart) return;
+          const dist = Math.hypot(e.clientX - vpTapStart.x, e.clientY - vpTapStart.y);
+          const tappedEl = vpTapStart.target;
+          vpTapStart = null;
+          if (dist < 6 && Number.isInteger(this._pcSelectedClipSeq)) {
+            const isHotspot = tappedEl && tappedEl.closest && tappedEl.closest('.viewer-audio-stroke-hotspot, button, .pc-v-chrome-el');
+            if (!isHotspot && (!this._pcReplyState || this._pcReplyState.uiMode !== 'reply')) {
+              this._pcSelectedClipSeq = null;
+              const curIdx = this._viewerSlideIdx || 0;
+              this._syncPenchatViewerDietChrome(this._viewerPkg, curIdx);
+              if (this._viewerPkg && this._viewerPkg.playlistSlides && this._viewerPkg.playlistSlides[curIdx]) {
+                this._renderSmartViewerHotspots(this._viewerPkg.playlistSlides[curIdx], curIdx);
+              }
+            }
+          }
         });
       }
 
-      if (!overlay || document.getElementById('pcViewerTopLeftCluster')) return;
+      if (!overlay || document.getElementById('pcViewerTopBarRow')) return;
 
       const stopBubble = (el) => {
         if (!el) return;
@@ -5553,38 +5812,91 @@
       stopBubble(thumbRail);
       overlay.appendChild(thumbRail);
 
-      // 2) 좌상단 플로팅 아일랜드 클러스터: [☰ | 기록 N ▾] + [🟦 명함 배지]
-      const tlCluster = document.createElement('div');
-      tlCluster.id = 'pcViewerTopLeftCluster';
-      tlCluster.className = 'pc-v-top-left-cluster pc-v-chrome-el';
-      tlCluster.innerHTML = `
-        <div class="pc-v-island pc-v-top-left-main">
-          <button type="button" id="btnPcViewerMenu" class="pc-icon-btn" title="보드 메뉴">
-            <svg width="17.5" height="17.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
-          </button>
-          <div class="pc-v-sep"></div>
-          <button type="button" id="btnPcViewerLayers" class="pc-v-layers-btn" title="참여자별 기록 · 필기 켜기/끄기 및 개별 음성 듣기">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
-            <span>기록</span>
-            <span id="lblPcVLayerCount" class="pc-v-layers-count">1</span>
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="color:#64748b;"><polyline points="6 9 12 15 18 9"/></svg>
-          </button>
+      // 2) 상단 단일 1열 헤더 (#pcViewerTopBarRow — PC·스마트폰 모두 단 1줄!)
+      const topBarRow = document.createElement('div');
+      topBarRow.id = 'pcViewerTopBarRow';
+      topBarRow.className = 'pc-v-top-bar-row pc-v-chrome-el';
+      topBarRow.innerHTML = `
+        <div class="pc-v-top-left-group">
+          <div id="pcViewerTopLeftMain" class="pc-v-island pc-v-top-left-main">
+            <button type="button" id="btnPcViewerMenu" class="pc-icon-btn" style="width:31px;height:30px;" title="보드 메뉴">
+              <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+            </button>
+            <div id="sepPcViewerBiz" class="pc-v-sep" style="display:none;"></div>
+            <div id="pcViewerBizChipWrap" style="display:none;">
+              <button type="button" id="btnPcViewerBizChip" class="pc-v-biz-inline-btn" title="보낸 분 명함 · 연락처 보기">
+                <span id="lblPcVBizAvatar" class="pc-v-biz-avatar">P</span>
+                <span id="lblPcVBizTitle" class="pc-v-biz-inline-name">담당자</span>
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="color:#94a3b8;"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="pcViewerReplyPageIsland" class="pc-v-island pc-v-reply-page-island" style="display:none;">
+            <button type="button" id="btnPcVReplyThumbToggle" class="pc-thumb-toggle-btn" title="페이지 목록 열기/닫기">
+              <span id="lblPcVReplySlideCounter">1 / 1</span>
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+          </div>
+
+          <div id="pcViewerTurnIsland" class="pc-v-island pc-v-turn-island" style="display:none;"></div>
         </div>
-        <div id="pcViewerBizChipWrap" style="display:none;">
-          <button type="button" id="btnPcViewerBizChip" class="pc-v-island pc-v-biz-chip-btn" title="보낸 분 명함 · 연락처 보기">
-            <span id="lblPcVBizAvatar" class="pc-v-biz-avatar">P</span>
-            <span class="pc-v-biz-texts">
-              <span id="lblPcVBizTitle" class="pc-v-biz-title">담당자</span>
-              <span class="pc-v-biz-sub">명함 · 연락처 보기</span>
-            </span>
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="color:#94a3b8;"><polyline points="6 9 12 15 18 9"/></svg>
-          </button>
+
+        <div id="pcViewerTopRightIsland" class="pc-v-island pc-v-top-right-island">
+          <div id="pcViewerTopRightViewCluster" class="pc-v-tr-subcluster">
+            <button type="button" id="btnPcVThumbToggle" class="pc-thumb-toggle-btn" style="display:none;" title="페이지 썸네일 바 접기/펼치기">
+              <span id="lblPcVSlideCounter">1 / 1</span>
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div id="pcViewerLockedGroup" class="pc-v-locked-group">
+              <span class="pc-v-locked-tag">🔒 마감됨</span>
+              <button type="button" id="btnPcVLockedPdf" class="pc-v-pdf-solid-btn" title="누적된 필기를 합쳐 최종 합의본 PDF로 저장">📄 PDF</button>
+            </div>
+            <button type="button" id="btnPcVFullscreen" class="pc-icon-btn" style="width:30px;height:30px;" title="전체화면 전환">
+              <svg width="14.5" height="14.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+            </button>
+            <button type="button" id="btnPcVClosePreview" class="pc-icon-btn" style="width:30px;height:30px;display:none;" title="미리보기 닫고 작업실로 돌아가기 (ESC)">
+              <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+
+          <div id="pcViewerTopRightReplyCluster" class="pc-v-tr-subcluster" style="display:none;">
+            <button type="button" id="btnPcVCancelReply" class="pc-v-cancel-reply-btn" title="필기·답장 취소">취소</button>
+
+            <button type="button" id="btnPcVRecStart" class="pc-weapon-btn pc-weapon-rec pc-v-reply-mic-btn" title="내 필기에 음성 설명을 함께 녹음합니다">
+              <span class="pc-rec-dot"></span>
+              <span>음성</span>
+            </button>
+
+            <div id="pcViewerActiveRecPill" class="pc-v-rec-pill">
+              <span class="pc-pulse-dot"></span>
+              <span id="lblPcVRecTimer" class="pc-rec-timer">00:00</span>
+              <button type="button" id="btnPcVRecPause" class="pc-rec-pause-btn" title="일시정지 / 이어녹화">
+                <svg id="icoPcVRecPause" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="4.5" height="16" rx="1.2"/><rect x="14.5" y="4" width="4.5" height="16" rx="1.2"/></svg>
+              </button>
+              <button type="button" id="btnPcVRecFinishReady" class="pc-rec-stop-copy-btn" title="음성 녹음 완료 후 미리듣기">
+                <span>■ 완료</span>
+              </button>
+            </div>
+
+            <div id="pcViewerReadyRecPill" class="pc-v-ready-rec-pill">
+              <button type="button" id="btnPcVRecPreviewPlay" class="pc-v-ready-play-btn" title="방금 녹음한 내 음성 미리듣기">
+                <span id="icoPcVRecReadyPlay">▶</span>
+                <span id="lblPcVRecReadyDur">0:01</span>
+              </button>
+              <button type="button" id="btnPcVRecClearReset" class="pc-v-ready-reset-btn" title="음성 비우고 다시 녹음">↺</button>
+            </div>
+
+            <button type="button" id="btnPcVOpenUpdate" class="pc-v-update-btn" title="입력창 없이 현재 공유 보드에 즉시 올립니다">
+              <span id="lblPcVUpdateBtn">✓ 올리기</span>
+            </button>
+          </div>
         </div>
       `;
-      stopBubble(tlCluster);
-      overlay.appendChild(tlCluster);
+      stopBubble(topBarRow);
+      overlay.appendChild(topBarRow);
 
-      // 3) 좌상단 팝오버 3종 ([☰ 메뉴] · [기록 N ▾] · [상세 명함])
+      // 3) 좌상단 팝오버 2종 ([☰ 메뉴] · [상세 명함])
       const menuPop = document.createElement('div');
       menuPop.id = 'pcViewerMenuPopover';
       menuPop.className = 'pc-v-floating-pop pc-v-menu-pop';
@@ -5592,14 +5904,14 @@
         <button type="button" id="btnPcVMenuExportPdf" class="pc-pop-item">
           <span class="pc-pop-item-left">
             <span class="pc-pop-ico"><svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
-            <span>합본 PDF 내보내기</span>
+            <span>합본 PDF 저장</span>
           </span>
           <span id="lblPcVMenuPdfTag" class="pc-kbd-tag">1p</span>
         </button>
         <button type="button" id="btnPcVMenuCopyLink" class="pc-pop-item">
           <span class="pc-pop-item-left">
             <span class="pc-pop-ico"><svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
-            <span>이 보드 링크 복사</span>
+            <span>링크 복사</span>
           </span>
         </button>
         <div id="sepPcVMenuLock" class="pc-pop-sep" style="display:none;"></div>
@@ -5627,19 +5939,6 @@
       stopBubble(menuPop);
       overlay.appendChild(menuPop);
 
-      const layersPop = document.createElement('div');
-      layersPop.id = 'pcViewerLayersPopover';
-      layersPop.className = 'pc-v-floating-pop pc-v-layers-pop';
-      layersPop.innerHTML = `
-        <div class="pc-v-layers-head">
-          <span>참여 기록 · 눈 아이콘으로 필기 비교</span>
-          <button type="button" id="btnPcVShowAllLayers" class="pc-v-layers-showall">전체 켜기</button>
-        </div>
-        <div id="pcViewerLayersListBox" class="pc-v-layers-list"></div>
-      `;
-      stopBubble(layersPop);
-      overlay.appendChild(layersPop);
-
       const bizPop = document.createElement('div');
       bizPop.id = 'pcViewerBizPopover';
       bizPop.className = 'pc-v-biz-pop-wrap';
@@ -5647,125 +5946,100 @@
       stopBubble(bizPop);
       overlay.appendChild(bizPop);
 
-      // 4) 우상단 플로팅 아일랜드 ([1/N ▾] [▶ 듣기] [● 녹화] [✓ 업데이트] [⛶])
-      const trIsland = document.createElement('div');
-      trIsland.id = 'pcViewerTopRightIsland';
-      trIsland.className = 'pc-v-island pc-v-top-right-island pc-v-chrome-el';
-      trIsland.innerHTML = `
-        <button type="button" id="btnPcVThumbToggle" class="pc-thumb-toggle-btn" style="display:none;" title="페이지 썸네일 바 접기/펼치기">
-          <span id="lblPcVSlideCounter">1 / 1</span>
-          <svg width="10.5" height="10.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
-        </button>
-
-        <button type="button" id="btnPcVPlayLatest" class="pc-v-play-btn" style="display:none;" title="가장 최근 음성 설명 듣기">
+      // 4) 하단 열람 모드 캡슐 (#pcViewerBottomViewCapsule — [▶ 설명 듣기] + [✏️ 필기 · 답장] 딱 2개!)
+      const viewCapsule = document.createElement('div');
+      viewCapsule.id = 'pcViewerBottomViewCapsule';
+      viewCapsule.className = 'pc-v-island pc-v-bottom-view-capsule pc-v-chrome-el';
+      viewCapsule.innerHTML = `
+        <button type="button" id="btnPcVBottomListen" class="pc-v-bottom-listen-btn" style="display:none;" title="음성 설명 재생">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-          <span id="lblPcVPlayLatest">듣기</span>
+          <span id="lblPcVBottomListen">설명 듣기</span>
         </button>
-
-        <div id="pcViewerIdleWeapons" style="display:inline-flex;align-items:center;gap:5px;">
-          <button type="button" id="btnPcVRecStart" class="pc-weapon-btn pc-weapon-rec" title="음성 설명과 필기·레이저를 함께 녹화해 업데이트합니다">
-            <span class="pc-rec-dot"></span>
-            <span>녹화</span>
-          </button>
-          <button type="button" id="btnPcVOpenUpdate" class="pc-v-update-btn" title="새로 그린 필기·사인을 이 보드에 업데이트합니다">
-            <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-            <span id="lblPcVUpdateBtn">업데이트</span>
-          </button>
-        </div>
-
-        <div id="pcViewerActiveRecPill" class="pc-v-rec-pill">
-          <span class="pc-pulse-dot"></span>
-          <span id="lblPcVRecTimer" class="pc-rec-timer">00:00</span>
-          <button type="button" id="btnPcVRecPause" class="pc-rec-pause-btn" title="일시정지 / 이어녹화">
-            <svg id="icoPcVRecPause" width="10.5" height="10.5" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="4.5" height="16" rx="1.2"/><rect x="14.5" y="4" width="4.5" height="16" rx="1.2"/></svg>
-          </button>
-          <button type="button" id="btnPcVRecStopUpdate" class="pc-rec-stop-copy-btn">
-            <svg width="9.5" height="9.5" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="18" height="18" rx="3"/></svg>
-            <span>중단 · 업데이트</span>
-          </button>
-        </div>
-
-        <div id="pcViewerLockedGroup" class="pc-v-locked-group">
-          <span class="pc-v-locked-tag">🔒 마감됨</span>
-          <button type="button" id="btnPcVLockedPdf" class="pc-v-pdf-solid-btn" title="누적된 필기를 합쳐 최종 합의본 PDF로 저장">📄 PDF 저장</button>
-        </div>
-
-        <button type="button" id="btnPcVFullscreen" class="pc-icon-btn" title="전체화면 전환">
-          <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
-        </button>
-
-        <button type="button" id="btnPcVClosePreview" class="pc-icon-btn" style="display:none;" title="미리보기 닫고 작업실로 돌아가기 (ESC)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        <button type="button" id="btnPcVEnterReply" class="pc-v-enter-reply-btn" title="이 보드 위에 펜이나 음성으로 내용을 덧붙입니다">
+          <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+          <span>필기 · 답장</span>
         </button>
       `;
-      stopBubble(trIsland);
-      overlay.appendChild(trIsland);
+      stopBubble(viewCapsule);
+      overlay.appendChild(viewCapsule);
 
-      // 5) 하단 일렬 필기바 (#pcViewerBottomInkBar — 본 프로그램 #inkFloatingToolbar 동일 · 초기 = ↖ 이동!)
+      // 5) 하단 정식 필기바 (#pcViewerBottomInkBar)
+      // - PC·패드·액타(> 600px): 본 프로그램 #inkFloatingToolbar 100% 동일 풀세트
+      // - 스마트폰(<= 600px): 손가락 전용 1줄 6버튼 ([↖ 이동] [✒️ 펜▾] [🖍️ 형광펜] [🧼 지우개] | [● 색상] | [↩ 취소])
       const bottomBar = document.createElement('div');
       bottomBar.id = 'pcViewerBottomInkBar';
       bottomBar.className = 'pc-v-island pc-v-bottom-inkbar pc-v-chrome-el';
+      bottomBar.style.display = 'none';
       bottomBar.innerHTML = `
-        <button type="button" class="pc-v-tool-btn active" data-pc-v-tool="pan" title="화면 이동 & 필기 탭해서 듣기 (기본)">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.82" stroke-linecap="round" stroke-linejoin="round"><path d="M5.8 3.6c0-.8.9-1.1 1.5-.6l11.6 10.6c.6.6.3 1.6-.6 1.7l-6.7.5-4.3 4.2c-.6.6-1.5.2-1.5-.6V3.6z"/></svg>
+        <button type="button" class="pc-v-tool-btn" data-pc-v-tool="pan" title="선택 / 화면 이동">
+          <svg width="18.2" height="18.2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.82" stroke-linecap="round" stroke-linejoin="round"><path d="M5.8 3.6c0-.8.9-1.1 1.5-.6l11.6 10.6c.6.6.3 1.6-.6 1.7l-6.7.5-4.3 4.2c-.6.6-1.5.2-1.5-.6V3.6z"/></svg>
         </button>
-        <button type="button" id="btnPcVToolPen" class="pc-v-tool-btn" data-pc-v-tool="pen" title="펜 (재클릭 시 굵기 · 점선)">
-          <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
-          <span id="pcVPenColorBadge" class="pc-pen-color-dot" style="background:#2563eb;"></span>
+        <button type="button" id="btnPcVToolPen" class="pc-v-tool-btn active" data-pc-v-tool="pen" title="펜 (재클릭 시 굵기 · 점선)">
+          <svg class="pc-v-pen-svg-solid" width="16.8" height="16.8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.78" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+          <svg class="pc-v-pen-svg-dashed" width="16.8" height="16.8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.82" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><path d="M18 2.5a2.5 2.5 0 1 1 3.5 3.5L10.5 17 6 18l1-4.5Z"/><path d="m16 4.5 3.5 3.5"/><line x1="2.5" y1="21.5" x2="6" y2="21.5" stroke-width="2.2"/><line x1="10.2" y1="21.5" x2="13.8" y2="21.5" stroke-width="2.2"/><line x1="18" y1="21.5" x2="21.5" y2="21.5" stroke-width="2.2"/></svg>
+          <span class="pc-v-sub-caret" aria-hidden="true"></span>
         </button>
-        <button type="button" id="btnPcVToolShape" class="pc-v-tool-btn" data-pc-v-tool="shape" title="도형 (직선 · 호 · 사각형 · 원 · 삼각형)">
-          <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 3 18.5 13.5 5.5 13.5"/><rect x="3.5" y="15" width="7.5" height="6.5" rx="1.2"/><circle cx="17" cy="18.2" r="3.4"/></svg>
+        <button type="button" id="btnPcVToolShape" class="pc-v-tool-btn pc-v-desktop-tool" data-pc-v-tool="shape" title="도형 (직선 · 호 · 사각형 · 원 · 삼각형)">
+          <span id="pcVShapeIconSlot" style="display:inline-flex;align-items:center;justify-content:center;">
+            <svg width="16.8" height="16.8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 3 18.5 13.5 5.5 13.5"/><rect x="3.5" y="15" width="7.5" height="6.5" rx="1.2"/><circle cx="17" cy="18.2" r="3.4"/></svg>
+          </span>
+          <span class="pc-v-sub-caret" aria-hidden="true"></span>
         </button>
         <button type="button" class="pc-v-tool-btn" data-pc-v-tool="hl" title="형광펜">
-          <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11-6 6v3h3l6-6"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
+          <svg width="16.8" height="16.8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.78" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11-6 6v3h3l6-6"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
         </button>
-        <button type="button" class="pc-v-tool-btn" data-pc-v-tool="eraser" title="지우개 (기존 기록은 보호되고 내 새 필기만 삭제)">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21Z"/><path d="m8.5 8.5 7 7"/><path d="M13 21h8"/></svg>
+        <button type="button" class="pc-v-tool-btn" data-pc-v-tool="eraser" title="지우개 (이전 필기는 보호되고 내 새 필기만 삭제)">
+          <svg width="17.5" height="17.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21Z"/><path d="m8.5 8.5 7 7" fill="currentColor" opacity="0.22"/><path d="m8.5 8.5 7 7"/><path d="M13 21h8"/></svg>
         </button>
-        <button type="button" class="pc-v-tool-btn" data-pc-v-tool="laser" title="레이저 포인터">
-          <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.5" fill="#ef4444"/><circle cx="12" cy="12" r="7.5" stroke-dasharray="2.5 2.5"/></svg>
+        <button type="button" class="pc-v-tool-btn pc-v-desktop-tool" data-pc-v-tool="laser" style="color:#ef4444;" title="레이저 포인터">
+          <svg width="16.8" height="16.8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.5" fill="currentColor"/><circle cx="12" cy="12" r="7.5" stroke-dasharray="2.5 2.5"/><line x1="12" y1="1.5" x2="12" y2="4.5"/><line x1="12" y1="19.5" x2="12" y2="22.5"/><line x1="1.5" y1="12" x2="4.5" y2="12"/><line x1="19.5" y1="12" x2="22.5" y2="12"/></svg>
+        </button>
+
+        <div class="pc-v-sep pc-v-mobile-only-tool"></div>
+        <button type="button" id="btnPcVMobileColor" class="pc-v-tool-btn pc-v-mobile-only-tool" title="펜 색상 변경">
+          <span id="pcVMobileCurColorDot" class="pc-v-mobile-cur-color" style="background:#2563eb;"></span>
         </button>
 
         <div class="pc-v-sep"></div>
 
-        <button type="button" class="pc-color-dot" data-pc-v-color="#1e293b" style="background:#1e293b;" title="검정"></button>
-        <button type="button" class="pc-color-dot" data-pc-v-color="#2563eb" style="background:#2563eb;" title="파랑"></button>
-        <button type="button" class="pc-color-dot" data-pc-v-color="#dc2626" style="background:#dc2626;" title="빨강"></button>
-        <button type="button" class="pc-color-dot pc-v-hide-xs" data-pc-v-color="#059669" style="background:#059669;" title="초록"></button>
-        <button type="button" class="pc-color-dot pc-v-hide-xs" data-pc-v-color="#7c3aed" style="background:#7c3aed;" title="보라"></button>
-
-        <div class="pc-v-sep"></div>
-
-        <button type="button" id="btnPcVUndo" class="pc-v-tool-btn" title="내 필기 실행 취소 (Ctrl+Z)" disabled>
+        <button type="button" id="btnPcVUndo" class="pc-v-tool-btn" title="실행 취소 (Ctrl+Z)" disabled>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
         </button>
-        <button type="button" id="btnPcVRedo" class="pc-v-tool-btn pc-v-hide-xs" title="다시 실행 (Ctrl+Y)" disabled>
+        <button type="button" id="btnPcVRedo" class="pc-v-tool-btn pc-v-desktop-tool" title="다시 실행 (Ctrl+Y)" disabled>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"/></svg>
         </button>
-        <button type="button" id="btnPcVClearDraft" class="pc-v-tool-btn" title="내가 새로 그린 필기만 비우기 (기존 기록 보호)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        <button type="button" id="btnPcVClearDraft" class="pc-v-tool-btn pc-v-desktop-tool" title="내 새 필기만 비우기 (기존 기록 보호)">
+          <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.78" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
         </button>
 
-        <div class="pc-v-sep"></div>
+        <div class="pc-v-sep pc-v-desktop-tool"></div>
 
-        <button type="button" id="btnPcVZoomOutBar" class="pc-v-tool-btn" title="축소 (−)">
+        <button type="button" class="pc-v-color-dot pc-v-desktop-tool" data-pc-v-color="#1e293b" style="background:#1e293b;" title="검정"></button>
+        <button type="button" class="pc-v-color-dot pc-v-desktop-tool" data-pc-v-color="#2563eb" style="background:#2563eb;" title="파랑"></button>
+        <button type="button" class="pc-v-color-dot pc-v-desktop-tool" data-pc-v-color="#dc2626" style="background:#dc2626;" title="빨강"></button>
+        <button type="button" class="pc-v-color-dot pc-v-desktop-tool" data-pc-v-color="#059669" style="background:#059669;" title="초록"></button>
+        <button type="button" class="pc-v-color-dot pc-v-desktop-tool" data-pc-v-color="#7c3aed" style="background:#7c3aed;" title="보라"></button>
+
+        <div class="pc-v-sep pc-v-desktop-tool"></div>
+
+        <button type="button" id="btnPcVZoomOutBar" class="pc-v-tool-btn pc-v-desktop-tool" title="축소 (−)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
         </button>
-        <button type="button" id="btnPcVZoomResetBar" class="pc-v-zoom-pct-btn" title="100% 화면 맞춤">100%</button>
-        <button type="button" id="btnPcVZoomInBar" class="pc-v-tool-btn" title="확대 (+)">
+        <button type="button" id="btnPcVZoomResetBar" class="pc-v-zoom-pct-btn pc-v-desktop-tool" title="100% 화면 맞춤">100%</button>
+        <button type="button" id="btnPcVZoomInBar" class="pc-v-tool-btn pc-v-desktop-tool" title="확대 (+)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         </button>
 
-        <div class="pc-v-sep"></div>
+        <div class="pc-v-sep pc-v-desktop-tool"></div>
 
-        <button type="button" id="btnPcVToMiniPill" class="pc-v-tool-btn" title="자유배치 미니 리모컨으로 전환">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="4"/><rect x="8" y="5.5" width="8" height="3.5" rx="1.5" fill="currentColor"/><circle cx="9.8" cy="13" r="1.2" fill="currentColor"/><circle cx="14.2" cy="13" r="1.2" fill="currentColor"/></svg>
+        <button type="button" id="btnPcVToMiniPill" class="pc-v-tool-btn pc-v-desktop-tool" title="자유배치 미니 리모컨으로 전환">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="4"/><rect x="8" y="5.5" width="8" height="3.5" rx="1.5" fill="currentColor"/><circle cx="9.8" cy="13" r="1.2" fill="currentColor"/><circle cx="14.2" cy="13" r="1.2" fill="currentColor"/><circle cx="9.8" cy="17" r="1.2" fill="currentColor"/><circle cx="14.2" cy="17" r="1.2" fill="currentColor"/></svg>
         </button>
       `;
       stopBubble(bottomBar);
       overlay.appendChild(bottomBar);
 
-      // 펜 굵기·점선 및 도형 5종 보조 팝오버
+      // 보조 팝오버 3종: 펜 굵기·점선 / 순수 SVG 5종 도형 / 스마트폰 5색 팔레트
       const penSub = document.createElement('div');
       penSub.id = 'pcViewerPenSubPop';
       penSub.className = 'pc-v-island pc-v-sub-pop';
@@ -5781,61 +6055,151 @@
 
       const shapeSub = document.createElement('div');
       shapeSub.id = 'pcViewerShapeSubPop';
-      shapeSub.className = 'pc-v-island pc-v-sub-pop';
+      shapeSub.className = 'pc-v-island pc-v-sub-pop pc-v-shape-svg-pop';
       shapeSub.innerHTML = `
-        <button type="button" class="pc-pill-chip" data-v-shape="line" title="직선">╱ 직선</button>
-        <button type="button" class="pc-pill-chip" data-v-shape="arc" title="호 · 반원">⌒ 호</button>
-        <button type="button" class="pc-pill-chip active" data-v-shape="rect" title="사각형">▭ 네모</button>
-        <button type="button" class="pc-pill-chip" data-v-shape="circle" title="원">◯ 원</button>
-        <button type="button" class="pc-pill-chip" data-v-shape="triangle" title="삼각형">△ 삼각</button>
+        <button type="button" class="pc-v-tool-btn" data-v-shape="line" title="직선">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="4" y1="20" x2="20" y2="4"/></svg>
+        </button>
+        <button type="button" class="pc-v-tool-btn" data-v-shape="arc" title="호 · 반원">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.05" stroke-linecap="round"><path d="M3.5 17.5 A 9 9 0 0 1 20.5 17.5"/><circle cx="12" cy="8.5" r="2" fill="currentColor" stroke="none"/></svg>
+        </button>
+        <button type="button" class="pc-v-tool-btn active" data-v-shape="rect" title="사각형">
+          <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="1.8"/></svg>
+        </button>
+        <button type="button" class="pc-v-tool-btn" data-v-shape="circle" title="원">
+          <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>
+        </button>
+        <button type="button" class="pc-v-tool-btn" data-v-shape="triangle" title="삼각형">
+          <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 4 21 19.5 3 19.5"/></svg>
+        </button>
       `;
       stopBubble(shapeSub);
       overlay.appendChild(shapeSub);
 
-      // 6) 자유배치 미니 리모컨 (#pcViewerMiniPillRemote — 본 프로그램 #quickPillRemote 동일)
+      const mobColorPop = document.createElement('div');
+      mobColorPop.id = 'pcViewerMobileColorPop';
+      mobColorPop.className = 'pc-v-island pc-v-sub-pop pc-v-mob-color-pop';
+      mobColorPop.innerHTML = `
+        <button type="button" class="pc-v-color-dot" data-pc-v-color="#1e293b" style="background:#1e293b;" title="검정"></button>
+        <button type="button" class="pc-v-color-dot" data-pc-v-color="#2563eb" style="background:#2563eb;" title="파랑"></button>
+        <button type="button" class="pc-v-color-dot" data-pc-v-color="#dc2626" style="background:#dc2626;" title="빨강"></button>
+        <button type="button" class="pc-v-color-dot" data-pc-v-color="#059669" style="background:#059669;" title="초록"></button>
+        <button type="button" class="pc-v-color-dot" data-pc-v-color="#7c3aed" style="background:#7c3aed;" title="보라"></button>
+      `;
+      stopBubble(mobColorPop);
+      overlay.appendChild(mobColorPop);
+
+      // 6) 본 프로그램 원래 버전 96px 미니 리모컨 (#pcViewerMiniPillRemote — 순수 SVG 격자 + 5칸 원형 점 모듈 스위치!)
       const miniPill = document.createElement('div');
       miniPill.id = 'pcViewerMiniPillRemote';
       miniPill.className = 'pc-v-island pc-v-mini-pill pc-v-chrome-el';
       miniPill.innerHTML = `
-        <div id="pcVPillDragHandle" class="pc-v-pill-head" title="드래그하여 원하는 위치로 이동">
-          <button type="button" id="btnPcVPillToBar" class="pc-v-pill-btn" style="width:20px;height:20px;" title="하단 필기바로 펼치기">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M12 3v7"/><path d="m9 7 3 3 3-3"/></svg>
+        <div class="pc-v-pill-head">
+          <button type="button" id="btnPcVPillToBar" class="pc-v-pill-top-icon-btn" title="하단 기본 필기바로 전환">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="13" width="20" height="8" rx="2.5"/><line x1="6.5" y1="17" x2="6.51" y2="17"/><line x1="12" y1="17" x2="12.01" y2="17"/><line x1="17.5" y1="17" x2="17.51" y2="17"/><path d="M12 3v6"/><path d="m9 6 3 3 3-3"/></svg>
           </button>
-          <span class="pc-v-pill-grip"></span>
-          <span style="width:14px;"></span>
+          <div id="pcVPillDragHandle" class="pc-v-pill-drag-zone" title="드래그하여 원하는 위치로 이동">
+            <span class="pc-v-pill-grip"></span>
+          </div>
+          <span style="width:16px;"></span>
         </div>
+
         <div class="pc-v-pill-grid2">
-          <button type="button" class="pc-v-pill-btn active" data-pc-v-tool="pan" title="이동">↖ 이동</button>
-          <button type="button" class="pc-v-pill-btn" data-pc-v-tool="pen" title="펜">✒️ 펜</button>
-          <button type="button" class="pc-v-pill-btn" data-pc-v-tool="shape" title="사각형/도형">📐 도형</button>
-          <button type="button" class="pc-v-pill-btn" data-pc-v-tool="eraser" title="지우개">🧼 지우개</button>
-          <button type="button" class="pc-v-pill-btn" data-pc-v-tool="hl" title="형광펜">🖍️ 형광</button>
-          <button type="button" class="pc-v-pill-btn" data-pc-v-tool="laser" title="레이저">🔴 레이저</button>
+          <button type="button" class="pc-v-pill-btn" data-pc-v-tool="pan" title="선택 / 이동">
+            <svg width="17.5" height="17.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5.8 3.6c0-.8.9-1.1 1.5-.6l11.6 10.6c.6.6.3 1.6-.6 1.7l-6.7.5-4.3 4.2c-.6.6-1.5.2-1.5-.6V3.6z"/></svg>
+          </button>
+          <button type="button" id="btnPcVPillPen" class="pc-v-pill-btn active" data-pc-v-tool="pen" title="펜 (재클릭 시 실선 ⇄ 점선)">
+            <svg class="pc-v-pen-svg-solid" width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+            <svg class="pc-v-pen-svg-dashed" width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><path d="M18 2.5a2.5 2.5 0 1 1 3.5 3.5L10.5 17 6 18l1-4.5Z"/><path d="m16 4.5 3.5 3.5"/><line x1="2.5" y1="21.5" x2="6" y2="21.5" stroke-width="2.35"/><line x1="10.2" y1="21.5" x2="13.8" y2="21.5" stroke-width="2.35"/><line x1="18" y1="21.5" x2="21.5" y2="21.5" stroke-width="2.35"/></svg>
+          </button>
         </div>
-        <div class="pc-pop-sep" style="margin:1px 2px;"></div>
-        <div class="pc-v-pill-grid2">
-          <button type="button" id="btnPcVPillUndo" class="pc-v-pill-btn" title="실행 취소" disabled>↩</button>
-          <button type="button" id="btnPcVPillRedo" class="pc-v-pill-btn" title="다시 실행" disabled>↪</button>
+
+        <div class="pc-v-pill-modbar5">
+          <button type="button" data-pc-pill-mod="tools" class="pc-v-pill-modchip active" title="도구함 켜기/접기"><span class="pc-v-pill-moddot"></span></button>
+          <button type="button" data-pc-pill-mod="shapes" class="pc-v-pill-modchip" title="도형 5종 켜기/접기"><span class="pc-v-pill-moddot"></span></button>
+          <button type="button" data-pc-pill-mod="zoom" class="pc-v-pill-modchip active" title="줌 컨트롤 켜기/접기"><span class="pc-v-pill-moddot"></span></button>
+          <button type="button" data-pc-pill-mod="color" class="pc-v-pill-modchip active" title="색상 팔레트 켜기/접기"><span class="pc-v-pill-moddot"></span></button>
+          <button type="button" data-pc-pill-mod="extra" class="pc-v-pill-modchip" title="필기 비우기 켜기/접기"><span class="pc-v-pill-moddot"></span></button>
         </div>
-        <div class="pc-pop-sep" style="margin:1px 2px;"></div>
-        <div class="pc-v-pill-grid3">
-          <button type="button" id="btnPcVZoomOutPill" class="pc-v-pill-btn" title="축소">−</button>
-          <button type="button" id="btnPcVZoomResetPill" class="pc-v-pill-btn" title="100% 맞춤" style="font-size:10px;">100%</button>
-          <button type="button" id="btnPcVZoomInPill" class="pc-v-pill-btn" title="확대">+</button>
+
+        <div id="pcVPillSec_tools" class="pc-v-pill-sec" style="display:flex;">
+          <div class="pc-v-pill-sep"></div>
+          <div class="pc-v-pill-grid2">
+            <button type="button" class="pc-v-pill-btn" data-pc-v-tool="eraser" title="지우개">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21Z"/><path d="m8.5 8.5 7 7" fill="currentColor" opacity="0.22"/><path d="m8.5 8.5 7 7"/><path d="M13 21h8"/></svg>
+            </button>
+            <button type="button" class="pc-v-pill-btn" data-pc-v-tool="hl" title="형광펜">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11-6 6v3h3l6-6"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
+            </button>
+            <button type="button" class="pc-v-pill-btn" data-pc-v-tool="laser" style="color:#ef4444;" title="레이저 포인터">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.5" fill="currentColor"/><circle cx="12" cy="12" r="7.5" stroke-dasharray="2.5 2.5"/><line x1="12" y1="1.5" x2="12" y2="4.5"/><line x1="12" y1="19.5" x2="12" y2="22.5"/><line x1="1.5" y1="12" x2="4.5" y2="12"/><line x1="19.5" y1="12" x2="22.5" y2="12"/></svg>
+            </button>
+            <button type="button" id="btnPcVPillUndo" class="pc-v-pill-btn" title="실행 취소" disabled>
+              <svg width="14.5" height="14.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+            </button>
+          </div>
         </div>
-        <div class="pc-pop-sep" style="margin:1px 2px;"></div>
-        <div class="pc-v-pill-colors">
-          <button type="button" class="pc-v-pill-color-dot" data-pc-v-color="#1e293b" style="background:#1e293b;"></button>
-          <button type="button" class="pc-v-pill-color-dot" data-pc-v-color="#2563eb" style="background:#2563eb;"></button>
-          <button type="button" class="pc-v-pill-color-dot" data-pc-v-color="#dc2626" style="background:#dc2626;"></button>
-          <button type="button" class="pc-v-pill-color-dot" data-pc-v-color="#059669" style="background:#059669;"></button>
-          <button type="button" class="pc-v-pill-color-dot" data-pc-v-color="#7c3aed" style="background:#7c3aed;"></button>
+
+        <div id="pcVPillSec_shapes" class="pc-v-pill-sec" style="display:none;">
+          <div class="pc-v-pill-sep"></div>
+          <div class="pc-v-pill-grid2">
+            <button type="button" class="pc-v-pill-btn" data-v-shape="line" title="직선">
+              <svg width="14.5" height="14.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="4" y1="20" x2="20" y2="4"/></svg>
+            </button>
+            <button type="button" class="pc-v-pill-btn" data-v-shape="arc" title="호 · 반원">
+              <svg width="14.5" height="14.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.05" stroke-linecap="round"><path d="M3.5 17.5 A 9 9 0 0 1 20.5 17.5"/><circle cx="12" cy="8.5" r="2" fill="currentColor" stroke="none"/></svg>
+            </button>
+          </div>
+          <div class="pc-v-pill-grid3">
+            <button type="button" class="pc-v-pill-btn" data-v-shape="rect" title="사각형">
+              <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="1.8"/></svg>
+            </button>
+            <button type="button" class="pc-v-pill-btn" data-v-shape="circle" title="원">
+              <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>
+            </button>
+            <button type="button" class="pc-v-pill-btn" data-v-shape="triangle" title="삼각형">
+              <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 4 21 19.5 3 19.5"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="pcVPillSec_zoom" class="pc-v-pill-sec" style="display:flex;">
+          <div class="pc-v-pill-sep"></div>
+          <div class="pc-v-pill-grid3">
+            <button type="button" id="btnPcVZoomOutPill" class="pc-v-pill-btn" style="height:25px;" title="축소">
+              <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <button type="button" id="btnPcVZoomResetPill" class="pc-v-pill-btn" style="height:25px;font-size:9.5px;font-weight:800;" title="100% 맞춤">100%</button>
+            <button type="button" id="btnPcVZoomInPill" class="pc-v-pill-btn" style="height:25px;" title="확대">
+              <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="pcVPillSec_color" class="pc-v-pill-sec" style="display:flex;">
+          <div class="pc-v-pill-sep"></div>
+          <div class="pc-v-pill-colors">
+            <button type="button" class="pc-v-pill-color-dot" data-pc-v-color="#1e293b" style="background:#1e293b;"></button>
+            <button type="button" class="pc-v-pill-color-dot" data-pc-v-color="#2563eb" style="background:#2563eb;"></button>
+            <button type="button" class="pc-v-pill-color-dot" data-pc-v-color="#dc2626" style="background:#dc2626;"></button>
+            <button type="button" class="pc-v-pill-color-dot" data-pc-v-color="#059669" style="background:#059669;"></button>
+            <button type="button" class="pc-v-pill-color-dot" data-pc-v-color="#7c3aed" style="background:#7c3aed;"></button>
+          </div>
+        </div>
+
+        <div id="pcVPillSec_extra" class="pc-v-pill-sec" style="display:none;">
+          <div class="pc-v-pill-sep"></div>
+          <div class="pc-v-pill-grid1">
+            <button type="button" id="btnPcVPillClearDraft" class="pc-v-pill-btn pc-v-pill-trash-btn" title="내 새 필기 비우기">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </button>
+          </div>
         </div>
       `;
       stopBubble(miniPill);
       overlay.appendChild(miniPill);
 
-      // 7) 잠긴 보드 하단 미니 줌 독
+      // 7) 잠긴 보드 하단 미니 줌 독 & 열람 모드 우하단 스마트 줌 복귀 알약
       const lockedZoom = document.createElement('div');
       lockedZoom.id = 'pcViewerLockedZoomDock';
       lockedZoom.className = 'pc-v-island pc-v-locked-zoom-dock pc-v-chrome-el';
@@ -5847,46 +6211,16 @@
       stopBubble(lockedZoom);
       overlay.appendChild(lockedZoom);
 
-      // 8) 비로그인 작성자 이름 + 한줄 메모 입력 [보드 업데이트] 미니 모달
-      const updateModal = document.createElement('div');
-      updateModal.id = 'pcViewerUpdateModal';
-      updateModal.className = 'pc-v-update-modal-backdrop';
-      updateModal.innerHTML = `
-        <div class="pc-v-update-card" role="dialog" aria-modal="true" aria-labelledby="lblPcVUpdateModalTitle">
-          <div class="pc-v-update-head">
-            <div>
-              <h3 id="lblPcVUpdateModalTitle" class="pc-v-update-title">이 보드에 내용 업데이트</h3>
-              <p id="lblPcVUpdateSummary" class="pc-v-update-sub">새 필기가 현재 공유 보드에 바로 추가됩니다.</p>
-            </div>
-            <button type="button" id="btnPcVCloseUpdateModal" class="pc-icon-btn" style="width:26px;height:26px;" title="닫기">✕</button>
-          </div>
-          <div class="pc-v-update-field">
-            <label for="inpPcVUpdateAuthor" class="pc-v-update-label">
-              <span>작성자 이름</span>
-              <span class="pc-v-update-label-hint">로그인 불필요 · 자동 기억</span>
-            </label>
-            <input type="text" id="inpPcVUpdateAuthor" class="pc-v-update-input" maxlength="24" placeholder="예: 박고객, 민수 학생, 이실장" autocomplete="off" spellcheck="false" />
-          </div>
-          <div class="pc-v-update-field">
-            <label for="inpPcVUpdateMemo" class="pc-v-update-label">
-              <span>한줄 메모</span>
-              <span class="pc-v-update-label-hint">선택</span>
-            </label>
-            <input type="text" id="inpPcVUpdateMemo" class="pc-v-update-input is-memo" maxlength="40" placeholder="예: 사인 완료 / 체크 위치 확인 부탁드립니다" autocomplete="off" spellcheck="false" />
-          </div>
-          <div class="pc-v-update-actions">
-            <button type="button" id="btnPcVCancelUpdate" class="pc-v-update-cancel">취소</button>
-            <button type="button" id="btnPcVConfirmUpdate" class="pc-v-update-submit">✓ 업데이트 올리기</button>
-          </div>
-        </div>
-      `;
-      stopBubble(updateModal);
-      updateModal.addEventListener('click', (e) => {
-        if (e.target === updateModal) this.closePenchatViewerUpdateModal();
-      });
-      overlay.appendChild(updateModal);
+      const flZoomReset = document.createElement('button');
+      flZoomReset.type = 'button';
+      flZoomReset.id = 'btnPcVFloatingZoomReset';
+      flZoomReset.className = 'pc-v-island pc-v-floating-zoom-reset pc-v-chrome-el';
+      flZoomReset.title = '100% 화면 맞춤으로 복귀';
+      flZoomReset.innerHTML = `<span id="lblPcVFloatingZoomPct">100%</span><span style="color:#94a3b8;">↺</span>`;
+      stopBubble(flZoomReset);
+      overlay.appendChild(flZoomReset);
 
-      // 9) 상단 액션 토스트
+      // 8) 액션 토스트
       if (!document.getElementById('pcViewerActionToast')) {
         const toastEl = document.createElement('div');
         toastEl.id = 'pcViewerActionToast';
@@ -5897,9 +6231,7 @@
 
       // === 이벤트 바인딩 ===
       document.getElementById('btnPcViewerMenu').onclick = (e) => this._togglePenchatViewerFloatingPopover('pcViewerMenuPopover', e.currentTarget);
-      document.getElementById('btnPcViewerLayers').onclick = (e) => this._togglePenchatViewerFloatingPopover('pcViewerLayersPopover', e.currentTarget);
       document.getElementById('btnPcViewerBizChip').onclick = (e) => this._togglePenchatViewerFloatingPopover('pcViewerBizPopover', e.currentTarget);
-      document.getElementById('btnPcVShowAllLayers').onclick = () => this.showAllPenchatViewerLayers();
 
       document.getElementById('btnPcVMenuExportPdf').onclick = () => {
         this._closePenchatViewerPopovers();
@@ -5915,7 +6247,7 @@
         if (typeof this._copyTextToClipboardReliable === 'function') {
           await this._copyTextToClipboardReliable(url).catch(() => false);
         }
-        this._showPenchatViewerActionToast({ text: '🔗 현재 협업보드 링크가 복사되었습니다' });
+        this._showPenchatViewerActionToast({ text: '🔗 보드 링크가 복사되었습니다' });
       };
       document.getElementById('btnPcVMenuLock').onclick = () => {
         this._closePenchatViewerPopovers();
@@ -5935,21 +6267,30 @@
         this.requestPenchatNewBoardReset();
       };
 
-      document.getElementById('btnPcVThumbToggle').onclick = () => {
+      const toggleThumbs = () => {
+        this._closePenchatViewerPopovers();
         const isOpen = overlay.classList.contains('pc-viewer-thumbs-open');
         this._pcViewerManualThumbPref = !isOpen;
         this._syncPenchatViewerDietChrome(this._viewerPkg, this._viewerSlideIdx || 0);
       };
-      document.getElementById('btnPcVPlayLatest').onclick = () => {
+      document.getElementById('btnPcVThumbToggle').onclick = toggleThumbs;
+      document.getElementById('btnPcVReplyThumbToggle').onclick = toggleThumbs;
+
+      document.getElementById('btnPcVBottomListen').onclick = () => {
         this._closePenchatViewerPopovers();
         const info = this._pcLatestViewerAudioInfo || this._getPenchatViewerLatestAudioInfo(this._viewerPkg, this._viewerSlideIdx || 0);
         if (info && info.hasAudio) {
           this.playPenchatViewerBoardClip(info.clipSeq || 1, null, null);
         }
       };
+      document.getElementById('btnPcVEnterReply').onclick = () => this.enterPenchatViewerReplyMode();
+      document.getElementById('btnPcVCancelReply').onclick = () => this.cancelPenchatViewerReplyMode();
+
       document.getElementById('btnPcVRecStart').onclick = () => this.startOrResumePenchatViewerRecording();
       document.getElementById('btnPcVRecPause').onclick = () => this.togglePenchatViewerReplyMic();
-      document.getElementById('btnPcVRecStopUpdate').onclick = () => this.stopViewerRecordingAndOpenUpdateModal();
+      document.getElementById('btnPcVRecFinishReady').onclick = () => this.finishPenchatViewerReplyRecordingToReady();
+      document.getElementById('btnPcVRecPreviewPlay').onclick = () => this.previewPenchatViewerReplyAudio();
+      document.getElementById('btnPcVRecClearReset').onclick = () => this.clearPenchatViewerReplyRecordedAudio();
       document.getElementById('btnPcVOpenUpdate').onclick = () => this.handlePenchatViewerUpdateBtnClick();
       document.getElementById('btnPcVLockedPdf').onclick = () => this.exportPenchatViewerMergedPdf();
       document.getElementById('btnPcVClosePreview').onclick = () => this.exitSmartNoteViewerToEditMode();
@@ -5966,13 +6307,20 @@
         }
       };
 
-      // 필기바 & 미니 리모컨 도구·색상·줌·Undo/Redo 바인딩
+      // 필기바 & 미니 리모컨 도구·색상·모듈 스위치·줌·Undo/Redo 바인딩
       overlay.querySelectorAll('[data-pc-v-tool]').forEach((btn) => {
         btn.onclick = (e) => {
           const tool = btn.getAttribute('data-pc-v-tool');
-          if (tool === 'pen' && this._pcReplyState && this._pcReplyState.tool === 'pen' && btn.id === 'btnPcVToolPen') {
-            this._togglePenchatViewerFloatingPopover('pcViewerPenSubPop', e.currentTarget);
-            return;
+          if (tool === 'pen' && this._pcReplyState && this._pcReplyState.tool === 'pen') {
+            if (btn.id === 'btnPcVToolPen') {
+              this._togglePenchatViewerFloatingPopover('pcViewerPenSubPop', e.currentTarget);
+              return;
+            }
+            if (btn.id === 'btnPcVPillPen') {
+              this._pcReplyState.dashed = !this._pcReplyState.dashed;
+              this._syncPenchatReplyToolbarUI();
+              return;
+            }
           }
           if (tool === 'shape' && btn.id === 'btnPcVToolShape') {
             this.setPenchatViewerReplyTool('shape');
@@ -5984,10 +6332,22 @@
         };
       });
 
+      document.getElementById('btnPcVMobileColor').onclick = (e) => {
+        this._togglePenchatViewerFloatingPopover('pcViewerMobileColorPop', e.currentTarget);
+      };
+
+      miniPill.querySelectorAll('[data-pc-pill-mod]').forEach((chip) => {
+        chip.onclick = () => {
+          const modKey = chip.getAttribute('data-pc-pill-mod');
+          if (modKey) this.togglePenchatViewerPillModule(modKey);
+        };
+      });
+
       penSub.querySelectorAll('[data-v-width]').forEach((chip) => {
         chip.onclick = () => {
           if (!this._pcReplyState) return;
           this._pcReplyState.widthNorm = parseFloat(chip.getAttribute('data-v-width')) || 0.0052;
+          this._closePenchatViewerPopovers();
           this._syncPenchatReplyToolbarUI();
         };
       });
@@ -5996,10 +6356,11 @@
         this._pcReplyState.dashed = !this._pcReplyState.dashed;
         this._syncPenchatReplyToolbarUI();
       };
-      shapeSub.querySelectorAll('[data-v-shape]').forEach((chip) => {
+      overlay.querySelectorAll('[data-v-shape]').forEach((chip) => {
         chip.onclick = () => {
           if (!this._pcReplyState) return;
           this._pcReplyState.shapeKind = chip.getAttribute('data-v-shape') || 'rect';
+          this._pcReplyState.hasPickedShape = true;
           this._closePenchatViewerPopovers();
           this.setPenchatViewerReplyTool('shape');
         };
@@ -6015,8 +6376,8 @@
       document.getElementById('btnPcVUndo').onclick = () => this.undoPenchatViewerReplyStroke();
       document.getElementById('btnPcVPillUndo').onclick = () => this.undoPenchatViewerReplyStroke();
       document.getElementById('btnPcVRedo').onclick = () => this.redoPenchatViewerReplyStroke();
-      document.getElementById('btnPcVPillRedo').onclick = () => this.redoPenchatViewerReplyStroke();
       document.getElementById('btnPcVClearDraft').onclick = () => this.clearPenchatViewerDraftOnCurrentSlide();
+      document.getElementById('btnPcVPillClearDraft').onclick = () => this.clearPenchatViewerDraftOnCurrentSlide();
 
       const stepViewerZoom = (delta) => {
         const curZ = Number(this._viewerZoom) || 1.0;
@@ -6040,7 +6401,7 @@
         const b = document.getElementById(id);
         if (b) b.onclick = () => stepViewerZoom(0.2);
       });
-      ['btnPcVZoomResetBar', 'btnPcVZoomResetPill', 'btnPcVZoomResetLocked'].forEach((id) => {
+      ['btnPcVZoomResetBar', 'btnPcVZoomResetPill', 'btnPcVZoomResetLocked', 'btnPcVFloatingZoomReset'].forEach((id) => {
         const b = document.getElementById(id);
         if (b) b.onclick = resetViewerZoom;
       });
@@ -6052,7 +6413,6 @@
       const pillDragHandle = document.getElementById('pcVPillDragHandle');
       let pDrag = null;
       pillDragHandle.addEventListener('pointerdown', (e) => {
-        if (e.target && e.target.closest && e.target.closest('button')) return;
         const r = miniPill.getBoundingClientRect();
         pDrag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, left: r.left, top: r.top };
         try { pillDragHandle.setPointerCapture(e.pointerId); } catch (_) { }
@@ -6062,7 +6422,7 @@
         const vw = window.innerWidth || 1024;
         const vh = window.innerHeight || 768;
         const nl = Math.max(8, Math.min(vw - 104, Math.round(pDrag.left + (e.clientX - pDrag.sx))));
-        const nt = Math.max(8, Math.min(vh - 230, Math.round(pDrag.top + (e.clientY - pDrag.sy))));
+        const nt = Math.max(8, Math.min(vh - (miniPill.offsetHeight || 220) - 8, Math.round(pDrag.top + (e.clientY - pDrag.sy))));
         miniPill.style.right = 'auto';
         miniPill.style.left = `${nl}px`;
         miniPill.style.top = `${nt}px`;
@@ -6071,38 +6431,23 @@
       pillDragHandle.addEventListener('pointerup', endPillDrag);
       pillDragHandle.addEventListener('pointercancel', endPillDrag);
 
-      // 업데이트 모달 액션
-      document.getElementById('btnPcVCloseUpdateModal').onclick = () => this.closePenchatViewerUpdateModal();
-      document.getElementById('btnPcVCancelUpdate').onclick = () => this.closePenchatViewerUpdateModal();
-      document.getElementById('btnPcVConfirmUpdate').onclick = () => this.commitPenchatViewerReply();
-      ['inpPcVUpdateAuthor', 'inpPcVUpdateMemo'].forEach((id) => {
-        const inp = document.getElementById(id);
-        if (!inp) return;
-        inp.addEventListener('keydown', (ev) => {
-          ev.stopPropagation();
-          if (ev.key === 'Enter') {
-            ev.preventDefault();
-            this.commitPenchatViewerReply();
-          } else if (ev.key === 'Escape') {
-            ev.preventDefault();
-            this.closePenchatViewerUpdateModal();
+      // 화면 크기 전환 시 기기별 필기바(PC·패드 ⇄ 스마트폰 1줄 6버튼) 즉시 동기화
+      if (typeof window !== 'undefined' && !this._pcViewerResizeChromeBound) {
+        this._pcViewerResizeChromeBound = true;
+        window.addEventListener('resize', () => {
+          if (overlay && overlay.style.display !== 'none' && this._viewerPkg) {
+            this._syncPenchatViewerDietChrome(this._viewerPkg, this._viewerSlideIdx || 0);
           }
         });
-      });
+      }
 
-      // 단축키 지원 (Ctrl+Z 실행취소 · Ctrl+Y 다시실행 · ESC 팝오버/모달 닫기)
+      // 단축키 지원 (Ctrl+Z 실행취소 · Ctrl+Y 다시실행 · ESC 팝오버 닫기)
       if (typeof window !== 'undefined' && !this._pcReplyKeydownBound) {
         this._pcReplyKeydownBound = true;
         window.addEventListener('keydown', (e) => {
           if (!overlay || overlay.style.display === 'none') return;
           if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
           if (e.key === 'Escape') {
-            if (updateModal.classList.contains('show')) {
-              e.preventDefault();
-              e.stopImmediatePropagation();
-              this.closePenchatViewerUpdateModal();
-              return;
-            }
             if (overlay.querySelector('.pc-v-floating-pop.show, .pc-v-biz-pop-wrap.show, .pc-v-sub-pop.show')) {
               e.preventDefault();
               e.stopImmediatePropagation();
@@ -6110,6 +6455,7 @@
               return;
             }
           }
+          if (!this._pcReplyState || this._pcReplyState.uiMode !== 'reply') return;
           if ((e.ctrlKey || e.metaKey) && !e.shiftKey && String(e.key || '').toLowerCase() === 'z') {
             e.preventDefault();
             e.stopImmediatePropagation();
@@ -9768,8 +10114,8 @@
         };
       });
 
-      // 컬러 도트
-      document.querySelectorAll('.pc-color-dot').forEach(dot => {
+      // 컬러 도트 (스튜디오 전용 [data-pc-color] 한정)
+      document.querySelectorAll('.pc-color-dot[data-pc-color]').forEach(dot => {
         dot.onclick = () => {
           const c = dot.getAttribute('data-pc-color');
           this._applyPenchatInkColor(c);

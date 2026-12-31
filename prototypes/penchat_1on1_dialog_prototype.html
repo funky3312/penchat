@@ -1,0 +1,2225 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Penchat 초단순 시점 보드 프로토타입 (정식 필기바 · 미니리모컨)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #0f172a; color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* 데스크톱 전체 뷰 vs 스마트폰(375px) 시뮬레이션 프레임 */
+    #outerStage {
+      width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      background: #0f172a;
+    }
+    #appFrame {
+      position: relative;
+      width: 100%; height: 100%;
+      background: #e7e7e9;
+      overflow: hidden;
+      transition: border-radius 0.18s ease;
+    }
+    body.sim-mobile #appFrame {
+      width: 375px;
+      height: min(790px, calc(100vh - 28px));
+      border-radius: 34px;
+      border: 7px solid #334155;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Penchat 패밀리룩 플로팅 아일랜드 */
+    .pc-island {
+      background: rgba(255, 255, 255, 0.98);
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      box-shadow: 0 8px 20px -3px rgba(15, 23, 42, 0.09), 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+    .pc-popover {
+      background: rgba(255, 255, 255, 0.99);
+      border: 1px solid #cbd5e1;
+      border-radius: 13px;
+      box-shadow: 0 16px 36px rgba(15, 23, 42, 0.15), 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+    .pc-icon-btn {
+      width: 33px; height: 33px; border-radius: 8.5px; border: 1px solid transparent;
+      background: transparent; color: #334155;
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: all 0.12s ease; flex-shrink: 0; position: relative;
+    }
+    .pc-icon-btn:hover:not(:disabled) { background: #f1f5f9; color: #0f172a; }
+    .pc-icon-btn.active {
+      background: #e2e8f0; border-color: #94a3b8; color: #0f172a;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.85);
+    }
+    .pc-icon-btn:disabled { opacity: 0.32; pointer-events: none; }
+
+    /* 좌측 페이지 썸네일 바 */
+    #leftThumbRail {
+      position: absolute; top: 0; left: 0; bottom: 0; width: 84px;
+      background: #f3f4f6; border-right: 1px solid #e2e8f0;
+      padding: 14px 8px; display: flex; flex-direction: column; align-items: center; gap: 10px;
+      z-index: 30; transition: transform 0.18s ease;
+    }
+    #appFrame.thumbs-closed #leftThumbRail { transform: translateX(-100%); }
+    #appFrame.is-mobile-view #leftThumbRail {
+      z-index: 55;
+      background: rgba(248, 250, 252, 0.98);
+      box-shadow: 10px 0 28px rgba(15, 23, 42, 0.14);
+      padding-top: 58px;
+    }
+    .thumb-card {
+      position: relative; width: 66px; height: 48px; border-radius: 8px;
+      background: #ffffff; border: 1px solid #cbd5e1; cursor: pointer;
+      overflow: hidden; transition: all 0.12s ease; flex-shrink: 0;
+    }
+    .thumb-card:hover { border-color: #64748b; }
+    .thumb-card.active { border: 2px solid #0f172a; box-shadow: 0 2px 6px rgba(15,23,42,0.12); }
+    .thumb-num {
+      position: absolute; top: 3px; left: 3px; min-width: 15px; height: 14px; padding: 0 3.5px;
+      border-radius: 4px; background: rgba(241,245,249,0.95); color: #64748b;
+      font-size: 9.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .thumb-card.active .thumb-num { background: #0f172a; color: #ffffff; }
+    .thumb-turn-dot {
+      position: absolute; top: 4px; right: 4px; width: 7px; height: 7px;
+      border-radius: 50%; border: 1.5px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(15,23,42,0.28);
+      display: none;
+    }
+
+    /* 상단 익명 시점(1 -> 2 -> 3) 숫자 타임머신 칩 */
+    .turn-strip { scrollbar-width: none; -ms-overflow-style: none; }
+    .turn-strip::-webkit-scrollbar { display: none; }
+    .turn-chip {
+      height: 28px; padding: 0 8.5px; border-radius: 8px;
+      border: 1px solid transparent; background: transparent; color: #334155;
+      font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums;
+      display: inline-flex; align-items: center; gap: 4.5px;
+      cursor: pointer; white-space: nowrap; transition: all 0.13s ease; flex-shrink: 0;
+    }
+    .turn-chip:hover { background: #f1f5f9; color: #0f172a; }
+    .turn-chip.active {
+      background: #0f172a; color: #ffffff; border-color: #0f172a;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.20);
+    }
+    .turn-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .turn-chip.active .turn-dot { box-shadow: 0 0 0 1.5px rgba(255,255,255,0.92); }
+
+    /* ======================================================================
+       [본 프로그램 원래 버전] 하단 일렬 필기바 (#inkFloatingToolbar 패밀리룩 100%)
+       - PC·패드: 1줄 일렬 플로팅 바
+       - 스마트폰 세로(375px): 잘림 없이 2줄 센터 정렬로 모든 도구 한눈에 노출!
+       ====================================================================== */
+    #bottomReplyBar {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 42;
+      min-height: 46px;
+      padding: 5px 8px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.97);
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.13), 0 2px 6px rgba(15, 23, 42, 0.05);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      max-width: calc(100% - 16px);
+    }
+    .ink-bar-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 2.5px;
+    }
+    .ink-divider {
+      width: 1px;
+      height: 18px;
+      background: #e2e8f0;
+      margin: 0 3px;
+      flex-shrink: 0;
+    }
+    .ink-color-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 1px #cbd5e1;
+      cursor: pointer;
+      padding: 0;
+      margin: 0 2px;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+      flex-shrink: 0;
+    }
+    .ink-color-dot:hover { transform: scale(1.13); }
+    .ink-color-dot.active {
+      transform: scale(1.16);
+      box-shadow: 0 0 0 2px #0f172a;
+    }
+    .ink-sub-caret {
+      position: absolute;
+      right: 3px;
+      bottom: 3px;
+      width: 0;
+      height: 0;
+      border-left: 3.5px solid transparent;
+      border-top: 3.5px solid #94a3b8;
+      transform: rotate(-45deg);
+      pointer-events: none;
+    }
+    #appFrame.is-mobile-view #bottomReplyBar {
+      flex-wrap: nowrap;
+      width: auto;
+      padding: 5px 8px;
+      bottom: 12px;
+      gap: 3px;
+    }
+    .only-mobile-tool { display: none !important; }
+    #appFrame.is-mobile-view .hide-on-mobile-bar { display: none !important; }
+    #appFrame.is-mobile-view .only-mobile-tool { display: inline-flex !important; }
+
+    /* ======================================================================
+       [본 프로그램 원래 버전] 초슬림 접이식 미니 리모컨 (#quickPillRemote 96px · 5칸 점 스위치)
+       ====================================================================== */
+    #quickPillRemote {
+      position: absolute;
+      right: 14px;
+      top: 62px;
+      z-index: 46;
+      width: 96px;
+      display: none;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+      padding: 6px 6px 7px 6px;
+      border-radius: 15px;
+      background: rgba(255, 255, 255, 0.97);
+      border: 1.2px solid rgba(15, 23, 42, 0.14);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.07);
+      touch-action: none;
+    }
+    .pill-remote-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 2px;
+    }
+    .pill-top-icon-btn {
+      width: 20px; height: 20px; border-radius: 6px; border: none;
+      background: transparent; color: #64748b;
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; padding: 0;
+    }
+    .pill-top-icon-btn:hover { background: #f1f5f9; color: #0f172a; }
+    .pill-remote-drag-handle {
+      flex: 1; height: 20px; cursor: grab;
+      border-radius: 5px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .pill-remote-drag-handle:hover { background: rgba(15, 23, 42, 0.05); }
+    .pill-remote-drag-handle:active { cursor: grabbing; }
+    .pill-grip-line {
+      width: 24px; height: 3.5px; border-radius: 99px;
+      background: #cbd5e1;
+    }
+    .pill-remote-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 3px;
+      width: 100%;
+    }
+    .pill-grid-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 2.5px;
+    }
+    .pill-grid-1 {
+      grid-template-columns: 1fr;
+    }
+    .pill-remote-btn {
+      width: 100%;
+      height: 27px;
+      border-radius: 7.5px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #1e293b;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      transition: all 0.12s ease;
+    }
+    .pill-remote-btn:hover:not(:disabled) {
+      background: #e2e8f0;
+      border-color: #94a3b8;
+      color: #0f172a;
+    }
+    .pill-remote-btn.active {
+      background: #0f172a !important;
+      border-color: #0f172a !important;
+      color: #ffffff !important;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.20);
+    }
+    .pill-remote-btn:disabled {
+      opacity: 0.32;
+      pointer-events: none;
+    }
+    .pill-remote-sep {
+      width: 100%;
+      height: 1px;
+      background: rgba(15, 23, 42, 0.09);
+      margin: 1px 0;
+    }
+    /* 본 프로그램 시그니처 5칸 무테두리 원형 점 스위치 (꺼짐 ○ / 켜짐 ●) */
+    .pill-module-bar-5 {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 2px;
+      padding: 1px 2px;
+    }
+    .pill-mod-chip {
+      height: 14px;
+      border: none;
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+    .pill-mod-dash {
+      width: 6.5px;
+      height: 6.5px;
+      border-radius: 999px;
+      border: 1.3px solid #cbd5e1;
+      background: transparent;
+      transition: all 0.12s ease;
+    }
+    .pill-mod-chip:hover .pill-mod-dash { border-color: #94a3b8; }
+    .pill-mod-chip.active .pill-mod-dash {
+      background: #94a3b8;
+      border-color: #94a3b8;
+    }
+    .pill-color-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 3px 2px;
+    }
+    .pill-color-dot {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      border: 1.5px solid #ffffff;
+      box-shadow: 0 0 0 1px #cbd5e1;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.12s ease;
+    }
+    .pill-color-dot.active {
+      transform: scale(1.18);
+      box-shadow: 0 0 0 1.8px #0f172a;
+    }
+
+    /* 녹화 펄스 애니메이션 */
+    @keyframes recPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.32); opacity: 0.42; }
+    }
+    .rec-pulse-dot {
+      width: 7.5px; height: 7.5px; border-radius: 50%; background: #dc2626;
+      animation: recPulse 1.1s infinite ease-in-out; flex-shrink: 0;
+    }
+
+    /* 디지털 명함 카드 */
+    .biz-card-full {
+      background: #ffffff;
+      border: 1px solid rgba(37, 99, 235, 0.24);
+      border-radius: 16px;
+      padding: 15px 16px;
+      box-shadow: 0 18px 42px rgba(15, 23, 42, 0.18), 0 2px 8px rgba(15, 23, 42, 0.06);
+      color: #0f172a;
+    }
+
+    /* 1단계 웰컴 게이트 */
+    #welcomeGate {
+      position: absolute; inset: 0; z-index: 90;
+      background: rgba(15, 23, 42, 0.34);
+      backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 16px; gap: 12px;
+    }
+    #welcomeGate.hidden-gate { display: none !important; }
+
+    #appFrame.is-mobile-view .hide-on-mobile { display: none !important; }
+    #appFrame.is-mobile-view #topBarRow {
+      top: 8px !important; left: 8px !important; right: 8px !important;
+    }
+    #appFrame.is-mobile-view .turn-chip {
+      height: 27px; padding: 0 7px; font-size: 11.5px; gap: 3.5px;
+    }
+  </style>
+</head>
+<body>
+
+<div id="outerStage">
+  <div id="appFrame">
+
+    <!-- ======================================================================
+         [좌측 세로 페이지 썸네일 바]
+         ====================================================================== -->
+    <aside id="leftThumbRail" aria-label="페이지 목록">
+      <div class="thumb-card active" data-slide="0" onclick="switchSlide(0)" title="1페이지: 거실·주방 평면도">
+        <canvas id="thumbCv0" width="132" height="96" class="w-full h-full block"></canvas>
+        <span class="thumb-num">1</span>
+        <span id="thumbDot0" class="thumb-turn-dot"></span>
+      </div>
+      <div class="thumb-card" data-slide="1" onclick="switchSlide(1)" title="2페이지: 공정·견적 체크표">
+        <canvas id="thumbCv1" width="132" height="96" class="w-full h-full block"></canvas>
+        <span class="thumb-num">2</span>
+        <span id="thumbDot1" class="thumb-turn-dot"></span>
+      </div>
+      <div class="thumb-card" data-slide="2" onclick="switchSlide(2)" title="3페이지: 최종 확인 서명서">
+        <canvas id="thumbCv2" width="132" height="96" class="w-full h-full block"></canvas>
+        <span class="thumb-num">3</span>
+        <span id="thumbDot2" class="thumb-turn-dot"></span>
+      </div>
+    </aside>
+
+    <!-- ======================================================================
+         [메인 보드 스테이지]
+         ====================================================================== -->
+    <main id="stageWrap" class="absolute top-0 right-0 bottom-0" style="left: 84px; background: #e7e7e9;">
+      <canvas id="boardCanvas" class="w-full h-full block"></canvas>
+    </main>
+
+    <!-- ======================================================================
+         [상단 단일 1열 헤더]: PC·스마트폰 모두 단 1줄!
+         ====================================================================== -->
+    <div id="topBarRow" class="absolute top-3 right-3.5 z-40 flex items-center justify-between gap-1.5 pointer-events-none" style="left: 98px;">
+
+      <div class="flex items-center gap-1.5 min-w-0 pointer-events-auto">
+        <!-- 평소 좌상단: [☰ | 명함] -->
+        <div id="topLeftIdentityIsland" class="pc-island h-[38px] px-1 flex items-center gap-0.5 shrink-0">
+          <button type="button" id="btnMenu" class="pc-icon-btn !w-[31px] !h-[30px]" onclick="openFloatingPop('menuPopover')" title="보드 메뉴">
+            <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+          </button>
+          <div class="w-px h-3.5 bg-slate-200"></div>
+          <button type="button" id="btnBizChip" onclick="openFloatingPop('bizPopover')"
+            class="h-[30px] pl-1.5 pr-1.5 rounded-lg hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer transition" title="보낸 분 명함 · 연락처 보기">
+            <span class="w-5 h-5 rounded-md bg-blue-600 text-white text-[11px] font-extrabold flex items-center justify-center shrink-0">김</span>
+            <span class="text-xs font-extrabold text-slate-800 whitespace-nowrap hide-on-mobile">김소장</span>
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" class="text-slate-400"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+        </div>
+
+        <!-- 필기·답장 중일 때 좌상단: 심플 페이지 카운터 -->
+        <div id="topLeftReplyPageIsland" class="pc-island h-[38px] px-1.5 hidden items-center shrink-0">
+          <button type="button" onclick="toggleThumbRail()"
+            class="h-[29px] px-2 rounded-lg hover:bg-slate-100 text-slate-700 text-xs font-bold tabular-nums flex items-center gap-1 cursor-pointer" title="페이지 목록 열기/닫기">
+            <span class="lbl-slide-counter">1 / 3</span>
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+        </div>
+
+        <!-- 익명 시점 스냅샷 바: 업데이트 2개 이상부터 [●1▶ | ●2 | ●3▶] 표시 -->
+        <div id="turnIsland" class="pc-island h-[38px] px-1.5 hidden items-center gap-0.5 overflow-x-auto turn-strip min-w-0 pointer-events-auto"></div>
+      </div>
+
+      <!-- 우측 그룹 -->
+      <div class="flex items-center gap-1.5 shrink-0 pointer-events-auto">
+        <div id="topRightViewCluster" class="pc-island h-[38px] px-1.5 flex items-center gap-0.5">
+          <button type="button" id="btnThumbToggleView" onclick="toggleThumbRail()"
+            class="h-[29px] px-2 rounded-lg hover:bg-slate-100 text-slate-700 text-xs font-bold tabular-nums flex items-center gap-1 cursor-pointer" title="페이지 목록 열기/닫기">
+            <span class="lbl-slide-counter">1 / 3</span>
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <button type="button" onclick="toggleBrowserFullscreen()" class="pc-icon-btn !w-[30px] !h-[30px] hide-on-mobile" title="전체화면 전환">
+            <svg width="14.5" height="14.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+          </button>
+        </div>
+
+        <div id="topRightReplyCluster" class="pc-island h-[38px] px-1.5 hidden items-center gap-1.5">
+          <button type="button" id="btnCancelReply" onclick="cancelReplyMode()"
+            class="h-[29px] px-2.5 rounded-lg hover:bg-slate-100 text-slate-600 text-xs font-bold cursor-pointer">
+            취소
+          </button>
+
+          <button type="button" id="btnReplyMicIdle" onclick="startReplyRecording()"
+            class="h-[29px] px-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer" title="음성 설명 함께 녹음하기">
+            <span class="w-2 h-2 rounded-full bg-red-600"></span>
+            <span>음성</span>
+          </button>
+
+          <div id="boxReplyMicRecording" class="hidden items-center h-[29px] pl-2.5 pr-1 rounded-full bg-red-50 border border-red-400/80 gap-1.5">
+            <span class="rec-pulse-dot"></span>
+            <span id="lblReplyRecTimer" class="text-xs font-extrabold text-red-600 tabular-nums min-w-[34px]">00:00</span>
+            <button type="button" onclick="finishReplyRecording()"
+              class="h-[22px] px-2.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">
+              ■ 완료
+            </button>
+          </div>
+
+          <div id="boxReplyMicReady" class="hidden items-center h-[29px] pl-2 pr-1 rounded-lg bg-blue-50 border border-blue-200 gap-1">
+            <button type="button" onclick="previewMyRecordedVoice()" class="text-xs font-extrabold text-blue-700 hover:underline flex items-center gap-1 cursor-pointer">
+              <span>▶</span>
+              <span id="lblReplyMicDur">0:05</span>
+            </button>
+            <button type="button" onclick="clearReplyRecordedVoice()" title="음성 지우고 다시 녹음"
+              class="w-5 h-5 rounded hover:bg-blue-100 text-blue-500 hover:text-blue-800 text-xs font-bold flex items-center justify-center cursor-pointer">↺</button>
+          </div>
+
+          <button type="button" id="btnSubmitReply" onclick="submitInstantUpdate()"
+            class="h-[29px] px-3 rounded-lg bg-slate-200 text-slate-700 border border-slate-300 text-xs font-extrabold flex items-center gap-1 cursor-pointer transition">
+            <span>✓ 올리기</span>
+          </button>
+        </div>
+
+        <div id="topRightLockedCluster" class="pc-island h-[38px] px-1.5 hidden items-center gap-1.5">
+          <span class="h-[28px] px-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-bold flex items-center">🔒 마감됨</span>
+          <button type="button" onclick="showToast('📄 최종 합의본 벡터 PDF를 저장했습니다.')"
+            class="h-[28px] px-2.5 rounded-lg bg-slate-900 text-white text-xs font-bold cursor-pointer">📄 PDF</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================================
+         [하단 바 상태 1 — 평소 확인 · 듣기 캡슐]: 딱 2개 버튼
+         ====================================================================== -->
+    <div id="bottomViewCapsule" class="pc-island absolute bottom-3.5 left-1/2 -translate-x-1/2 z-40 h-[46px] px-2 flex items-center gap-1.5 whitespace-nowrap">
+      <button type="button" id="btnBottomListen" onclick="playDefaultListenBtn()"
+        class="h-[34px] px-3.5 rounded-lg bg-slate-100 hover:bg-slate-200/80 text-slate-900 text-xs font-extrabold flex items-center gap-2 cursor-pointer transition">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="#0f172a"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+        <span id="lblBottomListen">설명 듣기 0:09</span>
+      </button>
+
+      <button type="button" id="btnEnterReply" onclick="enterReplyMode()"
+        class="h-[34px] px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer transition">
+        <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+        <span>필기 · 답장</span>
+      </button>
+    </div>
+
+    <!-- ======================================================================
+         [하단 바 상태 2 — 본 프로그램 원래 버전 정식 일렬 필기바 (#inkFloatingToolbar 동일)]
+         [이동 · 펜 · 도형▾ · 형광펜 · 지우개 · 레이저 | 5색 컬러 도트 | 실행취소 · 다시실행 · 비우기 | − 100% + | 미니리모컨]
+         ====================================================================== -->
+    <div id="bottomReplyBar" role="toolbar" aria-label="필기 도구바">
+      <!-- 그룹 1: 핵심 필기 도구 6종 -->
+      <div class="ink-bar-group">
+        <!-- 선택 / 이동 -->
+        <button type="button" data-rtool="pan" onclick="selectReplyTool('pan')" class="pc-icon-btn" title="선택 / 화면 이동">
+          <svg width="18.2" height="18.2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.82" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5.8 3.6c0-.8.9-1.1 1.5-.6l11.6 10.6c.6.6.3 1.6-.6 1.7l-6.7.5-4.3 4.2c-.6.6-1.5.2-1.5-.6V3.6z" />
+          </svg>
+        </button>
+
+        <!-- 펜 (실선/점선 원본 SVG 전환 + 재클릭 시 굵기·점선 팝오버) -->
+        <button type="button" id="btnReplyPen" data-rtool="pen" onclick="handlePenToolClick()" class="pc-icon-btn active" title="펜 (한 번 더 누르면 굵기 · 점선)">
+          <svg class="pen-svg-solid" width="16.8" height="16.8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.78" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+            <path d="m15 5 4 4" />
+          </svg>
+          <svg class="pen-svg-dashed hidden" width="16.8" height="16.8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.82" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 2.5a2.5 2.5 0 1 1 3.5 3.5L10.5 17 6 18l1-4.5Z" />
+            <path d="m16 4.5 3.5 3.5" />
+            <line x1="2.5" y1="21.5" x2="6" y2="21.5" stroke-width="2.2" />
+            <line x1="10.2" y1="21.5" x2="13.8" y2="21.5" stroke-width="2.2" />
+            <line x1="18" y1="21.5" x2="21.5" y2="21.5" stroke-width="2.2" />
+          </svg>
+          <span class="ink-sub-caret" aria-hidden="true"></span>
+        </button>
+
+        <!-- 도형 5종 (PC·패드 전용 노출) -->
+        <button type="button" id="btnReplyShapes" data-rtool="shape" onclick="handleShapeToolClick()" class="pc-icon-btn hide-on-mobile-bar" title="도형 (직선 · 호 · 사각형 · 원 · 삼각형)">
+          <span id="inkShapesIconSlot" class="inline-flex items-center justify-center">
+            <svg width="16.8" height="16.8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="12 3 18.5 13.5 5.5 13.5" />
+              <rect x="3.5" y="15" width="7.5" height="6.5" rx="1.2" />
+              <circle cx="17" cy="18.2" r="3.4" />
+            </svg>
+          </span>
+          <span class="ink-sub-caret" aria-hidden="true"></span>
+        </button>
+
+        <!-- 형광펜 -->
+        <button type="button" data-rtool="hl" onclick="selectReplyTool('hl')" class="pc-icon-btn" title="형광펜">
+          <svg width="16.8" height="16.8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.78" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m9 11-6 6v3h3l6-6" />
+            <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4" />
+          </svg>
+        </button>
+
+        <!-- 지우개 (기존 시점 보호 · 내 새 필기만 지움) -->
+        <button type="button" data-rtool="eraser" onclick="selectReplyTool('eraser')" class="pc-icon-btn" title="지우개 (이전 필기는 보호되며 내 필기만 지워집니다)">
+          <svg width="17.5" height="17.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21Z" />
+            <path d="m8.5 8.5 7 7" fill="currentColor" opacity="0.22" />
+            <path d="m8.5 8.5 7 7" />
+            <path d="M13 21h8" />
+          </svg>
+        </button>
+
+        <!-- 레이저 포인터 (PC·패드 전용 노출) -->
+        <button type="button" data-rtool="laser" onclick="selectReplyTool('laser')" class="pc-icon-btn hide-on-mobile-bar" style="color:#ef4444;" title="레이저 포인터">
+          <svg width="16.8" height="16.8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3.5" fill="currentColor" />
+            <circle cx="12" cy="12" r="7.5" stroke-dasharray="2.5 2.5" />
+            <line x1="12" y1="1.5" x2="12" y2="4.5" />
+            <line x1="12" y1="19.5" x2="12" y2="22.5" />
+            <line x1="1.5" y1="12" x2="4.5" y2="12" />
+            <line x1="19.5" y1="12" x2="22.5" y2="12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- 스마트폰 전용: 현재 색상 원 1개 (탭하면 5색 팔레트 팝오버 오픈 -> 1줄 깔끔 유지!) -->
+      <div class="ink-divider only-mobile-tool"></div>
+      <button type="button" id="btnMobileColorTrigger" onclick="openFloatingPop('mobileColorPopover')"
+        class="pc-icon-btn only-mobile-tool" title="펜 색상 선택">
+        <span id="mobileCurColorDot" class="w-[19px] h-[19px] rounded-full border-2 border-white shadow ring-1 ring-slate-400" style="background:#7c3aed;"></span>
+      </button>
+
+      <div class="ink-divider"></div>
+
+      <!-- 그룹 2: 실행취소 · (PC/패드: 다시실행 · 비우기) -->
+      <div class="ink-bar-group">
+        <button type="button" id="btnReplyUndo" onclick="undoDraft()" class="pc-icon-btn" title="실행 취소 (Ctrl+Z)" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+        </button>
+        <button type="button" id="btnReplyRedo" onclick="redoDraft()" class="pc-icon-btn hide-on-mobile-bar" title="다시 실행 (Ctrl+Y)" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"/></svg>
+        </button>
+        <button type="button" onclick="clearDraft()" class="pc-icon-btn hide-on-mobile-bar" title="내 새 필기 비우기">
+          <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.78" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6" />
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+            <line x1="10" y1="11" x2="10" y2="17" />
+            <line x1="14" y1="11" x2="14" y2="17" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="ink-divider hide-on-mobile-bar"></div>
+
+      <!-- 그룹 3: 본 프로그램 5색 컬러 도트 상시 노출 (PC·패드) -->
+      <div class="ink-bar-group px-0.5 hide-on-mobile-bar">
+        <button type="button" class="ink-color-dot" data-color-dot="#1e293b" onclick="selectColor('#1e293b')" style="background:#1e293b;" title="검정"></button>
+        <button type="button" class="ink-color-dot" data-color-dot="#2563eb" onclick="selectColor('#2563eb')" style="background:#2563eb;" title="파랑"></button>
+        <button type="button" class="ink-color-dot" data-color-dot="#dc2626" onclick="selectColor('#dc2626')" style="background:#dc2626;" title="빨강"></button>
+        <button type="button" class="ink-color-dot" data-color-dot="#16a34a" onclick="selectColor('#16a34a')" style="background:#16a34a;" title="초록"></button>
+        <button type="button" class="ink-color-dot active" data-color-dot="#7c3aed" onclick="selectColor('#7c3aed')" style="background:#7c3aed;" title="보라"></button>
+      </div>
+
+      <div class="ink-divider hide-on-mobile-bar"></div>
+
+      <!-- 그룹 4: 필기바 일체형 퀵 줌 [ − | 100% | + ] (PC·패드 · 스마트폰은 두 손가락 핀치줌) -->
+      <div class="ink-bar-group hide-on-mobile-bar">
+        <button type="button" onclick="stepZoom(-0.2)" class="pc-icon-btn !w-[30px]" title="축소">
+          <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12" /></svg>
+        </button>
+        <button type="button" id="btnBarZoomPct" onclick="resetZoom()" class="h-7 min-w-[38px] px-1.5 rounded-md hover:bg-slate-100 text-[11px] font-extrabold text-slate-700 tabular-nums cursor-pointer" title="100% 화면 맞춤">100%</button>
+        <button type="button" onclick="stepZoom(0.2)" class="pc-icon-btn !w-[30px]" title="확대">
+          <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+        </button>
+      </div>
+
+      <div class="ink-divider hide-on-mobile-bar"></div>
+
+      <!-- 그룹 5: 본 프로그램 미니 리모컨 전환 버튼 (PC·패드 전용) -->
+      <button type="button" onclick="switchReplyUiMode('pill')" class="pc-icon-btn hide-on-mobile-bar" title="자유배치 미니 리모컨으로 전환">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="5" y="2" width="14" height="20" rx="4" />
+          <rect x="8" y="5.5" width="8" height="3.5" rx="1.5" fill="currentColor" />
+          <circle cx="9.8" cy="13" r="1.2" fill="currentColor" />
+          <circle cx="14.2" cy="13" r="1.2" fill="currentColor" />
+          <circle cx="9.8" cy="17" r="1.2" fill="currentColor" />
+          <circle cx="14.2" cy="17" r="1.2" fill="currentColor" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- ======================================================================
+         [본 프로그램 원래 버전] 초슬림 접이식 미니 리모컨 (#quickPillRemote 100% 원본 디자인)
+         폭 96px · 상단 넓은 드래그 손잡이 · 순수 SVG 격자 · 5칸 원형 점(○/●) 모듈 스위치!
+         ====================================================================== -->
+    <div id="quickPillRemote" role="toolbar" aria-label="미니 리모컨">
+      <!-- 상단 드래그 헤더 바: [기본 필기바 전환] + [ ══ 드래그 손잡이 ══ ] -->
+      <div class="pill-remote-top-bar">
+        <button type="button" onclick="switchReplyUiMode('bar')" class="pill-top-icon-btn" title="하단 기본 필기바로 전환">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="13" width="20" height="8" rx="2.5" />
+            <line x1="6.5" y1="17" x2="6.51" y2="17" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+            <line x1="17.5" y1="17" x2="17.51" y2="17" />
+            <path d="M12 3v6" />
+            <path d="m9 6 3 3 3-3" />
+          </svg>
+        </button>
+        <div id="pillDragHandle" class="pill-remote-drag-handle" title="드래그하여 원하는 위치로 이동">
+          <span class="pill-grip-line" aria-hidden="true"></span>
+        </div>
+        <span style="width:16px;"></span>
+      </div>
+
+      <!-- 0단 (기본 상시): [↖ 이동 | ✒️ 펜(실선·점선)] 2열 분리 SVG 버튼 -->
+      <div class="pill-remote-grid">
+        <button type="button" data-rtool="pan" onclick="selectReplyTool('pan')" class="pill-remote-btn" title="선택 / 이동">
+          <svg width="17.5" height="17.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5.8 3.6c0-.8.9-1.1 1.5-.6l11.6 10.6c.6.6.3 1.6-.6 1.7l-6.7.5-4.3 4.2c-.6.6-1.5.2-1.5-.6V3.6z" />
+          </svg>
+        </button>
+        <button type="button" data-rtool="pen" onclick="handlePillPenClick()" class="pill-remote-btn active" title="펜 (재클릭 시 실선 ⇄ 점선 전환)">
+          <svg class="pen-svg-solid" width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+            <path d="m15 5 4 4" />
+          </svg>
+          <svg class="pen-svg-dashed hidden" width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 2.5a2.5 2.5 0 1 1 3.5 3.5L10.5 17 6 18l1-4.5Z" />
+            <path d="m16 4.5 3.5 3.5" />
+            <line x1="2.5" y1="21.5" x2="6" y2="21.5" stroke-width="2.35" />
+            <line x1="10.2" y1="21.5" x2="13.8" y2="21.5" stroke-width="2.35" />
+            <line x1="18" y1="21.5" x2="21.5" y2="21.5" stroke-width="2.35" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- 🌟 본 프로그램 고정형 5칸 무테두리 원형 점 스위치 ([1:도구] · [2:도형] · [3:줌] · [4:색상] · [5:비우기]) -->
+      <div class="pill-module-bar-5">
+        <button type="button" data-pill-mod="tools" onclick="togglePillModule('tools')" class="pill-mod-chip active" title="도구함 켜기/접기">
+          <span class="pill-mod-dash"></span>
+        </button>
+        <button type="button" data-pill-mod="shapes" onclick="togglePillModule('shapes')" class="pill-mod-chip" title="도형 5종 켜기/접기">
+          <span class="pill-mod-dash"></span>
+        </button>
+        <button type="button" data-pill-mod="zoom" onclick="togglePillModule('zoom')" class="pill-mod-chip active" title="줌 컨트롤 켜기/접기">
+          <span class="pill-mod-dash"></span>
+        </button>
+        <button type="button" data-pill-mod="color" onclick="togglePillModule('color')" class="pill-mod-chip active" title="색상 팔레트 켜기/접기">
+          <span class="pill-mod-dash"></span>
+        </button>
+        <button type="button" data-pill-mod="extra" onclick="togglePillModule('extra')" class="pill-mod-chip" title="필기 비우기 켜기/접기">
+          <span class="pill-mod-dash"></span>
+        </button>
+      </div>
+
+      <!-- 모듈 1: [도구함] 2열 SVG (1행: 지우개 | 형광펜 / 2행: 레이저 | 실행취소 · 다시실행) -->
+      <div id="pillSec_tools" class="flex flex-col gap-1">
+        <div class="pill-remote-sep"></div>
+        <div class="pill-remote-grid">
+          <button type="button" data-rtool="eraser" onclick="selectReplyTool('eraser')" class="pill-remote-btn" title="지우개">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21Z" />
+              <path d="m8.5 8.5 7 7" fill="currentColor" opacity="0.22" />
+              <path d="m8.5 8.5 7 7" />
+              <path d="M13 21h8" />
+            </svg>
+          </button>
+          <button type="button" data-rtool="hl" onclick="selectReplyTool('hl')" class="pill-remote-btn" title="형광펜">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m9 11-6 6v3h3l6-6" />
+              <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4" />
+            </svg>
+          </button>
+          <button type="button" data-rtool="laser" onclick="selectReplyTool('laser')" class="pill-remote-btn" style="color:#ef4444;" title="레이저 포인터">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3.5" fill="currentColor" />
+              <circle cx="12" cy="12" r="7.5" stroke-dasharray="2.5 2.5" />
+              <line x1="12" y1="1.5" x2="12" y2="4.5" />
+              <line x1="12" y1="19.5" x2="12" y2="22.5" />
+              <line x1="1.5" y1="12" x2="4.5" y2="12" />
+              <line x1="19.5" y1="12" x2="22.5" y2="12" />
+            </svg>
+          </button>
+          <button type="button" id="btnPillUndo" onclick="undoDraft()" class="pill-remote-btn" title="실행 취소" disabled>
+            <svg width="14.5" height="14.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 모듈 2: [도형 5종] 본 프로그램 원본 2열+3열 복합 격자 (직선 · 호 / 사각형 · 원 · 삼각형) -->
+      <div id="pillSec_shapes" class="hidden flex-col gap-1">
+        <div class="pill-remote-sep"></div>
+        <div class="pill-remote-grid">
+          <button type="button" data-shape-btn="line" onclick="selectShapeTool('line')" class="pill-remote-btn" title="직선">
+            <svg width="14.5" height="14.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="4" y1="20" x2="20" y2="4" /></svg>
+          </button>
+          <button type="button" data-shape-btn="arc" onclick="selectShapeTool('arc')" class="pill-remote-btn" title="호 · 반원">
+            <svg width="14.5" height="14.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.05" stroke-linecap="round"><path d="M3.5 17.5 A 9 9 0 0 1 20.5 17.5" /><circle cx="12" cy="8.5" r="2" fill="currentColor" stroke="none" /></svg>
+          </button>
+        </div>
+        <div class="pill-remote-grid pill-grid-3">
+          <button type="button" data-shape-btn="rect" onclick="selectShapeTool('rect')" class="pill-remote-btn" title="사각형">
+            <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="1.8" /></svg>
+          </button>
+          <button type="button" data-shape-btn="circle" onclick="selectShapeTool('circle')" class="pill-remote-btn" title="원">
+            <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8" /></svg>
+          </button>
+          <button type="button" data-shape-btn="tri" onclick="selectShapeTool('tri')" class="pill-remote-btn" title="삼각형">
+            <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 4 21 19.5 3 19.5" /></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 모듈 3: [줌] 3열 정밀 매칭 [ − | 100% | + ] -->
+      <div id="pillSec_zoom" class="flex flex-col gap-1">
+        <div class="pill-remote-sep"></div>
+        <div class="pill-remote-grid pill-grid-3">
+          <button type="button" onclick="stepZoom(-0.2)" class="pill-remote-btn !h-[25px]" title="축소">
+            <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12" /></svg>
+          </button>
+          <button type="button" id="btnPillZoomPct" onclick="resetZoom()" class="pill-remote-btn !h-[25px] text-[9.5px] font-extrabold tabular-nums" title="100% 맞춤">100%</button>
+          <button type="button" onclick="stepZoom(0.2)" class="pill-remote-btn !h-[25px]" title="확대">
+            <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 모듈 4: [색상] 순수 5색 컬러 도트 -->
+      <div id="pillSec_color" class="flex flex-col gap-1">
+        <div class="pill-remote-sep"></div>
+        <div class="pill-color-row">
+          <button type="button" class="pill-color-dot" data-color-dot="#1e293b" onclick="selectColor('#1e293b')" style="background:#1e293b;"></button>
+          <button type="button" class="pill-color-dot" data-color-dot="#2563eb" onclick="selectColor('#2563eb')" style="background:#2563eb;"></button>
+          <button type="button" class="pill-color-dot" data-color-dot="#dc2626" onclick="selectColor('#dc2626')" style="background:#dc2626;"></button>
+          <button type="button" class="pill-color-dot" data-color-dot="#16a34a" onclick="selectColor('#16a34a')" style="background:#16a34a;"></button>
+          <button type="button" class="pill-color-dot active" data-color-dot="#7c3aed" onclick="selectColor('#7c3aed')" style="background:#7c3aed;"></button>
+        </div>
+      </div>
+
+      <!-- 모듈 5: [비우기] 단독 1열 트레이 -->
+      <div id="pillSec_extra" class="hidden flex-col gap-1">
+        <div class="pill-remote-sep"></div>
+        <div class="pill-remote-grid pill-grid-1">
+          <button type="button" onclick="clearDraft()" class="pill-remote-btn !h-[25px] !bg-transparent !border-transparent hover:!bg-slate-100" title="내 필기 비우기">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6" />
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 배율이 100%가 아닐 때 보기 모드 우하단에 조용히 뜨는 줌 복귀 알약 -->
+    <button type="button" id="floatingZoomReset" onclick="resetZoom()"
+      class="pc-island absolute bottom-4 right-3.5 z-30 h-8 px-2.5 text-xs font-extrabold text-slate-700 hover:bg-slate-50 hidden items-center gap-1 cursor-pointer tabular-nums" title="100% 화면 맞춤으로 복귀">
+      <span id="lblFloatingZoom">125%</span>
+      <span class="text-slate-400">↺</span>
+    </button>
+
+    <!-- ======================================================================
+         [본 프로그램 보조 팝오버 2종]: 펜 굵기·점선 & 도형 5종 가로 스트림 팝오버
+         ====================================================================== -->
+    <div id="penSubPopover" class="pc-popover absolute bottom-[68px] left-1/2 -translate-x-1/2 z-50 px-2 py-1.5 hidden items-center gap-1 whitespace-nowrap">
+      <button type="button" onclick="setPenWidth(0.0028, this)" class="pen-w-chip h-7 px-2.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">얇게</button>
+      <button type="button" onclick="setPenWidth(0.0046, this)" class="pen-w-chip h-7 px-2.5 rounded-lg text-xs font-bold bg-slate-900 text-white cursor-pointer">보통</button>
+      <button type="button" onclick="setPenWidth(0.0080, this)" class="pen-w-chip h-7 px-2.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">굵게</button>
+      <div class="w-px h-4 bg-slate-200 mx-0.5"></div>
+      <button type="button" id="btnDashedToggle" onclick="togglePenDashed()" class="h-7 px-2.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">점선</button>
+    </div>
+
+    <!-- 스마트폰 전용 5색 컬러 팝오버 -->
+    <div id="mobileColorPopover" class="pc-popover absolute bottom-[68px] left-1/2 -translate-x-1/2 z-50 px-3 py-2 hidden items-center gap-2.5">
+      <button type="button" onclick="selectColor('#1e293b')" class="w-6 h-6 rounded-full bg-slate-800 border-2 border-white shadow ring-1 ring-slate-300 cursor-pointer" title="검정"></button>
+      <button type="button" onclick="selectColor('#2563eb')" class="w-6 h-6 rounded-full bg-blue-600 border-2 border-white shadow ring-1 ring-slate-300 cursor-pointer" title="파랑"></button>
+      <button type="button" onclick="selectColor('#dc2626')" class="w-6 h-6 rounded-full bg-red-600 border-2 border-white shadow ring-1 ring-slate-300 cursor-pointer" title="빨강"></button>
+      <button type="button" onclick="selectColor('#16a34a')" class="w-6 h-6 rounded-full bg-green-600 border-2 border-white shadow ring-1 ring-slate-300 cursor-pointer" title="초록"></button>
+      <button type="button" onclick="selectColor('#7c3aed')" class="w-6 h-6 rounded-full bg-violet-600 border-2 border-white shadow ring-1 ring-slate-300 cursor-pointer" title="보라"></button>
+    </div>
+
+    <!-- 본 프로그램 #inkShapesPopover 동일 순수 SVG 5종 도형 가로 팝오버 -->
+    <div id="shapesSubPopover" class="pc-popover absolute bottom-[68px] left-1/2 -translate-x-1/2 z-50 p-1.5 hidden items-center gap-1">
+      <button type="button" data-shape-btn="line" onclick="selectShapeTool('line')" class="pc-icon-btn" title="직선">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="4" y1="20" x2="20" y2="4" /></svg>
+      </button>
+      <button type="button" data-shape-btn="arc" onclick="selectShapeTool('arc')" class="pc-icon-btn" title="호 · 반원">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.05" stroke-linecap="round"><path d="M3.5 17.5 A 9 9 0 0 1 20.5 17.5" /><circle cx="12" cy="8.5" r="2" fill="currentColor" stroke="none" /></svg>
+      </button>
+      <button type="button" data-shape-btn="rect" onclick="selectShapeTool('rect')" class="pc-icon-btn active" title="사각형">
+        <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="1.8" /></svg>
+      </button>
+      <button type="button" data-shape-btn="circle" onclick="selectShapeTool('circle')" class="pc-icon-btn" title="원">
+        <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8" /></svg>
+      </button>
+      <button type="button" data-shape-btn="tri" onclick="selectShapeTool('tri')" class="pc-icon-btn" title="삼각형">
+        <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 4 21 19.5 3 19.5" /></svg>
+      </button>
+    </div>
+
+    <!-- ======================================================================
+         [좌상단 팝오버 2종]: ☰ 보드 메뉴 & 디지털 명함 상세
+         ====================================================================== -->
+    <div id="menuPopover" class="pc-popover absolute z-50 w-52 p-1.5 hidden flex-col gap-0.5" style="top: 56px; left: 98px;">
+      <button type="button" onclick="showToast('📄 현재 표시 중인 보드를 벡터 PDF로 저장했습니다.'); closeAllPopovers();" class="w-full h-9 px-2.5 rounded-lg flex items-center justify-between text-xs font-semibold text-slate-800 hover:bg-slate-100 text-left cursor-pointer">
+        <span>📄 PDF 저장</span>
+        <span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">3p</span>
+      </button>
+      <button type="button" onclick="showToast('🔗 보드 링크가 복사되었습니다.'); closeAllPopovers();" class="w-full h-9 px-2.5 rounded-lg flex items-center text-xs font-semibold text-slate-800 hover:bg-slate-100 text-left cursor-pointer">
+        🔗 링크 복사
+      </button>
+      <div class="h-px bg-slate-200 my-1 mx-1"></div>
+      <button type="button" onclick="toggleBoardLock(); closeAllPopovers();" class="w-full h-9 px-2.5 rounded-lg flex items-center justify-between text-xs font-semibold text-slate-800 hover:bg-slate-100 text-left cursor-pointer">
+        <span id="lblMenuLock">🔒 보드 마감 잠금</span>
+        <span class="text-[10.5px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-bold">생성자</span>
+      </button>
+      <div class="h-px bg-slate-200 my-1 mx-1"></div>
+      <button type="button" onclick="showToast('✨ 펜챗 메인 스튜디오(새 보드 만들기)로 이동합니다.'); closeAllPopovers();" class="w-full h-9 px-2.5 rounded-lg flex items-center text-xs font-semibold text-slate-700 hover:bg-slate-100 text-left cursor-pointer">
+        ✨ 새 보드 만들기
+      </button>
+    </div>
+
+    <div id="bizPopover" class="absolute z-50 w-[348px] max-w-[calc(100%-16px)] hidden" style="top: 56px; left: 98px;">
+      <div class="biz-card-full relative">
+        <button type="button" onclick="closeAllPopovers()" class="absolute top-2.5 right-2.5 w-6 h-6 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400 cursor-pointer">✕</button>
+        <div class="flex items-start gap-3 pr-5">
+          <div class="w-10 h-10 rounded-xl bg-blue-600 text-white font-extrabold text-sm flex items-center justify-center shrink-0">김</div>
+          <div class="flex flex-col gap-1 min-w-0">
+            <div class="flex items-baseline gap-1.5 flex-wrap">
+              <span class="text-sm font-extrabold text-slate-900">김소장</span>
+              <span class="text-xs font-semibold text-slate-500">한샘리하우스 마포점</span>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed m-0">거실 가벽 철거 위치와 견적 체크사항 표시해 두었습니다. 궁금한 점은 보드 위에 편하게 적어주세요!</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-slate-100">
+          <button type="button" onclick="showToast('📞 010-1234-5678 전화 연결')" class="h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer">📞 전화 문의</button>
+          <button type="button" onclick="showToast('💬 카톡 상담창 열기')" class="h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">💬 카톡 · 사이트 ↗</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================================
+         [음성 재생 중 슬림 다크 플레이어 바]
+         ====================================================================== -->
+    <div id="audioPlayerBar" class="absolute bottom-16 left-1/2 -translate-x-1/2 z-50 w-[min(370px,calc(100%-20px))] px-3 py-2 rounded-full bg-slate-900/95 text-white shadow-2xl border border-white/15 hidden items-center gap-2.5">
+      <button type="button" onclick="stopClipAudio()" class="w-7 h-7 rounded-full bg-white text-slate-900 flex items-center justify-center font-bold text-xs shrink-0 cursor-pointer">⏸</button>
+      <span id="lblPlayingWho" class="text-xs font-bold text-blue-300 whitespace-nowrap">시점 #3</span>
+      <div class="flex-1 h-1.5 rounded-full bg-white/20 overflow-hidden">
+        <div id="audioProgressFill" class="h-full bg-blue-400 transition-all duration-150" style="width: 30%;"></div>
+      </div>
+      <span id="lblPlayingTime" class="text-xs text-slate-300 tabular-nums">0:01 / 0:09</span>
+      <button type="button" onclick="stopClipAudio()" class="px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-bold cursor-pointer">닫기</button>
+    </div>
+
+    <!-- ======================================================================
+         [1단계 첫 진입 화면]: 명함 딱 1장 + 전체화면 진입 버튼
+         ====================================================================== -->
+    <div id="welcomeGate">
+      <div class="biz-card-full w-full max-w-[400px]">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-blue-600 text-white font-extrabold text-base flex items-center justify-center shrink-0 shadow">김</div>
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <div class="flex items-baseline gap-1.5 flex-wrap">
+              <span class="text-base font-extrabold text-slate-900 tracking-tight">김소장</span>
+              <span class="text-xs font-semibold text-slate-500">한샘리하우스 마포점</span>
+            </div>
+            <p class="text-xs text-slate-600 leading-snug m-0 mt-0.5">
+              "거실 가벽 철거 위치와 견적 체크사항 표시해 두었습니다. 확인 후 사인 부탁드립니다!"
+            </p>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-slate-100">
+          <button type="button" onclick="showToast('📞 010-1234-5678 전화 연결')" class="h-8 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 text-xs font-bold cursor-pointer">📞 전화걸기</button>
+          <button type="button" onclick="showToast('💬 카톡 상담 · 포트폴리오 열기')" class="h-8 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-bold cursor-pointer">💬 카톡 · 사이트 ↗</button>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row items-center gap-2 w-full max-w-[400px]">
+        <button type="button" onclick="enterBoardFromGate(true)"
+          class="w-full sm:flex-1 h-11 px-4 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 shadow-xl cursor-pointer transition">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          <span id="lblGatePlayBtn">전체화면으로 설명 듣기 (0:09)</span>
+        </button>
+        <button type="button" onclick="enterBoardFromGate(false)"
+          class="w-full sm:w-auto h-11 px-4 rounded-full bg-white/95 hover:bg-white text-slate-900 border border-slate-300 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-lg cursor-pointer transition">
+          <span>⤢ 보드 바로 보기</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 하단 위 슬림 토스트 -->
+    <div id="toastBox" class="absolute bottom-[74px] left-1/2 -translate-x-1/2 z-[95] px-3.5 py-1.5 rounded-full bg-slate-900/95 text-white text-xs font-bold shadow-xl hidden items-center gap-2 whitespace-nowrap max-w-[calc(100%-20px)]">
+      <span id="toastText" class="truncate"></span>
+      <button type="button" id="btnToastKakao" onclick="showToast('💬 카톡 공유 시트(또는 링크 복사)가 실행됩니다!')"
+        class="hidden h-6 px-2.5 rounded-full bg-yellow-400 hover:bg-yellow-300 text-slate-900 text-[11px] font-extrabold cursor-pointer shrink-0">
+        💬 카톡 알리기
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<!-- 🧪 프로토타입 테스트 스위처 -->
+<div class="fixed bottom-3 left-3 z-[120] flex flex-wrap items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900/92 text-white text-xs shadow-2xl border border-white/15">
+  <button type="button" id="btnSimDesktop" onclick="setSimViewport('desktop')" class="px-2 py-1 rounded-lg bg-white text-slate-900 font-extrabold cursor-pointer">💻 PC·패드</button>
+  <button type="button" id="btnSimMobile" onclick="setSimViewport('mobile')" class="px-2 py-1 rounded-lg hover:bg-white/15 text-slate-200 font-bold cursor-pointer">📱 스마트폰</button>
+  <span class="text-slate-600 mx-0.5">|</span>
+  <button type="button" id="btnPresetSingle" onclick="loadScenarioPreset('single')" class="px-2 py-1 rounded-lg hover:bg-white/15 text-slate-200 font-bold cursor-pointer">90% 첫전달(#1)</button>
+  <button type="button" id="btnPresetMulti" onclick="loadScenarioPreset('multi')" class="px-2 py-1 rounded-lg bg-emerald-500/30 text-emerald-200 font-extrabold cursor-pointer">주고받음(1·2·3)</button>
+  <span class="text-slate-600 mx-0.5">|</span>
+  <button type="button" onclick="reopenGate()" class="px-2 py-1 rounded-lg bg-blue-500/30 hover:bg-blue-500/50 text-blue-200 font-bold cursor-pointer">첫화면 명함</button>
+</div>
+
+<script>
+  // ===========================================================================
+  // 시나리오 샘플 데이터 (익명 시점 1 -> 2 -> 3 스냅샷)
+  // ===========================================================================
+  function createInitialTurns(mode) {
+    const turn1 = {
+      seq: 1,
+      color: '#dc2626',
+      hasAudio: true,
+      duration: '0:18',
+      strokes: [
+        { slide: 0, tool: 'pen', color: '#dc2626', w: 0.0046, pts: [[0.24, 0.33], [0.46, 0.33], [0.46, 0.52], [0.24, 0.52], [0.24, 0.33]] },
+        { slide: 0, tool: 'pen', color: '#dc2626', w: 0.0046, pts: [[0.47, 0.38], [0.56, 0.31], [0.61, 0.31]] },
+        { slide: 1, tool: 'hl',  color: '#facc15', w: 0.024,  pts: [[0.18, 0.43], [0.76, 0.43]] },
+        { slide: 2, tool: 'pen', color: '#dc2626', w: 0.0046, pts: [[0.53, 0.66], [0.85, 0.66], [0.85, 0.83], [0.53, 0.83], [0.53, 0.66]] }
+      ],
+      labels: [
+        { slide: 0, nx: 0.62, ny: 0.31, text: '가벽 철거 구간', color: '#dc2626' },
+        { slide: 2, nx: 0.55, ny: 0.63, text: '여기에 서명 부탁드립니다 ↓', color: '#dc2626' }
+      ]
+    };
+    if (mode === 'single') return [turn1];
+
+    return [
+      turn1,
+      {
+        seq: 2,
+        color: '#2563eb',
+        hasAudio: false,
+        duration: '',
+        strokes: [
+          { slide: 0, tool: 'pen', color: '#2563eb', w: 0.0046, pts: [[0.58, 0.56], [0.63, 0.53], [0.67, 0.57], [0.63, 0.62], [0.58, 0.59], [0.58, 0.56]] },
+          { slide: 1, tool: 'pen', color: '#2563eb', w: 0.0046, pts: [[0.78, 0.42], [0.81, 0.45], [0.86, 0.38]] }
+        ],
+        labels: [
+          { slide: 0, nx: 0.54, ny: 0.67, text: '식탁 옆 콘센트 추가 가능할까요?', color: '#2563eb' }
+        ]
+      },
+      {
+        seq: 3,
+        color: '#16a34a',
+        hasAudio: true,
+        duration: '0:09',
+        strokes: [
+          { slide: 0, tool: 'pen', color: '#16a34a', w: 0.0052, pts: [[0.54, 0.71], [0.57, 0.74], [0.63, 0.68]] }
+        ],
+        labels: [
+          { slide: 0, nx: 0.64, ny: 0.73, text: '무상 추가 반영 완료!', color: '#16a34a' }
+        ]
+      }
+    ];
+  }
+
+  const SHAPE_SVGS = {
+    line: '<svg width="16.8" height="16.8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="4" y1="20" x2="20" y2="4" /></svg>',
+    arc: '<svg width="16.8" height="16.8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.05" stroke-linecap="round"><path d="M3.5 17.5 A 9 9 0 0 1 20.5 17.5" /><circle cx="12" cy="8.5" r="2" fill="currentColor" stroke="none" /></svg>',
+    rect: '<svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="1.8" /></svg>',
+    circle: '<svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8" /></svg>',
+    tri: '<svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 4 21 19.5 3 19.5" /></svg>'
+  };
+
+  // ===========================================================================
+  // 상태 모델
+  // ===========================================================================
+  const state = {
+    simMode: 'desktop',
+    presetMode: 'multi',
+    uiMode: 'view',        // 'view' | 'reply'
+    replyUiStyle: 'bar',   // 'bar' (#bottomReplyBar) | 'pill' (#quickPillRemote)
+    slideIdx: 0,
+    thumbsOpen: true,
+    isLocked: false,
+
+    selectedSeq: null,     // null = 최신 전체 선명 | 숫자 k = k시점 스냅샷
+
+    tool: 'pen',
+    shapeKind: 'rect',
+    hasPickedShape: false,
+    penWidth: 0.0046,
+    penDashed: false,
+    color: '#7c3aed',
+
+    // 미니 리모컨 5칸 모듈 온오프 상태 (본 프로그램 #quickPillRemote 동일)
+    pillMods: {
+      tools: true,
+      shapes: false,
+      zoom: true,
+      color: true,
+      extra: false
+    },
+
+    zoom: 1.0,
+    panX: 0,
+    panY: 0,
+
+    micState: 'idle',
+    recSec: 0,
+    recTimer: null,
+    recordedSec: 0,
+
+    turns: createInitialTurns('multi'),
+    draftStrokes: [],
+    redoStack: [],
+    curStroke: null,
+    liveLaser: null
+  };
+
+  const appFrame = document.getElementById('appFrame');
+  const stageWrap = document.getElementById('stageWrap');
+  const cv = document.getElementById('boardCanvas');
+  const ctx = cv.getContext('2d');
+
+  function isMobileLayout() {
+    return state.simMode === 'mobile' || window.innerWidth <= 640;
+  }
+
+  function syncResponsiveLayout() {
+    const mobile = isMobileLayout();
+    appFrame.classList.toggle('is-mobile-view', mobile);
+    if (mobile && state.thumbsOpen && !state._manualMobileThumb) {
+      state.thumbsOpen = false;
+    } else if (!mobile && !state._manualDesktopThumb) {
+      state.thumbsOpen = true;
+    }
+    appFrame.classList.toggle('thumbs-closed', !state.thumbsOpen);
+    const leftOffset = (!mobile && state.thumbsOpen) ? '84px' : '0px';
+    const topLeftOffset = (!mobile && state.thumbsOpen) ? '98px' : '12px';
+    stageWrap.style.left = leftOffset;
+    document.getElementById('topBarRow').style.left = mobile ? '8px' : topLeftOffset;
+    document.getElementById('menuPopover').style.left = mobile ? '8px' : topLeftOffset;
+    document.getElementById('bizPopover').style.left = mobile ? '8px' : topLeftOffset;
+    renderBoard();
+  }
+
+  function setSimViewport(mode) {
+    state.simMode = mode;
+    state._manualMobileThumb = false;
+    state._manualDesktopThumb = false;
+    document.body.classList.toggle('sim-mobile', mode === 'mobile');
+    document.getElementById('btnSimDesktop').className = mode === 'desktop'
+      ? 'px-2 py-1 rounded-lg bg-white text-slate-900 font-extrabold cursor-pointer'
+      : 'px-2 py-1 rounded-lg hover:bg-white/15 text-slate-200 font-bold cursor-pointer';
+    document.getElementById('btnSimMobile').className = mode === 'mobile'
+      ? 'px-2 py-1 rounded-lg bg-white text-slate-900 font-extrabold cursor-pointer'
+      : 'px-2 py-1 rounded-lg hover:bg-white/15 text-slate-200 font-bold cursor-pointer';
+
+    // 스마트폰으로 전환 시 미니 리모컨 모드였거나 도형/레이저가 선택되어 있었다면 손가락용 1줄 바 + 펜으로 자연스럽게 복귀
+    if (mode === 'mobile') {
+      state.replyUiStyle = 'bar';
+      if (state.tool === 'shape' || state.tool === 'laser') {
+        selectReplyTool('pen');
+      }
+    }
+    const pill = document.getElementById('quickPillRemote');
+    pill.style.left = 'auto';
+    pill.style.right = '12px';
+    pill.style.top = '58px';
+
+    state.zoom = 1.0;
+    state.panX = 0;
+    state.panY = 0;
+    syncZoomUI();
+    syncModeChrome();
+    syncResponsiveLayout();
+    requestAnimationFrame(() => {
+      syncResponsiveLayout();
+      renderThumbnails();
+    });
+  }
+
+  function loadScenarioPreset(preset) {
+    stopClipAudio();
+    if (state.uiMode === 'reply') cancelReplyMode();
+    state.presetMode = preset;
+    state.turns = createInitialTurns(preset);
+    state.selectedSeq = null;
+    state.slideIdx = 0;
+    document.getElementById('btnPresetSingle').className = preset === 'single'
+      ? 'px-2 py-1 rounded-lg bg-emerald-500/30 text-emerald-200 font-extrabold cursor-pointer'
+      : 'px-2 py-1 rounded-lg hover:bg-white/15 text-slate-200 font-bold cursor-pointer';
+    document.getElementById('btnPresetMulti').className = preset === 'multi'
+      ? 'px-2 py-1 rounded-lg bg-emerald-500/30 text-emerald-200 font-extrabold cursor-pointer'
+      : 'px-2 py-1 rounded-lg hover:bg-white/15 text-slate-200 font-bold cursor-pointer';
+    document.getElementById('welcomeGate').classList.add('hidden-gate');
+    switchSlide(0, true);
+    renderTurnStrip();
+    syncWelcomeGateBriefing();
+    syncModeChrome();
+    renderBoard();
+    renderThumbnails();
+    if (preset === 'single') {
+      showToast('90% 첫 전달 상태: 상단 시점칩조차 숨겨진 클린 보드! 답장을 올려보세요.');
+    } else {
+      showToast('주고받은 상태: 상단 [1 · 2 · 3] 번호를 눌러 시점별 내용을 확인해보세요.');
+    }
+  }
+
+  // ===========================================================================
+  // 문서 배경 및 익명 시점 타임머신 렌더링
+  // ===========================================================================
+  function getDocRect(sw, sh) {
+    const mobile = isMobileLayout();
+    const padX = mobile ? 18 : 72;
+    const padTop = mobile ? 60 : 72;
+    const padBot = mobile ? 72 : 76;
+    const availW = Math.max(200, sw - padX);
+    const availH = Math.max(200, sh - padTop - padBot);
+    const aspect = 1.34;
+    let docW = availW;
+    let docH = docW / aspect;
+    if (docH > availH) {
+      docH = availH;
+      docW = docH * aspect;
+    }
+    docW *= state.zoom;
+    docH *= state.zoom;
+    const x = (sw - docW) * 0.5 + state.panX;
+    const y = padTop + (availH - docH / state.zoom) * 0.5 - (docH - docH / state.zoom) * 0.5 + state.panY;
+    return { x, y, w: docW, h: docH };
+  }
+
+  function drawSlideDocument(g, slideIdx, x, y, w, h) {
+    g.save();
+    g.fillStyle = '#ffffff';
+    g.shadowColor = 'rgba(15, 23, 42, 0.10)';
+    g.shadowBlur = 22;
+    g.shadowOffsetY = 5;
+    g.beginPath();
+    g.roundRect(x, y, w, h, 6);
+    g.fill();
+    g.restore();
+
+    g.save();
+    g.strokeStyle = '#cbd5e1';
+    g.lineWidth = 1;
+    g.strokeRect(x, y, w, h);
+
+    const pad = w * 0.06;
+    g.fillStyle = '#0f172a';
+    g.font = `800 ${Math.max(10, w * 0.025)}px sans-serif`;
+
+    if (slideIdx === 0) {
+      g.fillText('1. 마포 자이 34평 — 거실 · 주방 평면 검토안', x + pad, y + h * 0.115);
+      g.fillStyle = '#64748b';
+      g.font = `500 ${Math.max(8.5, w * 0.0155)}px sans-serif`;
+      g.fillText('종이 한 장에 펜과 음성으로 쓱쓱 덧쓰며 소통합니다', x + pad, y + h * 0.165);
+
+      const bx = x + pad, by = y + h * 0.22, bw = w - pad * 2, bh = h * 0.68;
+      g.strokeStyle = '#334155';
+      g.lineWidth = Math.max(1.4, w * 0.003);
+      g.strokeRect(bx, by, bw, bh);
+
+      g.lineWidth = Math.max(1, w * 0.002);
+      g.strokeStyle = '#64748b';
+      g.beginPath();
+      g.moveTo(bx + bw * 0.42, by); g.lineTo(bx + bw * 0.42, by + bh * 0.58);
+      g.moveTo(bx, by + bh * 0.58); g.lineTo(bx + bw * 0.68, by + bh * 0.58);
+      g.moveTo(bx + bw * 0.68, by + bh * 0.35); g.lineTo(bx + bw, by + bh * 0.35);
+      g.stroke();
+
+      g.fillStyle = '#f8fafc';
+      g.fillRect(bx + bw * 0.50, by + bh * 0.36, bw * 0.16, bh * 0.20);
+      g.strokeRect(bx + bw * 0.50, by + bh * 0.36, bw * 0.16, bh * 0.20);
+
+      g.fillStyle = '#475569';
+      g.font = `700 ${Math.max(9, w * 0.0175)}px sans-serif`;
+      g.fillText('거실 (Living)', bx + bw * 0.13, by + bh * 0.30);
+      g.fillText('주방 / 식탁', bx + bw * 0.515, by + bh * 0.48);
+      g.fillText('안방', bx + bw * 0.78, by + bh * 0.21);
+      g.fillText('침실 2', bx + bw * 0.16, by + bh * 0.80);
+    } else if (slideIdx === 1) {
+      g.fillText('2. 주요 공정 및 자재 견적 체크표', x + pad, y + h * 0.115);
+      const rows = [
+        ['공정 항목', '세부 사양', '금액'],
+        ['1. 목공 / 가벽 철거', '주방 비내력벽 철거 및 단열', '1,450,000원'],
+        ['2. 주방 아일랜드', '유로 화이트 + 콘센트 증설', '4,200,000원'],
+        ['3. 바닥재 시공', '강마루 와이드 오크 전체', '3,100,000원'],
+        ['4. 조명 / 전기', '매립등 3인치 전구색', '1,180,000원']
+      ];
+      const tx = x + pad, ty = y + h * 0.20, tw = w - pad * 2, rh = h * 0.125;
+      rows.forEach((r, idx) => {
+        const ry = ty + idx * rh;
+        g.fillStyle = idx === 0 ? '#f1f5f9' : '#ffffff';
+        g.fillRect(tx, ry, tw, rh);
+        g.strokeStyle = '#cbd5e1';
+        g.strokeRect(tx, ry, tw, rh);
+        g.fillStyle = idx === 0 ? '#0f172a' : '#334155';
+        g.font = `${idx === 0 ? '700' : '500'} ${Math.max(8.5, w * 0.0165)}px sans-serif`;
+        g.fillText(r[0], tx + 10, ry + rh * 0.58);
+        g.fillText(r[1], tx + tw * 0.31, ry + rh * 0.58);
+        g.fillText(r[2], tx + tw * 0.74, ry + rh * 0.58);
+      });
+    } else {
+      g.fillText('3. 시안 및 견적 최종 확인 서명서', x + pad, y + h * 0.125);
+      g.fillStyle = '#475569';
+      g.font = `500 ${Math.max(9, w * 0.0175)}px sans-serif`;
+      g.fillText('• 도면 및 추가 요청사항을 모두 확인하였습니다.', x + pad, y + h * 0.27);
+      g.fillText('• 착공 예정일: 2027년 1월 15일 (금)', x + pad, y + h * 0.35);
+      g.fillText('• 아래 [필기 · 답장]을 눌러 서명란에 사인 후 [✓ 올리기]만 누르면 끝납니다.', x + pad, y + h * 0.43);
+
+      const sx = x + w * 0.53, sy = y + h * 0.66, sw2 = w * 0.32, sh2 = h * 0.17;
+      g.fillStyle = '#f8fafc';
+      g.fillRect(sx, sy, sw2, sh2);
+      g.strokeStyle = '#94a3b8';
+      g.setLineDash([5, 4]);
+      g.strokeRect(sx, sy, sw2, sh2);
+      g.setLineDash([]);
+      g.fillStyle = '#64748b';
+      g.font = `700 ${Math.max(9, w * 0.0165)}px sans-serif`;
+      g.fillText('확인 서명 (인)', sx + 12, sy + 22);
+    }
+    g.restore();
+  }
+
+  function buildShapePts(kind, p0, p1) {
+    const x0 = p0[0], y0 = p0[1], x1 = p1[0], y1 = p1[1];
+    if (kind === 'line') return [[x0, y0], [x1, y1]];
+    if (kind === 'rect') return [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
+    if (kind === 'tri') return [[(x0 + x1) * 0.5, Math.min(y0, y1)], [Math.max(x0, x1), Math.max(y0, y1)], [Math.min(x0, x1), Math.max(y0, y1)], [(x0 + x1) * 0.5, Math.min(y0, y1)]];
+    if (kind === 'circle') {
+      const cx = (x0 + x1) * 0.5, cy = (y0 + y1) * 0.5;
+      const rx = Math.max(0.004, Math.abs(x1 - x0) * 0.5), ry = Math.max(0.004, Math.abs(y1 - y0) * 0.5);
+      const pts = [];
+      for (let i = 0; i <= 32; i++) {
+        const a = (i / 32) * Math.PI * 2;
+        pts.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]);
+      }
+      return pts;
+    }
+    if (kind === 'arc') {
+      const cx = (x0 + x1) * 0.5, cy = y1;
+      const rx = Math.max(0.004, Math.abs(x1 - x0) * 0.5);
+      const ry = y0 <= y1 ? -Math.max(0.006, Math.abs(y1 - y0)) : Math.max(0.006, Math.abs(y1 - y0));
+      const pts = [];
+      for (let i = 0; i <= 24; i++) {
+        const a = Math.PI - (i / 24) * Math.PI;
+        pts.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]);
+      }
+      return pts;
+    }
+    return [[x0, y0], [x1, y1]];
+  }
+
+  function getTurnVisualState(turnSeq) {
+    if (state.uiMode !== 'view' || state.selectedSeq === null) {
+      return { alpha: 1.0, highlight: false };
+    }
+    if (turnSeq > state.selectedSeq) return { alpha: 0.0, highlight: false };
+    if (turnSeq === state.selectedSeq) return { alpha: 1.0, highlight: true };
+    return { alpha: 0.25, highlight: false };
+  }
+
+  function drawStroke(g, st, doc, alphaMult = 1, isHighlighted = false) {
+    if (!st || !st.pts || st.pts.length < 2 || alphaMult <= 0.01) return;
+    g.save();
+    const isHl = st.tool === 'hl';
+    const baseLw = isHl ? Math.max(10, doc.w * 0.024) : Math.max(2.0, doc.w * (st.w || 0.0046));
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+
+    if (isHighlighted && !isHl) {
+      g.save();
+      g.globalAlpha = 0.22 * alphaMult;
+      g.strokeStyle = st.color || '#2563eb';
+      g.lineWidth = baseLw + 7;
+      g.beginPath();
+      st.pts.forEach((p, idx) => {
+        const px = doc.x + p[0] * doc.w, py = doc.y + p[1] * doc.h;
+        if (idx === 0) g.moveTo(px, py); else g.lineTo(px, py);
+      });
+      g.stroke();
+      g.restore();
+    }
+
+    g.globalAlpha = (isHl ? 0.36 : 0.96) * alphaMult;
+    g.strokeStyle = st.color || '#1e293b';
+    g.lineWidth = baseLw;
+    if (st.dashed && !isHl) g.setLineDash([baseLw * 2.1, baseLw * 2.0]);
+
+    g.beginPath();
+    st.pts.forEach((p, idx) => {
+      const px = doc.x + p[0] * doc.w, py = doc.y + p[1] * doc.h;
+      if (idx === 0) g.moveTo(px, py); else g.lineTo(px, py);
+    });
+    g.stroke();
+    g.restore();
+  }
+
+  function renderBoard() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const sw = stageWrap.clientWidth || 800;
+    const sh = stageWrap.clientHeight || 600;
+    if (cv.width !== Math.round(sw * dpr) || cv.height !== Math.round(sh * dpr)) {
+      cv.width = Math.round(sw * dpr);
+      cv.height = Math.round(sh * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, sw, sh);
+
+    const doc = getDocRect(sw, sh);
+    drawSlideDocument(ctx, state.slideIdx, doc.x, doc.y, doc.w, doc.h);
+
+    state.turns.forEach(turn => {
+      const { alpha, highlight } = getTurnVisualState(turn.seq);
+      if (alpha <= 0.01) return;
+      (turn.strokes || []).forEach(st => {
+        if (st.slide === state.slideIdx) drawStroke(ctx, st, doc, alpha, highlight);
+      });
+      (turn.labels || []).forEach(lb => {
+        if (lb.slide !== state.slideIdx) return;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = `700 ${Math.max(9.5, doc.w * 0.017)}px sans-serif`;
+        ctx.fillStyle = lb.color;
+        ctx.fillText(lb.text, doc.x + lb.nx * doc.w, doc.y + lb.ny * doc.h);
+        ctx.restore();
+      });
+    });
+
+    state.draftStrokes.forEach(st => {
+      if (st.slide === state.slideIdx) drawStroke(ctx, st, doc, 1.0, false);
+    });
+    if (state.curStroke && state.curStroke.slide === state.slideIdx) {
+      drawStroke(ctx, state.curStroke, doc, 1.0, false);
+    }
+
+    if (state.liveLaser && state.liveLaser.pts.length > 0) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(239,68,68,0.45)';
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      state.liveLaser.pts.forEach((p, idx) => {
+        const px = doc.x + p[0] * doc.w, py = doc.y + p[1] * doc.h;
+        if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+      const tip = state.liveLaser.pts[state.liveLaser.pts.length - 1];
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(doc.x + tip[0] * doc.w, doc.y + tip[1] * doc.h, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function renderThumbnails() {
+    const activeTurn = state.selectedSeq !== null ? state.turns.find(t => t.seq === state.selectedSeq) : null;
+    const activePages = activeTurn ? getTurnEditedPages(activeTurn) : [];
+
+    [0, 1, 2].forEach(i => {
+      const tcv = document.getElementById('thumbCv' + i);
+      if (tcv) {
+        const tg = tcv.getContext('2d');
+        tg.clearRect(0, 0, tcv.width, tcv.height);
+        const doc = { x: 4, y: 4, w: tcv.width - 8, h: tcv.height - 8 };
+        drawSlideDocument(tg, i, doc.x, doc.y, doc.w, doc.h);
+        state.turns.forEach(t => {
+          const { alpha } = getTurnVisualState(t.seq);
+          if (alpha <= 0.01) return;
+          (t.strokes || []).filter(s => s.slide === i).forEach(s => drawStroke(tg, s, doc, alpha, false));
+        });
+        state.draftStrokes.filter(s => s.slide === i).forEach(s => drawStroke(tg, s, doc, 1.0, false));
+      }
+      const dotEl = document.getElementById('thumbDot' + i);
+      if (dotEl) {
+        if (activeTurn && activePages.includes(i)) {
+          dotEl.style.display = 'block';
+          dotEl.style.background = activeTurn.color;
+        } else {
+          dotEl.style.display = 'none';
+        }
+      }
+    });
+  }
+
+  // ===========================================================================
+  // 상단 익명 시점 타임머신 바 ([●1▶] [●2] [●3▶])
+  // ===========================================================================
+  function getTurnEditedPages(turn) {
+    const set = new Set();
+    (turn.strokes || []).forEach(s => set.add(s.slide));
+    (turn.labels || []).forEach(l => set.add(l.slide));
+    return Array.from(set).sort((a, b) => a - b);
+  }
+
+  function renderTurnStrip() {
+    const box = document.getElementById('turnIsland');
+    if (!box) return;
+    box.innerHTML = '';
+
+    state.turns.forEach(t => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isAct = state.selectedSeq === t.seq;
+      btn.className = 'turn-chip' + (isAct ? ' active' : '');
+      btn.innerHTML = `
+        <span class="turn-dot" style="background:${t.color};"></span>
+        <span>${t.seq}</span>
+        ${t.hasAudio ? `<span class="text-[9.5px] ${isAct ? 'text-blue-300' : 'text-slate-400'}">▶</span>` : ''}
+      `;
+      btn.title = `${t.seq}번째 업데이트 시점 보기${t.hasAudio ? ' 및 음성 듣기' : ''} (다시 누르면 전체 최신 보기)`;
+      btn.onclick = () => toggleTurnSnapshot(t.seq);
+      box.appendChild(btn);
+    });
+
+    syncModeChrome();
+  }
+
+  function toggleTurnSnapshot(seq) {
+    closeAllPopovers();
+    if (state.selectedSeq === seq) {
+      state.selectedSeq = null;
+      stopClipAudio();
+    } else {
+      state.selectedSeq = seq;
+      const turn = state.turns.find(t => t.seq === seq);
+      if (turn) {
+        const pages = getTurnEditedPages(turn);
+        if (pages.length > 0 && !pages.includes(state.slideIdx)) {
+          switchSlide(pages[0], true);
+        }
+        if (turn.hasAudio) playClipAudio(turn.seq);
+        else stopClipAudio();
+      }
+    }
+
+    renderTurnStrip();
+    syncBottomListenLabel();
+    renderBoard();
+    renderThumbnails();
+  }
+
+  function getLatestAudioTurn() {
+    for (let i = state.turns.length - 1; i >= 0; i--) {
+      if (state.turns[i].hasAudio) return state.turns[i];
+    }
+    return null;
+  }
+
+  function syncBottomListenLabel() {
+    const btn = document.getElementById('btnBottomListen');
+    const lbl = document.getElementById('lblBottomListen');
+    let target = null;
+    if (state.selectedSeq !== null) {
+      const f = state.turns.find(t => t.seq === state.selectedSeq);
+      if (f && f.hasAudio) target = f;
+    }
+    if (!target) target = getLatestAudioTurn();
+
+    if (target) {
+      btn.style.display = 'inline-flex';
+      const prefix = state.turns.length > 1 ? `#${target.seq} 설명 듣기` : '설명 듣기';
+      lbl.textContent = `${prefix} ${target.duration}`;
+      btn.dataset.seq = String(target.seq);
+    } else {
+      btn.style.display = 'none';
+    }
+  }
+
+  function playDefaultListenBtn() {
+    const seq = Number(document.getElementById('btnBottomListen').dataset.seq) || 1;
+    playClipAudio(seq);
+  }
+
+  // ===========================================================================
+  // 보기 ⇄ 필기·답장 전환 & 원탭 즉시 올리기
+  // ===========================================================================
+  function enterReplyMode() {
+    if (state.isLocked) {
+      showToast('🔒 마감된 보드입니다.');
+      return;
+    }
+    closeAllPopovers();
+    stopClipAudio();
+    state.uiMode = 'reply';
+    state.selectedSeq = null;
+
+    const palette = ['#dc2626', '#2563eb', '#16a34a', '#7c3aed'];
+    if (state.draftStrokes.length === 0) {
+      selectColor(palette[state.turns.length % palette.length], true);
+    }
+
+    selectReplyTool('pen');
+    syncModeChrome();
+    renderBoard();
+    renderThumbnails();
+  }
+
+  function cancelReplyMode() {
+    closeAllPopovers();
+    if (state.recTimer) clearInterval(state.recTimer);
+    state.micState = 'idle';
+    state.recSec = 0;
+    state.recordedSec = 0;
+    state.draftStrokes = [];
+    state.redoStack = [];
+    state.curStroke = null;
+    state.uiMode = 'view';
+    syncModeChrome();
+    renderTurnStrip();
+    renderBoard();
+    renderThumbnails();
+  }
+
+  function submitInstantUpdate() {
+    if (state.micState === 'recording') {
+      finishReplyRecording();
+    }
+    if (state.draftStrokes.length === 0 && state.recordedSec === 0) {
+      showToast('✏️ 종이 위에 필기하거나 [음성]을 녹음한 뒤 올려주세요!');
+      return;
+    }
+    closeAllPopovers();
+
+    const nextSeq = state.turns.length + 1;
+    const hasAudio = state.recordedSec > 0;
+    const durStr = hasAudio ? `0:${String(state.recordedSec).padStart(2, '0')}` : '';
+
+    state.turns.push({
+      seq: nextSeq,
+      color: state.color,
+      hasAudio,
+      duration: durStr,
+      strokes: [...state.draftStrokes],
+      labels: []
+    });
+
+    state.draftStrokes = [];
+    state.redoStack = [];
+    state.micState = 'idle';
+    state.recordedSec = 0;
+    state.uiMode = 'view';
+    state.selectedSeq = null;
+
+    syncWelcomeGateBriefing();
+    renderTurnStrip();
+    syncModeChrome();
+    renderBoard();
+    renderThumbnails();
+    showToast(`✓ #${nextSeq} 업데이트 완료! 같은 링크에 바로 반영되었습니다`, true);
+  }
+
+  function syncModeChrome() {
+    const isReply = (state.uiMode === 'reply' && !state.isLocked);
+    const isLocked = state.isLocked;
+    const hasHistory = state.turns.length >= 2;
+
+    document.getElementById('topLeftIdentityIsland').style.display = isReply ? 'none' : 'flex';
+    document.getElementById('topLeftReplyPageIsland').style.display = isReply ? 'flex' : 'none';
+    document.getElementById('turnIsland').style.display = (!isReply && hasHistory) ? 'flex' : 'none';
+
+    document.getElementById('topRightViewCluster').style.display = (!isReply && !isLocked) ? 'flex' : 'none';
+    document.getElementById('topRightReplyCluster').style.display = isReply ? 'flex' : 'none';
+    document.getElementById('topRightLockedCluster').style.display = isLocked ? 'flex' : 'none';
+
+    const viewCap = document.getElementById('bottomViewCapsule');
+    const replyBar = document.getElementById('bottomReplyBar');
+    const pill = document.getElementById('quickPillRemote');
+
+    if (isLocked) {
+      viewCap.style.display = 'flex';
+      document.getElementById('btnEnterReply').style.display = 'none';
+      replyBar.style.display = 'none';
+      pill.style.display = 'none';
+    } else if (isReply) {
+      viewCap.style.display = 'none';
+      replyBar.style.display = state.replyUiStyle === 'bar' ? 'flex' : 'none';
+      pill.style.display = state.replyUiStyle === 'pill' ? 'flex' : 'none';
+    } else {
+      viewCap.style.display = 'flex';
+      document.getElementById('btnEnterReply').style.display = 'inline-flex';
+      replyBar.style.display = 'none';
+      pill.style.display = 'none';
+    }
+
+    cv.style.cursor = (!isReply || state.tool === 'pan') ? 'grab' : 'crosshair';
+    syncReplyHeaderState();
+    syncBottomListenLabel();
+    syncZoomUI();
+  }
+
+  // ===========================================================================
+  // 정식 필기바 & 정식 미니 리모컨(#quickPillRemote) 도구 제어
+  // ===========================================================================
+  function handlePenToolClick() {
+    if (state.tool === 'pen') {
+      openFloatingPop('penSubPopover');
+      return;
+    }
+    closeAllPopovers();
+    selectReplyTool('pen');
+  }
+
+  function handlePillPenClick() {
+    if (state.tool === 'pen') {
+      togglePenDashed();
+      showToast(state.penDashed ? '점선 펜으로 전환되었습니다' : '실선 펜으로 전환되었습니다');
+      return;
+    }
+    selectReplyTool('pen');
+  }
+
+  function handleShapeToolClick() {
+    openFloatingPop('shapesSubPopover');
+    if (state.tool !== 'shape') {
+      selectReplyTool('shape');
+    }
+  }
+
+  function selectReplyTool(tool) {
+    state.tool = tool;
+    document.querySelectorAll('[data-rtool]').forEach(el => {
+      el.classList.toggle('active', el.getAttribute('data-rtool') === tool);
+    });
+    document.querySelectorAll('[data-shape-btn]').forEach(el => {
+      el.classList.toggle('active', tool === 'shape' && el.getAttribute('data-shape-btn') === state.shapeKind);
+    });
+    cv.style.cursor = tool === 'pan' ? 'grab' : 'crosshair';
+  }
+
+  function selectShapeTool(kind) {
+    state.shapeKind = kind;
+    state.hasPickedShape = true;
+    const slot = document.getElementById('inkShapesIconSlot');
+    if (slot && SHAPE_SVGS[kind]) slot.innerHTML = SHAPE_SVGS[kind];
+    closeAllPopovers();
+    selectReplyTool('shape');
+  }
+
+  function setPenWidth(w, btnEl) {
+    state.penWidth = w;
+    document.querySelectorAll('.pen-w-chip').forEach(b => {
+      b.className = 'pen-w-chip h-7 px-2.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer';
+    });
+    btnEl.className = 'pen-w-chip h-7 px-2.5 rounded-lg text-xs font-bold bg-slate-900 text-white cursor-pointer';
+    closeAllPopovers();
+  }
+
+  function togglePenDashed() {
+    state.penDashed = !state.penDashed;
+    const btn = document.getElementById('btnDashedToggle');
+    btn.className = state.penDashed
+      ? 'h-7 px-2.5 rounded-lg border border-slate-900 bg-slate-900 text-white text-xs font-bold cursor-pointer'
+      : 'h-7 px-2.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer';
+    document.querySelectorAll('.pen-svg-solid').forEach(el => el.classList.toggle('hidden', state.penDashed));
+    document.querySelectorAll('.pen-svg-dashed').forEach(el => el.classList.toggle('hidden', !state.penDashed));
+  }
+
+  function selectColor(c, silent = false) {
+    state.color = c;
+    const mobDot = document.getElementById('mobileCurColorDot');
+    if (mobDot) mobDot.style.background = c;
+    document.querySelectorAll('[data-color-dot]').forEach(el => {
+      el.classList.toggle('active', el.getAttribute('data-color-dot') === c);
+    });
+    if (!silent) {
+      closeAllPopovers();
+      if (state.tool === 'pan' || state.tool === 'eraser' || state.tool === 'laser') {
+        selectReplyTool('pen');
+      }
+    }
+  }
+
+  function switchReplyUiMode(style) {
+    closeAllPopovers();
+    state.replyUiStyle = style;
+    syncModeChrome();
+    renderBoard();
+  }
+
+  // 본 프로그램 #quickPillRemote 5칸 무테두리 원형 점 모듈 토글
+  function togglePillModule(modKey) {
+    state.pillMods[modKey] = !state.pillMods[modKey];
+    const isOn = state.pillMods[modKey];
+    const chip = document.querySelector(`[data-pill-mod="${modKey}"]`);
+    if (chip) chip.classList.toggle('active', isOn);
+    const sec = document.getElementById(`pillSec_${modKey}`);
+    if (sec) {
+      sec.classList.toggle('hidden', !isOn);
+      sec.classList.toggle('flex', isOn);
+    }
+  }
+
+  // ===========================================================================
+  // 음성 녹음 컨트롤
+  // ===========================================================================
+  function startReplyRecording() {
+    closeAllPopovers();
+    state.micState = 'recording';
+    state.recSec = 0;
+    document.getElementById('lblReplyRecTimer').textContent = '00:00';
+    if (state.recTimer) clearInterval(state.recTimer);
+    state.recTimer = setInterval(() => {
+      state.recSec += 1;
+      const m = String(Math.floor(state.recSec / 60)).padStart(2, '0');
+      const s = String(state.recSec % 60).padStart(2, '0');
+      document.getElementById('lblReplyRecTimer').textContent = `${m}:${s}`;
+    }, 1000);
+    syncReplyHeaderState();
+    showToast('🎙️ 녹음 중! 말로 설명한 뒤 [■ 완료] 또는 바로 [✓ 올리기]를 누르세요.');
+  }
+
+  function finishReplyRecording() {
+    if (state.recTimer) clearInterval(state.recTimer);
+    state.recordedSec = Math.max(1, state.recSec);
+    state.micState = 'ready';
+    document.getElementById('lblReplyMicDur').textContent = `0:${String(state.recordedSec).padStart(2, '0')}`;
+    syncReplyHeaderState();
+  }
+
+  function previewMyRecordedVoice() {
+    const dur = `0:${String(state.recordedSec || 5).padStart(2, '0')}`;
+    simulateAudioBar('내 녹음 미리듣기', dur);
+  }
+
+  function clearReplyRecordedVoice() {
+    state.micState = 'idle';
+    state.recordedSec = 0;
+    syncReplyHeaderState();
+  }
+
+  function syncReplyHeaderState() {
+    document.getElementById('btnReplyMicIdle').style.display = state.micState === 'idle' ? 'inline-flex' : 'none';
+    document.getElementById('boxReplyMicRecording').style.display = state.micState === 'recording' ? 'inline-flex' : 'none';
+    document.getElementById('boxReplyMicReady').style.display = state.micState === 'ready' ? 'inline-flex' : 'none';
+
+    const cnt = state.draftStrokes.length;
+    const hasContent = cnt > 0 || state.recordedSec > 0 || state.micState === 'recording';
+    const btnSub = document.getElementById('btnSubmitReply');
+    btnSub.className = hasContent
+      ? 'h-[29px] px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white border border-slate-900 text-xs font-extrabold flex items-center gap-1 cursor-pointer shadow transition'
+      : 'h-[29px] px-3 rounded-lg bg-slate-200 text-slate-600 border border-slate-300 text-xs font-extrabold flex items-center gap-1 cursor-pointer transition';
+    btnSub.innerHTML = cnt > 0 ? `<span>✓ 올리기 (${cnt})</span>` : `<span>✓ 올리기</span>`;
+
+    const canUndo = state.draftStrokes.some(s => s.slide === state.slideIdx);
+    const canRedo = state.redoStack.some(s => s.slide === state.slideIdx);
+    document.getElementById('btnReplyUndo').disabled = !canUndo;
+    document.getElementById('btnReplyRedo').disabled = !canRedo;
+    document.getElementById('btnPillUndo').disabled = !canUndo;
+  }
+
+  // ===========================================================================
+  // 캔버스 터치/마우스 이벤트
+  // ===========================================================================
+  let dragCtx = null;
+
+  cv.addEventListener('pointerdown', (e) => {
+    closeAllPopovers();
+    const rect = cv.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+    const doc = getDocRect(rect.width, rect.height);
+    const nx = (px - doc.x) / doc.w;
+    const ny = (py - doc.y) / doc.h;
+
+    if (state.uiMode !== 'reply' || state.tool === 'pan' || state.isLocked) {
+      dragCtx = { mode: 'pan', startX: e.clientX, startY: e.clientY, origPanX: state.panX, origPanY: state.panY, moved: false, nx, ny };
+      cv.style.cursor = 'grabbing';
+      return;
+    }
+
+    if (state.tool === 'eraser') {
+      dragCtx = { mode: 'eraser' };
+      eraseDraftAt(nx, ny);
+      return;
+    }
+
+    if (state.tool === 'laser') {
+      state.liveLaser = { pts: [[nx, ny]] };
+      dragCtx = { mode: 'laser' };
+      renderBoard();
+      return;
+    }
+
+    if (state.tool === 'shape') {
+      state.curStroke = {
+        slide: state.slideIdx,
+        tool: 'shape',
+        shapeKind: state.shapeKind,
+        startPt: [nx, ny],
+        color: state.color,
+        w: state.penWidth,
+        dashed: state.penDashed,
+        pts: [[nx, ny], [nx, ny]]
+      };
+      dragCtx = { mode: 'shape' };
+      renderBoard();
+      return;
+    }
+
+    state.curStroke = {
+      slide: state.slideIdx,
+      tool: state.tool,
+      color: state.tool === 'hl' ? '#facc15' : state.color,
+      w: state.penWidth,
+      dashed: state.tool !== 'hl' && state.penDashed,
+      pts: [[nx, ny]]
+    };
+    dragCtx = { mode: 'draw' };
+    renderBoard();
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!dragCtx) return;
+    const rect = cv.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+    const doc = getDocRect(rect.width, rect.height);
+    const nx = (px - doc.x) / doc.w;
+    const ny = (py - doc.y) / doc.h;
+
+    if (dragCtx.mode === 'pan') {
+      const dx = e.clientX - dragCtx.startX;
+      const dy = e.clientY - dragCtx.startY;
+      if (Math.hypot(dx, dy) > 4) dragCtx.moved = true;
+      state.panX = dragCtx.origPanX + dx;
+      state.panY = dragCtx.origPanY + dy;
+      syncZoomUI();
+      renderBoard();
+    } else if (dragCtx.mode === 'eraser') {
+      eraseDraftAt(nx, ny);
+    } else if (dragCtx.mode === 'laser' && state.liveLaser) {
+      state.liveLaser.pts.push([nx, ny]);
+      if (state.liveLaser.pts.length > 26) state.liveLaser.pts.shift();
+      renderBoard();
+    } else if (dragCtx.mode === 'shape' && state.curStroke) {
+      state.curStroke.pts = buildShapePts(state.curStroke.shapeKind, state.curStroke.startPt, [nx, ny]);
+      renderBoard();
+    } else if (dragCtx.mode === 'draw' && state.curStroke) {
+      state.curStroke.pts.push([nx, ny]);
+      renderBoard();
+    }
+  });
+
+  window.addEventListener('pointerup', () => {
+    if (!dragCtx) return;
+    if (dragCtx.mode === 'pan') {
+      cv.style.cursor = (state.uiMode === 'reply' && state.tool !== 'pan') ? 'crosshair' : 'grab';
+      if (!dragCtx.moved && state.uiMode === 'view') {
+        const hit = findTappedTurn(dragCtx.nx, dragCtx.ny);
+        if (hit) {
+          if (hit.hasAudio) playClipAudio(hit.seq);
+          else if (state.turns.length >= 2) toggleTurnSnapshot(hit.seq);
+        } else if (state.selectedSeq !== null) {
+          state.selectedSeq = null;
+          renderTurnStrip();
+          syncBottomListenLabel();
+          renderBoard();
+          renderThumbnails();
+        }
+      }
+    } else if ((dragCtx.mode === 'draw' || dragCtx.mode === 'shape') && state.curStroke) {
+      if (state.curStroke.pts.length >= 2) {
+        state.draftStrokes.push(state.curStroke);
+        state.redoStack = [];
+        syncReplyHeaderState();
+        renderThumbnails();
+      }
+      state.curStroke = null;
+      renderBoard();
+    } else if (dragCtx.mode === 'laser') {
+      setTimeout(() => { state.liveLaser = null; renderBoard(); }, 340);
+    }
+    dragCtx = null;
+  });
+
+  cv.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    stepZoom(e.deltaY < 0 ? 0.12 : -0.12);
+  }, { passive: false });
+
+  function findTappedTurn(nx, ny) {
+    for (let i = state.turns.length - 1; i >= 0; i--) {
+      const t = state.turns[i];
+      if (state.selectedSeq !== null && t.seq > state.selectedSeq) continue;
+      const hit = (t.strokes || []).some(st => st.slide === state.slideIdx && st.pts.some(p => Math.hypot(p[0] - nx, p[1] - ny) < 0.055));
+      if (hit) return t;
+    }
+    return null;
+  }
+
+  function eraseDraftAt(nx, ny) {
+    const before = state.draftStrokes.length;
+    state.draftStrokes = state.draftStrokes.filter(st => {
+      if (st.slide !== state.slideIdx) return true;
+      return !st.pts.some(p => Math.hypot(p[0] - nx, p[1] - ny) < 0.035);
+    });
+    if (state.draftStrokes.length !== before) {
+      state.redoStack = [];
+      syncReplyHeaderState();
+      renderBoard();
+      renderThumbnails();
+    } else {
+      const hitProtected = state.turns.some(t => (t.strokes || []).some(st => st.slide === state.slideIdx && st.pts.some(p => Math.hypot(p[0] - nx, p[1] - ny) < 0.03)));
+      if (hitProtected) showToast('🛡️ 이전 필기는 보호되며, 지금 새로 그린 내 필기만 지워집니다.');
+    }
+  }
+
+  function undoDraft() {
+    for (let i = state.draftStrokes.length - 1; i >= 0; i--) {
+      if (state.draftStrokes[i].slide === state.slideIdx) {
+        const [removed] = state.draftStrokes.splice(i, 1);
+        state.redoStack.push(removed);
+        syncReplyHeaderState();
+        renderBoard();
+        renderThumbnails();
+        return;
+      }
+    }
+  }
+
+  function redoDraft() {
+    for (let i = state.redoStack.length - 1; i >= 0; i--) {
+      if (state.redoStack[i].slide === state.slideIdx) {
+        const [restored] = state.redoStack.splice(i, 1);
+        state.draftStrokes.push(restored);
+        syncReplyHeaderState();
+        renderBoard();
+        renderThumbnails();
+        return;
+      }
+    }
+  }
+
+  function clearDraft() {
+    state.draftStrokes = state.draftStrokes.filter(s => s.slide !== state.slideIdx);
+    state.redoStack = [];
+    syncReplyHeaderState();
+    renderBoard();
+    renderThumbnails();
+    showToast('현재 페이지의 새 필기만 비웠습니다.');
+  }
+
+  // ===========================================================================
+  // 게이트 · 네비게이션 · 줌 · 오디오 · 팝오버 · 리모컨 드래그
+  // ===========================================================================
+  function syncWelcomeGateBriefing() {
+    const latestAud = getLatestAudioTurn();
+    if (latestAud) {
+      document.getElementById('lblGatePlayBtn').textContent = `전체화면으로 설명 듣기 (${latestAud.duration})`;
+    }
+  }
+
+  function enterBoardFromGate(autoPlay) {
+    document.getElementById('welcomeGate').classList.add('hidden-gate');
+    if (state.simMode === 'desktop') {
+      try {
+        if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        }
+      } catch (_) {}
+    }
+    const lastTurn = state.turns[state.turns.length - 1];
+    if (lastTurn) {
+      const pages = getTurnEditedPages(lastTurn);
+      if (pages.length > 0) switchSlide(pages[0], true);
+    }
+    if (autoPlay) {
+      const latest = getLatestAudioTurn();
+      if (latest) playClipAudio(latest.seq);
+    }
+  }
+
+  function reopenGate() {
+    syncWelcomeGateBriefing();
+    document.getElementById('welcomeGate').classList.remove('hidden-gate');
+  }
+
+  function switchSlide(idx, keepPopoverClosed = false) {
+    if (!keepPopoverClosed) closeAllPopovers();
+    state.slideIdx = idx;
+    document.querySelectorAll('.thumb-card').forEach((el, i) => el.classList.toggle('active', i === idx));
+    document.querySelectorAll('.lbl-slide-counter').forEach(el => { el.textContent = `${idx + 1} / 3`; });
+    if (isMobileLayout() && state.thumbsOpen) {
+      state.thumbsOpen = false;
+      state._manualMobileThumb = false;
+      appFrame.classList.add('thumbs-closed');
+    }
+    if (state.uiMode === 'reply') syncReplyHeaderState();
+    renderBoard();
+  }
+
+  function toggleThumbRail() {
+    closeAllPopovers();
+    state.thumbsOpen = !state.thumbsOpen;
+    if (isMobileLayout()) state._manualMobileThumb = state.thumbsOpen;
+    else state._manualDesktopThumb = true;
+    syncResponsiveLayout();
+  }
+
+  function stepZoom(delta) {
+    state.zoom = Math.max(0.65, Math.min(2.8, Math.round((state.zoom + delta) * 100) / 100));
+    syncZoomUI();
+    renderBoard();
+  }
+
+  function resetZoom() {
+    state.zoom = 1.0;
+    state.panX = 0;
+    state.panY = 0;
+    syncZoomUI();
+    renderBoard();
+  }
+
+  function syncZoomUI() {
+    const pct = `${Math.round(state.zoom * 100)}%`;
+    document.getElementById('btnBarZoomPct').textContent = pct;
+    document.getElementById('btnPillZoomPct').textContent = pct;
+    document.getElementById('lblFloatingZoom').textContent = pct;
+    const isDirty = Math.abs(state.zoom - 1.0) > 0.03 || Math.abs(state.panX) > 16 || Math.abs(state.panY) > 16;
+    // 필기 모드에서는 이미 필기바/리모컨에 100% 버튼이 있으므로 보기 모드에서만 우하단 복귀 칩 표시
+    document.getElementById('floatingZoomReset').style.display = (isDirty && state.uiMode === 'view') ? 'inline-flex' : 'none';
+  }
+
+  let audioTimer = null;
+  function playClipAudio(seq) {
+    closeAllPopovers();
+    const turn = state.turns.find(t => t.seq === seq);
+    if (!turn || !turn.hasAudio) return;
+    const pages = getTurnEditedPages(turn);
+    if (pages.length > 0 && !pages.includes(state.slideIdx)) switchSlide(pages[0], true);
+    const label = state.turns.length > 1 ? `시점 #${turn.seq}` : '음성 설명';
+    simulateAudioBar(label, turn.duration);
+  }
+
+  function simulateAudioBar(whoLabel, durationStr) {
+    const bar = document.getElementById('audioPlayerBar');
+    document.getElementById('lblPlayingWho').textContent = whoLabel;
+    document.getElementById('lblPlayingTime').textContent = `0:01 / ${durationStr}`;
+    bar.classList.remove('hidden');
+    bar.classList.add('flex');
+    let p = 12;
+    document.getElementById('audioProgressFill').style.width = p + '%';
+    if (audioTimer) clearInterval(audioTimer);
+    audioTimer = setInterval(() => {
+      p += 16;
+      document.getElementById('audioProgressFill').style.width = Math.min(100, p) + '%';
+      if (p >= 106) stopClipAudio();
+    }, 420);
+  }
+
+  function stopClipAudio() {
+    if (audioTimer) clearInterval(audioTimer);
+    const bar = document.getElementById('audioPlayerBar');
+    bar.classList.add('hidden');
+    bar.classList.remove('flex');
+  }
+
+  function toggleBoardLock() {
+    state.isLocked = !state.isLocked;
+    if (state.isLocked && state.uiMode === 'reply') cancelReplyMode();
+    document.getElementById('lblMenuLock').textContent = state.isLocked ? '🔓 보드 잠금 해제' : '🔒 보드 마감 잠금';
+    syncModeChrome();
+    showToast(state.isLocked ? '🔒 보드가 열람 전용으로 마감되었습니다.' : '🔓 잠금이 해제되어 다시 필기를 남길 수 있습니다.');
+  }
+
+  function openFloatingPop(id) {
+    const el = document.getElementById(id);
+    const wasHidden = el.classList.contains('hidden');
+    closeAllPopovers();
+    if (wasHidden) {
+      if (id === 'penSubPopover' || id === 'shapesSubPopover' || id === 'mobileColorPopover') {
+        const barH = document.getElementById('bottomReplyBar').offsetHeight || 46;
+        el.style.bottom = (barH + 22) + 'px';
+      }
+      el.classList.remove('hidden');
+      el.classList.add(id === 'bizPopover' ? 'block' : 'flex');
+    }
+  }
+
+  function closeAllPopovers() {
+    ['menuPopover', 'bizPopover', 'penSubPopover', 'shapesSubPopover', 'mobileColorPopover'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('hidden');
+      el.classList.remove('flex', 'block');
+    });
+  }
+
+  // 미니 리모컨(#quickPillRemote) 자유 드래그 이동
+  (function bindPillDrag() {
+    const pill = document.getElementById('quickPillRemote');
+    const handle = document.getElementById('pillDragHandle');
+    let pDrag = null;
+    handle.addEventListener('pointerdown', (e) => {
+      const r = pill.getBoundingClientRect();
+      const fr = appFrame.getBoundingClientRect();
+      pDrag = { sx: e.clientX, sy: e.clientY, left: r.left - fr.left, top: r.top - fr.top };
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!pDrag) return;
+      const maxLeft = Math.max(8, appFrame.clientWidth - pill.offsetWidth - 8);
+      const maxTop = Math.max(52, appFrame.clientHeight - pill.offsetHeight - 8);
+      const nl = Math.max(8, Math.min(maxLeft, pDrag.left + (e.clientX - pDrag.sx)));
+      const nt = Math.max(52, Math.min(maxTop, pDrag.top + (e.clientY - pDrag.sy)));
+      pill.style.right = 'auto';
+      pill.style.left = nl + 'px';
+      pill.style.top = nt + 'px';
+    });
+    window.addEventListener('pointerup', () => { pDrag = null; });
+  })();
+
+  let toastTimer = null;
+  function showToast(msg, withKakao = false) {
+    const box = document.getElementById('toastBox');
+    document.getElementById('toastText').textContent = msg;
+    const btnK = document.getElementById('btnToastKakao');
+    btnK.classList.toggle('hidden', !withKakao);
+    box.classList.remove('hidden');
+    box.classList.add('inline-flex');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      box.classList.add('hidden');
+      box.classList.remove('inline-flex');
+    }, withKakao ? 4800 : 2400);
+  }
+
+  function toggleBrowserFullscreen() {
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen();
+      } else if (document.exitFullscreen) {
+        document.exitFullscreen();
+      }
+    } catch (_) {}
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (state.uiMode !== 'reply') return;
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      undoDraft();
+    } else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) {
+      e.preventDefault();
+      redoDraft();
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    syncModeChrome();
+    syncResponsiveLayout();
+  });
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(() => renderBoard()).observe(stageWrap);
+  }
+  renderTurnStrip();
+  syncWelcomeGateBriefing();
+  syncModeChrome();
+  syncResponsiveLayout();
+  renderThumbnails();
+</script>
+</body>
+</html>
