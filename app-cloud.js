@@ -4178,7 +4178,7 @@
         : ((fileCnt > 0) || (fileCnt === 0 && folderCnt === 1));
       const openLabelText = isTrashMode
         ? '원래 위치로 복원'
-        : ((fileCnt > 0) ? '캔버스에 열기' : '폴더 열기');
+        : ((fileCnt > 0) ? (this._isPenchatMode ? '보드 열기' : '캔버스에 열기') : '폴더 열기');
       const openIconName = isTrashMode ? 'restoreTrash' : 'openCanvas';
       if (btnOpen) {
         btnOpen.style.display = canOpen ? 'inline-flex' : 'none';
@@ -4334,6 +4334,10 @@
         }
 
         if (selectedFiles.length === 1) {
+          if (this._isPenchatMode && typeof this.openPenchatVaultItemPrimary === 'function') {
+            await this.openPenchatVaultItemPrimary(selectedFiles[0]);
+            return;
+          }
           await this.loadCloudItemToWorkspace(selectedFiles[0], true);
           return;
         }

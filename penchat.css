@@ -85,9 +85,12 @@ body:not(.pc-studio-floating) #panelSettings .setting-inline-dock-row,
 }
 
 /* 세로 모바일·소형 폰 가로 모드에서는 플로팅 미니리모컨/필기바 숨김 (상단 고정바 사용),
-   PC·태블릿 가로 플로팅 스튜디오(body.pc-studio-floating)에서는 단독 [필기] 버튼 숨김 */
-body:not(.pc-studio-floating) #inkFloatingToolbar,
-body:not(.pc-studio-floating) #quickPillRemote,
+   단, 고정 스테이지 영상 재생(replay-fixed-stage / audio-replay-active / student-audio-video-only) 시에는
+   스마트폰으로 시청하더라도 발신자의 스튜디오 필기바·미니리모컨을 비율 그대로 축소 표시! */
+body:not(.pc-studio-floating):not(.replay-fixed-stage):not(.audio-replay-active):not(.student-audio-video-only) #inkFloatingToolbar,
+body:not(.pc-studio-floating):not(.replay-fixed-stage):not(.audio-replay-active):not(.student-audio-video-only) #quickPillRemote,
+body.pc-replay-hide-studio-ink #inkFloatingToolbar,
+body.pc-replay-hide-studio-ink #quickPillRemote,
 body.pc-studio-floating #penchatPanClutchDock {
   display: none !important;
 }
@@ -308,22 +311,16 @@ body.audio-replay-active #penchatThumbBar,
 body.audio-replay-active #penchatEmptyGuide,
 body.audio-replay-active #penchatInstantLinkBanner,
 body.audio-replay-active #penchatPanClutchDock,
-body.audio-replay-active #quickPillRemote,
-body.audio-replay-active #inkFloatingToolbar,
 body.replay-fixed-stage #penchatTopChrome,
 body.replay-fixed-stage #penchatThumbBar,
 body.replay-fixed-stage #penchatEmptyGuide,
 body.replay-fixed-stage #penchatInstantLinkBanner,
 body.replay-fixed-stage #penchatPanClutchDock,
-body.replay-fixed-stage #quickPillRemote,
-body.replay-fixed-stage #inkFloatingToolbar,
 body.student-audio-video-only #penchatTopChrome,
 body.student-audio-video-only #penchatThumbBar,
 body.student-audio-video-only #penchatEmptyGuide,
 body.student-audio-video-only #penchatInstantLinkBanner,
 body.student-audio-video-only #penchatPanClutchDock,
-body.student-audio-video-only #quickPillRemote,
-body.student-audio-video-only #inkFloatingToolbar,
 body.student-live-viewer-mode #penchatTopChrome,
 body.student-live-viewer-mode #penchatThumbBar,
 body.student-live-viewer-mode #penchatEmptyGuide,
@@ -2465,11 +2462,12 @@ body.pc-pan-mode-active.space-pan-dragging #graphCanvas {
   grid-template-columns: repeat(2, minmax(62px, auto)) !important;
 }
 
-body:not(.audio-replay-active):not(.student-audio-video-only) #inkFloatingToolbar #inkDockDragHandle {
+#inkFloatingToolbar #inkDockDragHandle {
   display: none !important;
 }
 
-body.pc-studio-floating #quickPillRemote {
+body.pc-studio-floating #quickPillRemote,
+body.replay-fixed-stage #quickPillRemote {
   z-index: 1260 !important;
   width: 96px !important;
   max-height: calc(100dvh - 20px);
@@ -2478,15 +2476,22 @@ body.pc-studio-floating #quickPillRemote {
   scrollbar-width: none;
 }
 
-body.pc-studio-floating #quickPillRemote::-webkit-scrollbar {
+body.replay-fixed-stage #quickPillRemote {
+  max-height: calc(var(--replay-stage-h, 900px) - 20px) !important;
+}
+
+body.pc-studio-floating #quickPillRemote::-webkit-scrollbar,
+body.replay-fixed-stage #quickPillRemote::-webkit-scrollbar {
   display: none;
 }
 
-body.pc-studio-floating #inkFloatingToolbar {
+body.pc-studio-floating #inkFloatingToolbar,
+body.replay-fixed-stage #inkFloatingToolbar {
   z-index: 1260 !important;
 }
 
-body.pc-studio-floating #inkFloatingToolbar[data-dock-pos="bottom"] {
+body.pc-studio-floating #inkFloatingToolbar[data-dock-pos="bottom"],
+body.replay-fixed-stage #inkFloatingToolbar[data-dock-pos="bottom"] {
   bottom: 18px !important;
 }
 
@@ -5105,4 +5110,602 @@ body.student-audio-video-only #audioSyncFloatingBar #btnAudioBackToViewer svg {
   font-weight: 750;
   align-items: center;
   white-space: nowrap;
+}
+
+/* ============================================================================
+   [영상 리플레이 고정 스테이지 전용] 좌측 페이지 카드 레일 (#pcReplayPageRail)
+   - 작성자 브라우저 화면 비율((84px + stageW) × stageH)을 1:1 그대로 복원하며,
+     #penchatThumbBar(66×46px, padding 12px 7px, gap 8px)와 픽셀 단위로 100% 일치
+   ============================================================================ */
+body.replay-fixed-stage #virtualStylusPen,
+body.student-audio-video-only #virtualStylusPen {
+  z-index: 2147483640 !important;
+}
+
+body.replay-fixed-stage.replay-has-pc-page-rail .main-workspace {
+  overflow: visible !important;
+  clip-path: inset(0px 0px 0px calc(-1 * var(--replay-left-rail-w, 84px))) !important;
+}
+
+.pc-replay-page-rail {
+  display: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -84px;
+  width: 84px;
+  height: 100%;
+  box-sizing: border-box;
+  background: var(--pc-surface-rail, #f1f1f3);
+  border-right: 1px solid var(--pc-border-hairline, #d4d4d8);
+  padding: 12px 7px;
+  gap: 8px;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  pointer-events: none !important;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: 1250;
+}
+
+.pc-replay-page-card {
+  position: relative;
+  width: 66px;
+  height: 46px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #d4d4d8;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+
+.pc-replay-page-num {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #64748b;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.pc-replay-page-card.active {
+  border: 2px solid #18181b;
+  background: #ffffff;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.12);
+}
+
+.pc-replay-page-card.active .pc-replay-page-num {
+  color: #0f172a;
+}
+
+.pc-replay-page-card.replay-ui-btn-hover {
+  border-color: #3b82f6;
+  background: #f8fafc;
+}
+
+.pc-replay-page-card.replay-ui-btn-active {
+  transform: scale(0.96);
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+/* ============================================================================
+   [v2.2 초간결 인터페이스 · 1안 자동 저장 · PDF 페이지 선택 · 클라우드 보관함 정돈]
+   ============================================================================ */
+/* 1) 좌상단 [☰] 메뉴 줄바꿈('클라우드 보관 / 함') 100% 원천 차단 */
+#pcMainMenuPopover {
+  min-width: 232px !important;
+  width: max-content !important;
+  max-width: min(300px, calc(100vw - 20px)) !important;
+}
+
+#pcMainMenuPopover .pc-pop-item,
+#pcMainMenuPopover .pc-pop-item-left,
+#pcMainMenuPopover .pc-menu-unread-pill,
+#pcMainMenuPopover .pc-kbd-tag {
+  white-space: nowrap !important;
+  flex-shrink: 0;
+}
+
+#pcMainMenuPopover .pc-kbd-tag.is-active-biz {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+
+/* 2) 우상단 원클릭 [🔗 링크 복사] 버튼 (녹화·화면공유와 나란히 배치, [⋯] 제거) */
+.pc-weapon-btn.pc-weapon-link {
+  background: #0f172a;
+  color: #ffffff;
+  border: 1px solid #0f172a;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
+}
+
+.pc-weapon-btn.pc-weapon-link:hover {
+  background: #1e293b;
+  border-color: #1e293b;
+}
+
+.pc-weapon-btn.pc-weapon-link:active {
+  transform: scale(0.97);
+}
+
+@media (max-width: 480px) {
+  .pc-weapons-idle .pc-weapon-btn {
+    padding: 0 9px;
+    font-size: 11.5px;
+    gap: 4.5px;
+  }
+}
+
+/* 3) 1줄 슬림 완료 바 (#penchatInstantLinkBanner) */
+#penchatInstantLinkBanner #pcIlbActions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+#penchatInstantLinkBanner .pc-ilb-btn.is-locked-chip {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+#penchatInstantLinkBanner .pc-ilb-persist-note {
+  display: none !important;
+}
+
+/* 4) 클라우드 보관함 내 그래플리 잔재 제거 & 펜챗 전용 버튼/배너 */
+#modalCloudHub .cloud-hub-safety-notice,
+#modalCloudHub #btnCloudOpenPlaylistBuilder {
+  display: none !important;
+}
+
+.btn-pc-open-studio {
+  height: 23px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.btn-pc-open-studio:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+.pc-local-board-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #475569;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.btn-pc-local-remove {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 11.5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-pc-local-remove:hover {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.pc-guest-vault-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.pc-guest-vault-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pc-guest-vault-banner-text strong {
+  font-size: 12.5px;
+  font-weight: 750;
+  color: #0f172a;
+}
+
+.pc-guest-vault-banner-text span {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.pc-guest-vault-login-btn {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: none;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.pc-guest-vault-login-btn:hover {
+  background: #1e293b;
+}
+
+.pc-setting-free-exp-tag {
+  font-size: 11px;
+  font-weight: 650;
+  color: #64748b;
+}
+
+/* 5) 새 보드 전환 시 미저장 보드 확인 모달 (#pcSaveBeforeNewBoardModal) */
+.pc-save-before-new-card {
+  width: min(380px, 92vw) !important;
+  max-width: 380px !important;
+  padding: 18px 18px 16px !important;
+  border-radius: 14px !important;
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 20px 44px rgba(15, 23, 42, 0.22) !important;
+}
+
+.pc-sbn-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+  margin-bottom: 6px;
+}
+
+.pc-sbn-desc {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #475569;
+  margin-bottom: 15px;
+}
+
+.pc-sbn-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.pc-sbn-btn {
+  height: 33px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+}
+
+.pc-sbn-btn.is-discard {
+  color: #dc2626;
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+
+.pc-sbn-btn.is-save {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+}
+
+/* 6) PDF 페이지 범위 입력 & 썸네일 선택 모달 (#pcPdfPagePickerModal) */
+.pc-pdf-picker-card {
+  width: min(650px, 94vw) !important;
+  max-width: 650px !important;
+  max-height: min(82vh, 700px) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  border-radius: 15px !important;
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+  overflow: hidden !important;
+  box-shadow: 0 24px 56px rgba(15, 23, 42, 0.26) !important;
+}
+
+.pc-pdf-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 14px !important;
+  background: #ffffff !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+
+.pc-pdf-picker-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: #0f172a;
+}
+
+.pc-pdf-picker-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0f172a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-pdf-picker-total-badge {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.pc-pdf-picker-range-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 14px 8px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.pc-pdf-range-lbl {
+  font-size: 12px;
+  font-weight: 750;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.pc-pdf-range-input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12.5px;
+  font-weight: 650;
+  outline: none;
+}
+
+.pc-pdf-range-input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2.5px rgba(37, 99, 235, 0.14);
+}
+
+.pc-pdf-quick-btn {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pc-pdf-quick-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.pc-pdf-picker-hint {
+  padding: 6px 14px;
+  font-size: 11.5px;
+  color: #64748b;
+  background: #ffffff;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.pc-pdf-picker-grid {
+  flex: 1;
+  min-height: 200px;
+  overflow-y: auto;
+  padding: 12px 14px;
+  background: #f1f5f9;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
+  align-content: start;
+}
+
+.pc-pdf-thumb-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1.5px solid #e2e8f0;
+  background: #ffffff;
+  cursor: pointer;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease, transform 0.1s ease;
+}
+
+.pc-pdf-thumb-item:hover {
+  border-color: #94a3b8;
+}
+
+.pc-pdf-thumb-item.is-selected {
+  border-color: #2563eb;
+  background: #eff6ff;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.14);
+}
+
+.pc-pdf-thumb-box {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1.36;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pc-pdf-thumb-cv {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  display: block;
+}
+
+.pc-pdf-thumb-check {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.25);
+  color: transparent;
+  font-size: 11px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pc-pdf-thumb-item.is-selected .pc-pdf-thumb-check {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.pc-pdf-thumb-num {
+  font-size: 11.5px;
+  font-weight: 750;
+  color: #475569;
+}
+
+.pc-pdf-thumb-item.is-selected .pc-pdf-thumb-num {
+  color: #1d4ed8;
+}
+
+.pc-pdf-picker-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
+  flex-wrap: wrap;
+}
+
+.pc-pdf-insert-mode-group {
+  display: inline-flex;
+  background: #f1f5f9;
+  padding: 2.5px;
+  border-radius: 8px;
+  gap: 2px;
+}
+
+.pc-pdf-mode-chip {
+  height: 27px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #64748b;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pc-pdf-mode-chip.active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.pc-pdf-picker-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+}
+
+.pc-pdf-cancel-btn {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pc-pdf-confirm-btn {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: none;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.pc-pdf-confirm-btn:hover:not(:disabled) {
+  background: #1e293b;
+}
+
+.pc-pdf-confirm-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }

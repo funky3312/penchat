@@ -6954,7 +6954,6 @@
         this._resetCloudExplorerScrollOnNextRender = false;
         this._lastRenderedCloudExplorerScrollCtx = '';
         this._lastRenderedCloudLibraryViewSig = 'GUEST';
-        if (badgeEl) badgeEl.textContent = '0';
         if (toolbarEl) toolbarEl.style.display = 'none';
         if (searchWrap) searchWrap.style.display = 'none';
         if (sidebarEl) sidebarEl.style.display = 'none';
@@ -6962,6 +6961,12 @@
         if (saveBarEl) saveBarEl.style.display = 'none';
         if (newFolderRow) newFolderRow.style.display = 'none';
         if (lblCurrentPath) lblCurrentPath.textContent = '로그인 필요';
+        if (this._isPenchatMode && typeof this._renderPenchatGuestSentBoardsVault === 'function') {
+          this._renderPenchatGuestSentBoardsVault(listEl, badgeEl);
+          this.updateSelectedPlaylistCount();
+          return;
+        }
+        if (badgeEl) badgeEl.textContent = '0';
         if (listEl) {
           listEl.innerHTML = `
           <div class="cloud-empty-msg cloud-login-empty-state">
@@ -7117,7 +7122,7 @@
         btnUploadLocalEl.style.display = (isTrashMode || isPlaylistsSpace) ? 'none' : '';
       }
       if (btnOpenPlBuilderEl) {
-        btnOpenPlBuilderEl.style.display = isTrashMode ? 'none' : '';
+        btnOpenPlBuilderEl.style.display = (isTrashMode || this._isPenchatMode) ? 'none' : '';
       }
       if (isTrashMode && newFolderRow) {
         newFolderRow.style.display = 'none';
@@ -7228,7 +7233,7 @@
             const recCrumb = document.createElement('button');
             recCrumb.type = 'button';
             recCrumb.className = 'win-crumb-item active';
-            recCrumb.innerHTML = `${this._getCloudVaultIconSvg('allFiles')}<span>전체 파일 보기</span>`;
+            recCrumb.innerHTML = `${this._getCloudVaultIconSvg('allFiles')}<span>${this._isPenchatMode ? '전체 보드 보기' : '전체 파일 보기'}</span>`;
             crumbBar.appendChild(recCrumb);
           } else if (isTrashMode) {
             const sep = document.createElement('span');
@@ -7397,42 +7402,44 @@
         chipBar.appendChild(plDivider);
 
         const activePlaylistsCount = this.myLibraryCache.filter(it => it && it.isRefPlaylist && !this._isCloudItemTrashed(it)).length;
-        const plRootSubs = getDirectChildFolders('__PLAYLISTS__');
-        const plHasSubs = plRootSubs.length > 0;
-        const plCollapsed = this._collapsedCloudFolders.has('__PLAYLISTS__');
-        const playlistsNode = document.createElement('div');
-        playlistsNode.className = 'cloud-tree-node' + (isPlaylistsRoot ? ' active' : '');
-        const plCountBadgeHtml = activePlaylistsCount > 0
-          ? `<span class="cloud-tree-trash-badge">${activePlaylistsCount}</span>`
-          : '';
-        playlistsNode.innerHTML = `
+        if (!this._isPenchatMode) {
+          const plRootSubs = getDirectChildFolders('__PLAYLISTS__');
+          const plHasSubs = plRootSubs.length > 0;
+          const plCollapsed = this._collapsedCloudFolders.has('__PLAYLISTS__');
+          const playlistsNode = document.createElement('div');
+          playlistsNode.className = 'cloud-tree-node' + (isPlaylistsRoot ? ' active' : '');
+          const plCountBadgeHtml = activePlaylistsCount > 0
+            ? `<span class="cloud-tree-trash-badge">${activePlaylistsCount}</span>`
+            : '';
+          playlistsNode.innerHTML = `
         <div class="cloud-tree-node-left">
           <span class="cloud-tree-icon">${this._getPlaylistStackIconSvg(14)}</span>
           <span class="cloud-tree-name">플레이리스트</span>
           ${plCountBadgeHtml}
         </div>
       `;
-        playlistsNode.onclick = () => {
-          this._clearCloudLibrarySearchInput();
-          if (this._activeCloudFolder === '__PLAYLISTS__' && plHasSubs) {
-            if (this._collapsedCloudFolders.has('__PLAYLISTS__')) {
-              this._collapsedCloudFolders.delete('__PLAYLISTS__');
+          playlistsNode.onclick = () => {
+            this._clearCloudLibrarySearchInput();
+            if (this._activeCloudFolder === '__PLAYLISTS__' && plHasSubs) {
+              if (this._collapsedCloudFolders.has('__PLAYLISTS__')) {
+                this._collapsedCloudFolders.delete('__PLAYLISTS__');
+              } else {
+                this._collapsedCloudFolders.add('__PLAYLISTS__');
+              }
             } else {
-              this._collapsedCloudFolders.add('__PLAYLISTS__');
+              this._activeCloudFolder = '__PLAYLISTS__';
+              if (plHasSubs && this._collapsedCloudFolders.has('__PLAYLISTS__')) {
+                this._collapsedCloudFolders.delete('__PLAYLISTS__');
+              }
             }
-          } else {
-            this._activeCloudFolder = '__PLAYLISTS__';
-            if (plHasSubs && this._collapsedCloudFolders.has('__PLAYLISTS__')) {
-              this._collapsedCloudFolders.delete('__PLAYLISTS__');
-            }
-          }
-          this._selectedCloudExplorerKeys.clear();
-          this.renderMyLibraryList();
-        };
-        chipBar.appendChild(playlistsNode);
+            this._selectedCloudExplorerKeys.clear();
+            this.renderMyLibraryList();
+          };
+          chipBar.appendChild(playlistsNode);
 
-        if (plHasSubs && !plCollapsed) {
-          renderFolderTreeLevel('__PLAYLISTS__', []);
+          if (plHasSubs && !plCollapsed) {
+            renderFolderTreeLevel('__PLAYLISTS__', []);
+          }
         }
 
         // (D) 하단 구분선 + 전체 파일 보기 + 휴지통
@@ -7445,7 +7452,7 @@
         allRecentNode.innerHTML = `
         <div class="cloud-tree-node-left">
           <span class="cloud-tree-icon">${this._getCloudVaultIconSvg('allFiles')}</span>
-          <span class="cloud-tree-name">전체 파일 보기</span>
+          <span class="cloud-tree-name">${this._isPenchatMode ? '전체 보드 보기' : '전체 파일 보기'}</span>
         </div>
       `;
         allRecentNode.onclick = () => {
@@ -7889,14 +7896,26 @@
         listEl.appendChild(row);
       });
 
-      if (visibleFolders.length === 0 && filteredItems.length === 0) {
+      const orphanLocalCount = (
+        this._isPenchatMode &&
+        !isTrashMode &&
+        !isPlaylistsSpace &&
+        (activeFolder === '' || isAllRecentMode) &&
+        typeof this._renderPenchatOrphanLocalBoardsInLoggedVault === 'function'
+      ) ? this._renderPenchatOrphanLocalBoardsInLoggedVault(listEl, q) : 0;
+
+      if (visibleFolders.length === 0 && filteredItems.length === 0 && orphanLocalCount === 0) {
         const emptyDiv = document.createElement('div');
         emptyDiv.className = 'cloud-empty-msg';
         emptyDiv.innerHTML = isTrashMode
           ? (q ? '휴지통 내 검색 결과가 없습니다.' : '휴지통이 비어 있습니다.')
           : (isPlaylistsSpace
-            ? (q ? '플레이리스트 검색 결과가 없습니다.' : (isPlaylistsRoot ? '만든 플레이리스트가 없습니다. 상단 [+ 플레이리스트] 버튼으로 만들어 보세요.' : '이 플레이리스트 폴더가 비어 있습니다.'))
-            : (q ? `검색 결과가 없습니다.` : `이 폴더가 비어 있습니다.`));
+            ? (q ? '플레이리스트 검색 결과가 없습니다.' : (isPlaylistsRoot ? '만든 플레이리스트가 없습니다.' : '이 플레이리스트 폴더가 비어 있습니다.'))
+            : (q
+              ? '검색 결과가 없습니다.'
+              : (this._isPenchatMode
+                ? (activeFolder ? '이 폴더가 비어 있습니다.' : '저장된 보드가 없습니다. [링크 복사]나 [녹화] 완료 시 이곳에 자동 저장됩니다.')
+                : '이 폴더가 비어 있습니다.')));
         listEl.appendChild(emptyDiv);
         listEl.scrollTop = 0;
         this._syncCloudExplorerSelectionButtons();
@@ -8020,13 +8039,18 @@
             : '';
           const editPlaylistBtnHtml = isRefPlItem
             ? `<button type="button" class="btn-cloud-edit-playlist" title="플레이리스트 노트 추가·제거·순서 편집"><span>목록 편집</span></button>`
-            : '';
+            : (this._isPenchatMode
+              ? `<button type="button" class="btn-pc-open-studio" title="원본 보드를 스튜디오 작업실로 불러와 새로 편집"><span>스튜디오 편집</span></button>`
+              : '');
+          const effShareBtnTitle = this._isPenchatMode
+            ? (hasActiveShare ? '공유 링크 즉시 복사' : '새 공유 링크 발급 · 복사')
+            : shareBtnTitle;
           row.innerHTML = `
           <label class="win-row-chk-wrap">
             <input type="checkbox" class="win-explorer-checkbox" ${isSelected ? 'checked' : ''}>
           </label>
           <div class="win-row-name-col">
-            <button type="button" class="btn-cloud-share-item${hasActiveShare ? ' is-link-active' : ''}${isPopoverOpenOnItem ? ' is-popover-open' : ''}" title="${shareBtnTitle}" aria-label="${shareBtnTitle}">${this._getCloudVaultIconSvg('shareLink')}</button>
+            <button type="button" class="btn-cloud-share-item${hasActiveShare ? ' is-link-active' : ''}${isPopoverOpenOnItem ? ' is-popover-open' : ''}" title="${effShareBtnTitle}" aria-label="${effShareBtnTitle}">${this._getCloudVaultIconSvg('shareLink')}</button>
             ${folderBadgeHtml}
             ${playlistBadgeHtml}
             <span class="win-row-title" title="${safeItemHoverTitle}">${safeItemTitle}</span>
@@ -8063,6 +8087,16 @@
           if (e.target && (e.target.closest('.win-row-chk-wrap') || e.target.closest('.btn-cloud-share-item') || e.target.closest('.win-row-act-col'))) {
             return;
           }
+          if (
+            this._isPenchatMode &&
+            !isTrashMode &&
+            !(e && (e.ctrlKey || e.metaKey || e.shiftKey)) &&
+            (!this._selectedCloudExplorerKeys || this._selectedCloudExplorerKeys.size === 0) &&
+            typeof this.openPenchatVaultItemPrimary === 'function'
+          ) {
+            this.openPenchatVaultItemPrimary(item);
+            return;
+          }
           handleRowSelectionClick(rowKey, e);
         };
 
@@ -8077,8 +8111,8 @@
           if (isTrashMode) {
             const destLabel = curFolder ? `[${this._cleanCloudFolderPathLabel(curFolder)}]` : '[내 클라우드]';
             const okRes = await this.promptCloudConfirmDialog({
-              title: '휴지통 파일 복원',
-              descHtml: `<strong>"${safeItemTitle}"</strong> 파일을 원래 위치(<strong>${this._escapeHtmlStr(destLabel)}</strong>)로 복원할까요?`,
+              title: '휴지통 보드 복원',
+              descHtml: `<strong>"${safeItemTitle}"</strong> 항목을 원래 위치(<strong>${this._escapeHtmlStr(destLabel)}</strong>)로 복원할까요?`,
               confirmLabel: '복원',
               cancelLabel: '취소',
               isDanger: false
@@ -8086,6 +8120,10 @@
             if (okRes) {
               await this._restoreCloudLibraryItemsFromTrash([item]);
             }
+            return;
+          }
+          if (this._isPenchatMode && typeof this.openPenchatVaultItemPrimary === 'function') {
+            await this.openPenchatVaultItemPrimary(item);
             return;
           }
           this.loadCloudItemToWorkspace(item, true);
@@ -8122,10 +8160,25 @@
           };
         }
 
+        const btnOpenStudio = row.querySelector('.btn-pc-open-studio');
+        if (btnOpenStudio) {
+          btnOpenStudio.onclick = (e) => {
+            e.stopPropagation();
+            if (typeof this.closeCloudItemSharePopover === 'function') {
+              this.closeCloudItemSharePopover();
+            }
+            this.loadCloudItemToWorkspace(item, true);
+          };
+        }
+
         const btnShare = row.querySelector('.btn-cloud-share-item');
         if (btnShare) {
           btnShare.onclick = (e) => {
             e.stopPropagation();
+            if (this._isPenchatMode && typeof this.copyPenchatVaultItemShareLinkDirect === 'function') {
+              this.copyPenchatVaultItemShareLinkDirect(item, btnShare);
+              return;
+            }
             this.openCloudItemSharePopover(item, btnShare);
           };
           btnShare.ondblclick = (e) => {

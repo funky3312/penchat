@@ -1029,16 +1029,25 @@
         this.syncPdfModalModeUI();
         this.syncLessonPlaylistNavBarUI();
         if (this._isPenchatMode && !preserveScroll && !(options && options.skipAutoOpenOnBoard)) {
-          const maxAutoPages = Math.min(pdf.numPages || 1, 60);
-          const autoPages = Array.from({ length: maxAutoPages }, (_, idx) => idx + 1);
-          await this.openMultiplePdfPagesOnBoard(autoPages);
+          const totalPages = Math.max(1, Number(pdf && pdf.numPages) || 1);
+          if (totalPages >= 2 && typeof this.openPenchatPdfPagePickerModal === 'function') {
+            if (typeof this.closePdfModal === 'function') {
+              this.closePdfModal();
+            }
+            this.openPenchatPdfPagePickerModal(pdf, fileName);
+            return pdf;
+          }
+          await this.openMultiplePdfPagesOnBoard([1]);
           if (typeof this.closePdfModal === 'function') {
             this.closePdfModal();
           }
           if (typeof this.refreshPenchatThumbnails === 'function') {
             this.refreshPenchatThumbnails();
           }
-          this.showToast(`📄 ${fileName} (${maxAutoPages}페이지)가 상단 썸네일에 배치되었습니다!`);
+          if (typeof this._setPenchatImportedDocTitleHint === 'function') {
+            this._setPenchatImportedDocTitleHint(fileName);
+          }
+          this.showToast(`📄 ${fileName} (1페이지)가 보드에 배치되었습니다.`);
           return pdf;
         }
         this.showToast(`📑 ${fileName} (총 ${pdf.numPages}페이지) 로드 완료! 상단에서 [✂️ 영역 캡처] 또는 [📄 현재 페이지 삽입]을 선택하세요.`);

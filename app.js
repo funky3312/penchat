@@ -1098,12 +1098,19 @@
             tEl.closest('#pwRegionPopover') ||
             tEl.closest('#btnRestoreAllUITab') ||
             tEl.closest('#headerShowTab') ||
-            tEl.closest('header')
+            tEl.closest('header') ||
+            tEl.closest('#penchatThumbBar') ||
+            tEl.closest('#pcReplayPageRail') ||
+            tEl.closest('#penchatTopChrome') ||
+            tEl.closest('#pcMainMenuPopover') ||
+            tEl.closest('#pcAddMediaPopover') ||
+            tEl.closest('#pcMoreSharePopover') ||
+            tEl.closest('#penchatInstantLinkBanner')
           ));
           if (directUiHit) {
             const isDragHandle = Boolean(tEl && tEl.closest && tEl.closest('.ink-dock-drag-handle, .pill-drag-handle, .pill-remote-drag-handle'));
             const isInteractiveBtn = Boolean(tEl && tEl.closest && tEl.closest(
-              'button, a, label, input, select, summary, [role="button"], .func-btn, .preset-card, .rail-btn, .ink-tool-btn, .ink-color-dot, .lasso-color-dot, .pill-mod-chip, .pill-remote-btn, .pill-color-dot, .pill-remote-swap-btn, .pill-remote-expand-btn, .pill-remote-close-btn, .theme-chip, .ink-size-btn, .single-line-step-btn, .quick-fab-btn, .slide-num-chip, .cat-tab-btn, .card-btn, .pip-pop-btn, .ctx-btn, .lasso-action-btn, .pw-popover-item, .custom-preset-chip, .export-preset-btn'
+              'button, a, label, input, select, summary, [role="button"], .func-btn, .preset-card, .rail-btn, .ink-tool-btn, .ink-color-dot, .lasso-color-dot, .pill-mod-chip, .pill-remote-btn, .pill-color-dot, .pill-remote-swap-btn, .pill-remote-expand-btn, .pill-remote-close-btn, .theme-chip, .ink-size-btn, .single-line-step-btn, .quick-fab-btn, .slide-num-chip, .pc-thumb-card, .pc-replay-page-card, .cat-tab-btn, .card-btn, .pip-pop-btn, .ctx-btn, .lasso-action-btn, .pw-popover-item, .custom-preset-chip, .export-preset-btn'
             ));
             const isDownUI = isPointerUp ? false : Boolean(forceClickDown || hasActivePointerButtons);
             const uiCursorKind = isDragHandle
@@ -5981,7 +5988,7 @@
               }
             }
             const topGuard = (!isFixedStage && typeof this._getIosTopGuardPx === 'function') ? this._getIosTopGuardPx() : 0;
-            const minReplayPillL = (this.isAllUIHidden && Boolean(kf.keepInkOnHide)) ? 8 : 58;
+            const minReplayPillL = (this._isPenchatMode || (this.isAllUIHidden && Boolean(kf.keepInkOnHide))) ? 8 : 58;
             targetL = Math.max(minReplayPillL, Math.min(vw - remW - 8, targetL));
             targetT = Math.max(8 + topGuard, Math.min(vh - remH - 8, targetT));
             pillRemoteEl.style.transform = '';
@@ -6723,6 +6730,12 @@
 
     _resolveAudioUiBarElement(uiBarId) {
       if (!uiBarId || typeof uiBarId !== 'string') return null;
+      if (uiBarId === 'penchatThumbBar') {
+        if (this._isAudioReplayActive || this.isStudentAudioVideoOnlyMode || (typeof this._isFixedReplayStageActive === 'function' && this._isFixedReplayStageActive())) {
+          const replayRail = document.getElementById('pcReplayPageRail');
+          if (replayRail) return replayRail;
+        }
+      }
       const byId = document.getElementById(uiBarId);
       if (byId) return byId;
       if (typeof this.getCardElementByAudioKey === 'function') {
@@ -6765,6 +6778,8 @@
         { id: 'btnRestoreAllUITab', sel: '#btnRestoreAllUITab' },
         { id: 'headerShowTab', sel: '#headerShowTab' },
         { id: 'appHeader', sel: '#appHeader, header' },
+        { id: 'penchatThumbBar', sel: '#penchatThumbBar, #pcReplayPageRail' },
+        { id: 'penchatTopChrome', sel: '#penchatTopChrome, #pcMainMenuPopover, #pcAddMediaPopover, #pcMoreSharePopover, #penchatInstantLinkBanner' },
         { id: '__toolkitReplayModal__', sel: '[data-toolkit-replay-modal]' },
         { id: 'smartModalBackdrop', sel: '.smart-modal-backdrop, .n-axis-studio-backdrop' },
         { id: 'problemCardWidget', sel: '#problemCardWidget' },
@@ -6799,7 +6814,7 @@
         }
       }
       const btnEl = targetEl.closest(
-        'button, a, label, [role="button"], .preset-card, .func-btn, .rail-btn, .ink-tool-btn, .ink-color-dot, .lasso-color-dot, .pill-mod-chip, .pill-primary-btn, .pill-remote-btn, .pill-color-dot, .pill-remote-swap-btn, .pill-remote-expand-btn, .pill-remote-close-btn, .theme-chip, .ink-size-btn, .single-line-step-btn, .quick-fab-btn, .slide-num-chip, .cat-tab-btn, .card-btn, .pip-pop-btn, .ctx-btn, .lasso-action-btn, .pw-popover-item, .custom-preset-chip, .export-preset-btn, .n-axis-chip, .n-axis-speed-btn'
+        'button, a, label, [role="button"], .preset-card, .func-btn, .rail-btn, .ink-tool-btn, .ink-color-dot, .lasso-color-dot, .pill-mod-chip, .pill-primary-btn, .pill-remote-btn, .pill-color-dot, .pill-remote-swap-btn, .pill-remote-expand-btn, .pill-remote-close-btn, .theme-chip, .ink-size-btn, .single-line-step-btn, .quick-fab-btn, .slide-num-chip, .pc-thumb-card, .pc-replay-page-card, .cat-tab-btn, .card-btn, .pip-pop-btn, .ctx-btn, .lasso-action-btn, .pw-popover-item, .custom-preset-chip, .export-preset-btn, .n-axis-chip, .n-axis-speed-btn'
       );
       if (btnEl) {
         let uiBtnKey = '';
@@ -6832,6 +6847,8 @@
           uiBtnKey = `customPreset:${ds.customPresetId}`;
         } else if (ds.action) {
           uiBtnKey = `action:${ds.action}`;
+        } else if (ds.pcSlideIdx !== undefined) {
+          uiBtnKey = `pcSlide:${ds.pcSlideIdx}`;
         } else if (ds.slideIdx !== undefined) {
           uiBtnKey = `slide:${ds.slideIdx}`;
         } else if (barEl) {
@@ -6921,6 +6938,19 @@
       if (uiBtnKey.startsWith('action:')) {
         const sel = `[data-action="${uiBtnKey.slice(7)}"]`;
         return (barScope && barScope.querySelector(sel)) || document.querySelector(sel);
+      }
+      if (uiBtnKey.startsWith('pcSlide:')) {
+        const sel = `[data-pc-slide-idx="${uiBtnKey.slice(8)}"]`;
+        if (this._isAudioReplayActive || this.isStudentAudioVideoOnlyMode || (typeof this._isFixedReplayStageActive === 'function' && this._isFixedReplayStageActive())) {
+          const replayRail = document.getElementById('pcReplayPageRail');
+          if (replayRail) {
+            const hit = replayRail.querySelector(sel);
+            if (hit) return hit;
+          }
+        }
+        return (barScope && barScope.querySelector(sel))
+          || document.querySelector(`#penchatThumbBar ${sel}`)
+          || document.querySelector(sel);
       }
       if (uiBtnKey.startsWith('slide:')) {
         const sel = `[data-slide-idx="${uiBtnKey.slice(6)}"]`;
@@ -8237,9 +8267,13 @@
         }
         const wasActive = document.body.classList.contains('replay-fixed-stage');
         if (wasActive) {
-          document.body.classList.remove('replay-fixed-stage');
+          document.body.classList.remove('replay-fixed-stage', 'replay-has-pc-page-rail');
           document.body.style.removeProperty('--replay-stage-w');
           document.body.style.removeProperty('--replay-stage-h');
+          document.body.style.removeProperty('--replay-left-rail-w');
+          if (typeof this._syncReplayStageLeftPageRailDOM === 'function') {
+            this._syncReplayStageLeftPageRailDOM(false, 0);
+          }
           if (wsEl) {
             wsEl.style.transform = '';
             wsEl.style.width = '';
@@ -8274,11 +8308,20 @@
         this._syncIosTopGuardColor();
       }
       const { w: stageW, h: stageH } = this._getActiveAudioReplayStageSize();
+      const leftRailW = (typeof this._getReplayStageLeftRailWidthPx === 'function')
+        ? Math.max(0, Math.round(Number(this._getReplayStageLeftRailWidthPx()) || 0))
+        : 0;
+      const fullStageW = stageW + leftRailW;
+      document.body.classList.toggle('replay-has-pc-page-rail', leftRailW > 0);
       document.body.style.setProperty('--replay-stage-w', `${stageW}px`);
       document.body.style.setProperty('--replay-stage-h', `${stageH}px`);
+      document.body.style.setProperty('--replay-left-rail-w', `${leftRailW}px`);
       if (wsEl) {
         wsEl.style.width = `${stageW}px`;
         wsEl.style.height = `${stageH}px`;
+      }
+      if (typeof this._syncReplayStageLeftPageRailDOM === 'function') {
+        this._syncReplayStageLeftPageRailDOM(leftRailW > 0, leftRailW);
       }
 
       const topGuard = (typeof this._getIosTopGuardPx === 'function') ? this._getIosTopGuardPx() : 0;
@@ -8286,12 +8329,12 @@
       const rawVh = Math.max(200, window.innerHeight || 720);
       const availH = Math.max(200, rawVh - topGuard);
       const hwDpr = Math.max(1.0, (typeof window !== 'undefined' && Number(window.devicePixelRatio)) || 1.0);
-      let fitScale = Math.min(vw / stageW, availH / stageH);
-      if (Math.abs(fitScale - 1.0) <= 0.002 && stageW <= vw + 2 && stageH <= availH + 2) {
+      let fitScale = Math.min(vw / fullStageW, availH / stageH);
+      if (Math.abs(fitScale - 1.0) <= 0.002 && fullStageW <= vw + 2 && stageH <= availH + 2) {
         fitScale = 1.0;
       } else {
-        const snappedPhysW = Math.max(120, Math.floor(stageW * fitScale * hwDpr));
-        fitScale = snappedPhysW / (stageW * hwDpr);
+        const snappedPhysW = Math.max(120, Math.floor(fullStageW * fitScale * hwDpr));
+        fitScale = snappedPhysW / (fullStageW * hwDpr);
       }
       const userZoom = Math.max(1.0, Math.min(4.5, Number(this._replayViewerZoom) || 1.0));
       this._replayViewerZoom = userZoom;
@@ -8320,16 +8363,16 @@
         }, 140);
       }
 
-      const scaledW = stageW * totalScale;
+      const scaledFullW = fullStageW * totalScale;
       const scaledH = stageH * totalScale;
-      const baseX = (vw - scaledW) * 0.5;
+      const baseX = (vw - scaledFullW) * 0.5 + leftRailW * totalScale;
       const baseY = topGuard + (availH - scaledH) * 0.5;
 
       if (userZoom <= 1.005) {
         this._replayViewerPanX = 0;
         this._replayViewerPanY = 0;
       } else {
-        const maxPanX = Math.max(60, Math.max(0, scaledW - vw) * 0.5 + vw * 0.35);
+        const maxPanX = Math.max(60, Math.max(0, scaledFullW - vw) * 0.5 + vw * 0.35);
         const maxPanY = Math.max(60, Math.max(0, scaledH - availH) * 0.5 + availH * 0.35);
         this._replayViewerPanX = Math.max(-maxPanX, Math.min(maxPanX, Number(this._replayViewerPanX) || 0));
         this._replayViewerPanY = Math.max(-maxPanY, Math.min(maxPanY, Number(this._replayViewerPanY) || 0));
@@ -9257,7 +9300,7 @@
       const isStudent = Boolean(this.isStudentAudioVideoOnlyMode);
 
       // A) 녹화 제어용 히든 팝업(일시정지·녹화종료 등): 화면에 노출되지 않으며 종료 직전 돌진 노이즈이므로 조용히 생략
-      if (barId === 'panelAudioRecordActions') return 'record_ctrl';
+      if (barId === 'panelAudioRecordActions' || barId === 'penchatTopChrome') return 'record_ctrl';
       const RECORD_CTRL_BTNS = {
         'id:btnAudioPauseRecord': true,
         'id:btnAudioStopRecord': true,
@@ -10570,7 +10613,9 @@
           const btnEl = this._findAudioUiButtonByKey(ev.uiBtnKey, ev.uiBarId);
           if (btnEl && !this._isElementHiddenForReplayCursor(btnEl) && typeof btnEl.getBoundingClientRect === 'function') {
             const r = this._getStageElementRect(btnEl);
-            if (r && r.width > 2 && r.height > 2 && r.left >= -2 && r.top >= -2 && r.right > 0 && r.bottom > 0) {
+            const minL = (ev.uiBarId === 'penchatThumbBar' || (typeof ev.uiBtnKey === 'string' && ev.uiBtnKey.startsWith('pcSlide:'))) ? -110 : -2;
+            const minR = minL < -2 ? -96 : 0;
+            if (r && r.width > 2 && r.height > 2 && r.left >= minL && r.top >= -2 && r.right > minR && r.bottom > 0) {
               const isActiveCls = Boolean(btnEl.classList && btnEl.classList.contains('replay-ui-btn-active'));
               const cssScale = isActiveCls ? 0.96 : 1.0;
               const baseW = r.width / cssScale;
@@ -10627,7 +10672,9 @@
           const barEl = this._resolveAudioUiBarElement(ev.uiBarId);
           if (barEl && !this._isElementHiddenForReplayCursor(barEl) && typeof barEl.getBoundingClientRect === 'function') {
             const br = this._getStageElementRect(barEl);
-            if (br && br.width > 2 && br.height > 2 && br.left >= -2 && br.top >= -2 && br.right > 0 && br.bottom > 0) {
+            const minBarL = ev.uiBarId === 'penchatThumbBar' ? -110 : -2;
+            const minBarR = minBarL < -2 ? -96 : 0;
+            if (br && br.width > 2 && br.height > 2 && br.left >= minBarL && br.top >= -2 && br.right > minBarR && br.bottom > 0) {
               const pos = {
                 x: br.left + ev.unx * br.width,
                 y: br.top + ev.uny * br.height
